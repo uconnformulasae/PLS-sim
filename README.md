@@ -33,7 +33,8 @@ lapsim/                  Python package
       ic.py              engine, cooling, electrics, the IC car
       ev.py              motor and inverter limits, the EV car
       battery.py         pack voltage, resistance, limits, state of charge
-  studies/               sensitivity, setup optimisation, trackside adjustment
+  studies/               sensitivity, setup optimisation, trackside adjustment,
+                         topology optimisation of suspension parts (topology.py)
   validation/            tools that compare two runs; logged runs (logs.py)
   cli.py                 the `lapsim` command
 cars/
@@ -86,6 +87,10 @@ lapsim run --car ct17_ic --event autocross --set pt:final_drive.rear_sprocket=40
 # Choose where results go, and compare two runs
 lapsim run --car ct17_ic --out results/sprocket_40
 lapsim compare results/baseline results/sprocket_40
+
+# Topology-optimise a part for the loads the lap puts on it, and see the lap-time effect of its mass
+lapsim topology --car ct17_ic --part rocker --axle front --baseline-mass 0.32
+lapsim topology --car ct17_ev --part upright_side --axle rear --volfrac 0.25 --out results/upright_rear
 ```
 
 (`python -m lapsim ...` works without installing.) A run written with `--out` is a folder holding the event table, every channel of every lap as `.csv`, and a `metadata.json` with the car file's hash, the changed values and the git commit. That is enough to reproduce any result later.

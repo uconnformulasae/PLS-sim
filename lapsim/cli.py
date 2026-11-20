@@ -8,6 +8,7 @@
     lapsim run --car ct17_ic --solver transient --event skidpad
     lapsim run --car ct17_ic --out results/accel_test      # write the run (events, laps, metadata)
     lapsim compare results/a results/b                     # two written runs side by side
+    lapsim topology --car ct17_ic --part rocker --axle front --baseline-mass 0.32   # lightest part for the lap's loads
 
 ``--set`` keys are '<section>:<dotted.path>' with section vehicle, pt (IC powertrain), ev (EV powertrain)
 or pack (EV accumulator) - the same keys the website exports.
@@ -18,6 +19,7 @@ import argparse
 import sys
 import warnings
 
+import numpy as np
 import pandas as pd
 
 from lapsim.core.events import EVENTS
@@ -102,6 +104,45 @@ def cmd_compare(a):
             print(df.head(8).to_string())
 
 
+def cmd_topology(a):
+    from lapsim.studies import topology as topo
+    car = _car(a.car, a.set or [])
+    print(f"{a.part} ({a.axle}) of {car.name}: loads from {', '.join(a.event or topo_events())}")
+    st = topo.study(car, part=a.part, axle=a.axle, volfrac=a.volfrac, thickness=a.thickness / 1e3, material=a.material,
+                    resolution=a.resolution, baseline_mass=a.baseline_mass, bump_factor=a.bump, margin=a.margin,
+                    events=tuple(a.event or topo_events()))
+    cases = pd.DataFrame(st["cases"])[["name", "Fx", "Fy", "Fz", "event", "s", "why"]]
+    print("\nload cases at the left contact patch [N] (x forward, y left, z up)")
+    print(cases.round(0).to_string(index=False))
+    d = st["design"]
+    print("\ndesign")
+    for k, v in d.summary().items():
+        print(f"  {k:22s} {v:.4g}" if isinstance(v, float) else f"  {k:22s} {v}")
+    for n in st["part"].notes:
+        print(f"  note: {n}")
+    lap = st["lap"]
+    if lap:
+        what = "both parts 1 kg lighter (no --baseline-mass)" if lap["per_kg"] else f"car {lap['mass_change_kg']:+.3f} kg"
+        print(f"\nlap effect: {what}")
+        for e, r in lap["events"].items():
+            print(f"  {e:13s} {r['baseline_s']:.4f} s -> {r['time_s']:.4f} s ({r['delta_s'] * 1e3:+.1f} ms)")
+    if a.out:
+        import json
+        from pathlib import Path
+        out = Path(a.out)
+        out.mkdir(parents=True, exist_ok=True)
+        np.savetxt(out / "density.csv", d.x, delimiter=",", fmt="%.4f")
+        cases.to_csv(out / "load_cases.csv", index=False)
+        json.dump({"summary": d.summary(), "lap": lap, "h_m": d.h, "u0_m": float(d.xc[0]), "v0_m": float(d.yc[0]),
+                   "pickups": [{"name": p.name, "u_m": float(p.xy[0]), "v_m": float(p.xy[1]), "fixed": p.fixed}
+                               for p in d.part.pickups]}, open(out / "design.json", "w"), indent=1, default=float)
+        print(f"wrote {out}")
+
+
+def topo_events():
+    return ("acceleration", "skidpad", "autocross")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="lapsim", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -124,6 +165,21 @@ def main(argv=None):
     p.add_argument("a")
     p.add_argument("b")
     p.set_defaults(fn=cmd_compare)
+    p = sub.add_parser("topology", help="topology-optimise a suspension part for the lap's loads")
+    p.add_argument("--car", required=True)
+    p.add_argument("--part", default="rocker", choices=["rocker", "upright_front", "upright_side"])
+    p.add_argument("--axle", default="front", choices=["front", "rear"])
+    p.add_argument("--volfrac", type=float, default=0.3, help="material share of the design box (default 0.3)")
+    p.add_argument("--thickness", type=float, default=6.35, help="plate thickness [mm]")
+    p.add_argument("--material", default="al7075-t6", choices=["al7075-t6", "al6061-t6", "steel4130", "ti6al4v"])
+    p.add_argument("--resolution", type=int, default=80, help="elements along the longer side")
+    p.add_argument("--baseline-mass", type=float, help="current part mass [kg each]; without it the lap effect is per kg")
+    p.add_argument("--bump", type=float, default=2.5, help="bump case: static corner load x this")
+    p.add_argument("--margin", type=float, default=1.0, help="design factor on the lap loads")
+    p.add_argument("--event", action="append", choices=EVENTS, help="events the loads come from (default: accel, skidpad, autocross)")
+    p.add_argument("--set", action="append", metavar="SECTION:PATH=VALUE")
+    p.add_argument("--out", help="folder for density.csv, load_cases.csv, design.json")
+    p.set_defaults(fn=cmd_topology)
     a = ap.parse_args(argv)
     warnings.filterwarnings("ignore")
     a.fn(a)

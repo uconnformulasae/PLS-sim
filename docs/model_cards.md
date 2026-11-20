@@ -66,6 +66,22 @@ validation, which is still to come (README, Next steps).
   lateral load transfer split.
 - **Assumes** rigid welded joints, pick-ups tied to the nearest tube by a stiff tab.
 
+## Topology optimisation of suspension parts (`studies/topology.py`)
+- **Computes** the lightest stiff 2-D shape of a rocker or an upright (front or side view) for the loads the
+  lap puts on its corner: per-corner contact-patch forces along every lap give the load-case envelope (peak
+  wheel load, hardest cornering, braking, drive, combined, plus a bump case), applied at the part's pickups
+  from the hard-point file. SIMP (penalty 3), bilinear plane-stress quads, density filter, optimality
+  criteria, minimum summed compliance at a volume fraction of the design box. The new part's mass moves the
+  car's mass, CG and unsprung mass, and the events are re-run for the lap-time change.
+- **Assumes** a plate of constant thickness in one plane: out-of-plane loads go to the bearings. Fy and Fx
+  per wheel are split from m*ay and m*ax (yaw balance, brake bias, rear drive; by wheel load within an
+  axle), aero side force and drag left out. The rocker's coil-over takes the whole sprung wheel load (ARB
+  not loaded). Stress is a linear check of the thresholded design (elements next to a loaded hole left out),
+  not fatigue.
+- **Checked** element null space and uniform-strain energy; volume constraint; compliance quadratic in
+  load; rocker forces balance about the pivot; axle lateral force equals m*ay*b/L; mass bookkeeping of the
+  part swap (`tests/unit/test_topology.py`).
+
 ## Quasi-steady lap solver (`solvers/qss.py`, `qss_ic.py`, `qss_ev.py`)
 - **Computes** the speed profile on each track (lateral limit, braking pass, forward pass with the power
   module), what limits every point, and all powertrain / accumulator channels; endurance lap by lap with
