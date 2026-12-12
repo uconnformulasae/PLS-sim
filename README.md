@@ -41,7 +41,7 @@ python -m venv .venv
 source .venv/bin/activate                               # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cd IC && python -m pytest -q                            # IC + shared model
-cd ../ev && python -m pytest -q tests fsae_ev_bms/tests # electric car
+cd ../EV && python -m pytest -q tests fsae_ev_bms/tests # electric car
 ```
 
 ## Data that is not in this repository

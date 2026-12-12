@@ -162,7 +162,9 @@ class MBPanel:
         self.w_indep = W.Checkbox(value=st.independent_check, description="independent numpy transient model (skidpad / centre-line runs)",
                                   indent=False)
         self.w_logs = W.Checkbox(value=st.compare_logs, description="compare with the logged runs in data/logs", indent=False)
-        self.w_warm = W.Dropdown(options=[("steady-state trims (robust)", "trim"), ("lap driven by the model (no quasi-steady)", "driver"),
+        self.w_warm = W.Dropdown(options=[("trims on the model's own speed plan (no quasi-steady)", "plan"),
+                                          ("steady-state trims on the quasi-steady lap (verification)", "trim"),
+                                          ("lap driven by the model (no quasi-steady)", "driver"),
                                           ("last solution of this event", "last")],
                                  value=st.warm_start, description="warm start", style=sty, layout=lay("520px"))
         tab_checks = W.VBox([W.HTML("<b>What to check after the solve.</b> Each check feeds the grade (A best, F unusable)."),

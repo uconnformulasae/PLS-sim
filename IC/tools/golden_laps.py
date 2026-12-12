@@ -1,7 +1,7 @@
 """Golden laps (roadmap F05): compare the models' lap times with tests/golden/golden_laps.json, or accept new ones.
 
     python tools/golden_laps.py              # compare the fast laps (what CI runs)
-    python tools/golden_laps.py --slow       # also the corner-model autocross optimiser (~30 min)
+    python tools/golden_laps.py --slow       # also the slow ones (corner autocross ~30 min, full multibody autocross hours)
     python tools/golden_laps.py --update     # write the current values as the new golden laps
     python tools/golden_laps.py --only qss_autocross ocp_corner_skidpad
 

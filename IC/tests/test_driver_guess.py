@@ -75,6 +75,25 @@ def test_driven_lap_is_a_usable_guess(model):
     assert 5.0 < g.info["lap_time"] < 40.0
 
 
+def test_plan_profile(model):
+    """The model's own speed plan as the trims' profile: at the model's limits, positive, a lap time."""
+    tr = slalom()
+    p = DG.plan_profile(model, tr, v0=1.0, n_kappa=6)
+    assert p.s.shape == p.v.shape == p.ax.shape
+    assert p.v.min() > 0.0 and p.v[0] <= 1.0 + 1e-9
+    assert 5.0 < p.time < 40.0
+
+
+def test_optimiser_from_the_speed_plan(veh):
+    """Skidpad circle from trims on the model's own speed plan: no quasi-steady solve, a certified optimum."""
+    from fsae_vd.ocp import min_time_lap
+    tr = circle(float(veh.cfg.events.skidpad_radius), 0.25)
+    r, _ = min_time_lap(veh, tr, "corner", OCPOptions(ds=2.0, half_width=0.75), start="plan")
+    assert r.success and r.optimal
+    assert r.qss_time is None
+    assert 4.0 < r.time < 6.0
+
+
 @pytest.mark.slow
 def test_optimiser_from_the_driven_lap(veh):
     """Skidpad circle: the optimal lap from the driven start equals the one from the quasi-steady trims."""
@@ -83,6 +102,8 @@ def test_optimiser_from_the_driven_lap(veh):
     opts = OCPOptions(ds=1.0, half_width=0.75)
     rd, _ = min_time_lap(veh, tr, "corner", opts, start="driver")
     rt, _ = min_time_lap(veh, tr, "corner", opts, start="trim")
-    assert rd.success and rt.success
+    rp, _ = min_time_lap(veh, tr, "corner", opts, start="plan")
+    assert rd.success and rt.success and rp.success
+    assert rp.time == pytest.approx(rt.time, rel=0.002)
     assert rd.qss_time is None                               # no quasi-steady solve on the driver path
     assert rd.time == pytest.approx(rt.time, rel=0.005)

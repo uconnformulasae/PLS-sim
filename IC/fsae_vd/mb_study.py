@@ -104,11 +104,12 @@ class MBSettings:
     mesh_check: bool = False         # re-solve on a mesh twice as fine (doubles the time)
     independent_check: bool = False  # numpy transient model on the speed profile (centre-line runs, skidpad)
     compare_logs: bool = True        # logged runs of the event (data/logs)
-    warm_start: str = "trim"         # "trim": the model's steady states along the quasi-steady lap (robust,
-                                     # measured faster after a setup change); "driver": a lap driven by the
-                                     # model itself on its own limits (driver_guess: no quasi-steady input);
-                                     # "last": the last solution of the event with these settings, any setup
-                                     # (try it for small sweep steps)
+    warm_start: str = "plan"         # "plan": the model's steady-state trims along its own speed plan
+                                     # (driver_guess.plan_profile: no quasi-steady input); "driver": a lap driven
+                                     # by the model itself on its own limits (driver_guess: no quasi-steady
+                                     # input); "trim": the same trims along the quasi-steady lap (verification
+                                     # against the quasi-steady sim); "last": the last solution of the event
+                                     # with these settings, any setup (try it for small sweep steps)
 
     def key(self):
         return (self.model, self.ds, self.half_width, self.centre_line, self.margin, self.steer_rate,
@@ -175,7 +176,9 @@ def assess(r: MBResult) -> MBResult:
     o, ch = r.ocp, []
     viol = getattr(o, "constr_viol", np.inf)
     if not (o.success and np.isfinite(o.time)):
-        ch.append(("fail", f"not dynamically consistent: constraint violation {viol:.1e} (status {o.status}). "
+        part = (f" (rows {o.constr_viol_rows:.1e}, bounds {o.constr_viol_bounds:.1e})"
+                if hasattr(o, "constr_viol_rows") else "")
+        ch.append(("fail", f"not dynamically consistent: constraint violation {viol:.1e}{part} (status {o.status}). "
                            "Do not use this lap time; try a coarser mesh, the axle model or a narrower track."))
     else:
         ch.append(("ok", f"dynamically consistent (largest scaled constraint violation {viol:.1e})"))
@@ -508,9 +511,15 @@ class Study:
                                      say=lambda t: say("starting lap: " + t))
                 say(f"solving from the driven lap ({guess.info['lap_time']:.2f} s at "
                     f"{guess.info['margin']:.0%} of the model's limits)")
-            else:
+            elif settings.warm_start != "plan":
                 say("steady-state trims, then solving")
-            res = ocp.solve(qss=qss, guess=guess, progress=prog)
+            profile = None
+            if guess is None and settings.warm_start == "plan":
+                from .driver_guess import plan_profile
+                profile = plan_profile(ocp.model, tr, v0=None if ocp.closed else settings.v0,
+                                       say=lambda t: say("speed plan: " + t))
+                say(f"steady-state trims along the model's speed plan ({profile.time:.2f} s), then solving")
+            res = ocp.solve(qss=qss, guess=guess, progress=prog, profile=profile)
             if stop["v"]:
                 raise StopRequested(f"stopped at iteration {res.iterations}")
             if res.success:

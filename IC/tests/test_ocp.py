@@ -133,3 +133,13 @@ def test_trimmed_guess_and_mesh_refinement(axle_model, skidpad):
     r2 = fine.solve(guess=r1)                                          # warm start across meshes
     assert r2.success and r2.iterations < 60
     assert r2.time == pytest.approx(r1.time, rel=0.01)                 # mesh-converged
+
+
+def test_violation_counts_rows_and_bounds():
+    """The settle stop and ``success`` share one measure: a bound breach counts as much as a row breach."""
+    from fsae_vd.ocp import _violation
+    lb, ub = np.zeros(3), np.ones(3)
+    v, vg, vw = _violation(np.array([0.5, 1.0 + 7e-6, 0.2]), np.array([0.0]), lb, ub, np.zeros(1), np.zeros(1))
+    assert vg == 0.0 and vw == pytest.approx(7e-6) and v == vw
+    v, vg, vw = _violation(np.full(3, 0.5), np.array([2e-6]), lb, ub, np.zeros(1), np.zeros(1))
+    assert vw == 0.0 and v == vg == pytest.approx(2e-6)

@@ -16,11 +16,13 @@ imposed by the quasi-steady forward/backward solver.
 Discretisation: N intervals in s, piecewise-constant inputs, Radau IIA collocation of degree d
 (stiff-accurate, so the fast tire / wheel-spin / suspension modes stay stable at metre-scale
 steps). Every variable is scaled to order one. The NLP is solved with IPOPT (exact Hessian,
-MUMPS), warm-started from the model's own steady-state trim at every point of the quasi-steady
-lap (``SteadyState``: slip angles, body slip, ride, wheel speeds, steer and pedal for that speed,
-curvature and acceleration), so the start nearly satisfies the dynamics. Without the quasi-steady
-lap: ``driver_guess`` drives the model itself around the track on its own limits (``min_time_lap(...,
-start="driver")``, ``MBSettings.warm_start="driver"``). A result can also warm start a finer mesh
+MUMPS), warm-started from the model's own steady-state trim at every point of its own speed plan
+(``driver_guess.plan_profile``, ``start="plan"``, the default; ``SteadyState``: slip angles, body slip, ride,
+wheel speeds, steer and pedal for that speed, curvature and acceleration), so the start nearly satisfies
+the dynamics and no quasi-steady lap is needed. Alternatives: a lap the model drives itself on its own
+limits (``driver_guess``, ``start="driver"``), or the same trims along the quasi-steady lap
+(``start="trim"``, kept to verify against the quasi-steady sim); ``MBSettings.warm_start`` takes the same
+names. A result can also warm start a finer mesh
 (``solve(guess=...)`` interpolates across meshes).
 
 Results carry ``constr_viol`` (largest scaled constraint violation), ``success`` (violation
@@ -218,6 +220,13 @@ class _IterationHook(ca.Callback):
         except Exception:                      # a UI error must never kill the solve
             stop = False
         return [1 if stop else 0]
+
+
+def _violation(w, g, lbw, ubw, lbg, ubg):
+    """Largest scaled violation of the NLP: (overall, constraint rows, variable bounds)."""
+    vg = float(np.max(np.r_[lbg - g, g - ubg, 0.0]))
+    vw = float(np.max(np.r_[lbw - w, w - ubw, 0.0]))
+    return max(vg, vw), vg, vw
 
 
 @dc.dataclass
@@ -572,8 +581,10 @@ class LapOCP:
         return out
 
     # ------------------------------------------------------------------ solve
-    def solve(self, qss=None, guess=None, x0=None, n_limit=None, progress=None) -> OCPResult:
-        """``qss``: quasi-steady LapResult for the warm start (and comparison); ``guess``: a previous
+    def solve(self, qss=None, guess=None, x0=None, n_limit=None, progress=None, profile=None) -> OCPResult:
+        """``qss``: quasi-steady LapResult for the warm start (and comparison); ``profile``: any speed profile
+        (s, v, ax: e.g. ``driver_guess.plan_profile``, the model's own speed plan) for the trims in place of
+        ``qss``, which is then only the comparison; ``guess``: a previous
         OCPResult (same or another mesh); ``x0``: start state for an open track (overrides v0);
         ``n_limit``: lateral-offset bound [m] for this solve instead of the track width;
         ``progress(iteration, lap_time_estimate, constraint_violation) -> stop?`` is called every
@@ -584,7 +595,7 @@ class LapOCP:
         elif guess is not None and hasattr(guess, "x_mesh"):
             w0 = self._pack(*self.interpolate_guess(guess))
         else:
-            w0 = self._pack(*self.initial_guess(qss))
+            w0 = self._pack(*self.initial_guess(profile if profile is not None else qss))
         lbw, ubw = self.lbw.copy(), self.ubw.copy()
         if n_limit is not None:
             sn = self.sx[list(m.x_names).index("n")]       # +-n_limit, kept inside the corridor
@@ -606,10 +617,12 @@ class LapOCP:
         settle = self.o.settle if self.o.settle is not None else getattr(m, "ocp_settle", None)
         state = {"f": [], "flat": False, "stopped": False}
         if progress is not None or settle:
-            lbg_, ubg_ = self.lbg, self.ubg
+            lbg_, ubg_, lbw_, ubw_ = self.lbg, self.ubg, lbw, ubw
 
             def hook(k, f, x, g):
-                v = float(np.max(np.r_[lbg_ - g, g - ubg_, 0.0]))
+                # the same measure as ``success`` below: constraint rows AND variable bounds, so the settle
+                # rule never stops at an iterate the success check then rejects
+                v = _violation(x, g, lbw_, ubw_, lbg_, ubg_)[0]
                 stop = bool(progress(k, f, v)) if progress is not None else False
                 if settle and not stop:
                     n, rel = settle
@@ -633,10 +646,10 @@ class LapOCP:
         st = self.solver.stats()
         w = np.asarray(sol["x"]).ravel()
         g = np.asarray(sol["g"]).ravel()
-        viol = float(np.max(np.r_[self.lbg - g, g - self.ubg, lbw - w, w - ubw, 0.0]))
+        viol, viol_g, viol_w = _violation(w, g, lbw, ubw, self.lbg, self.ubg)
         Xk, Xc, Zc, U = self._unpack(w)
         res = self._result(Xk, Xc, Zc, U, st, dt, qss)
-        res.constr_viol = viol
+        res.constr_viol, res.constr_viol_rows, res.constr_viol_bounds = viol, viol_g, viol_w
         # optimal: IPOPT certified a local optimum; success: the lap satisfies every constraint and
         # the dynamics (a usable lap, possibly not fully optimised when IPOPT stalled)
         res.optimal = res.status in ("Solve_Succeeded", "Solved_To_Acceptable_Level")
@@ -649,7 +662,8 @@ class LapOCP:
         # Invalid_Number_Detected: IPOPT met a NaN / inf (usually in the start) and returned it untouched
         res.success = viol <= 1e-6 and np.isfinite(res.time) and res.status != "Invalid_Number_Detected"
         if viol > 1e-6:
-            res.notes.append(f"constraint violation {viol:.2e} (scaled) - the lap is not dynamically consistent")
+            res.notes.append(f"constraint violation {viol:.2e} (scaled; constraint rows {viol_g:.1e}, variable bounds "
+                             f"{viol_w:.1e}) - the lap is not dynamically consistent")
         elif not res.optimal:
             res.notes.append(f"feasible lap, but IPOPT stopped with {res.status} - optimality not certified")
         res._w = w
@@ -657,13 +671,14 @@ class LapOCP:
         res.closed = self.closed
         return res
 
-    def solve_staged(self, qss=None, x0=None, widths=(0.1, None), guess=None):
+    def solve_staged(self, qss=None, x0=None, widths=(0.1, None), guess=None, profile=None):
         """Continuation on the track width: solve near the centre line (where the quasi-steady warm
         start is close to feasible), then re-solve with each wider bound warm-started from the
         last. ``None`` = the full track width. Returns the last result; ``.stages`` holds all."""
         res, stages, total = None, [], 0.0
         for w in widths:
-            res = self.solve(qss=qss if res is None else None, guess=guess if res is None else res, x0=x0, n_limit=w)
+            res = self.solve(qss=qss if res is None else None, guess=guess if res is None else res, x0=x0, n_limit=w,
+                             profile=profile if res is None else None)
             total += res.solve_seconds
             stages.append(res)
         res.stages = stages
@@ -728,13 +743,15 @@ def mbd_ratio_key(veh):
 
 
 def min_time_lap(veh, track, model="corner", opts: OCPOptions | None = None, qss=None, flying=None, staged=False,
-                 start="trim", **model_kw):
+                 start="plan", **model_kw):
     """One call: build the model ("mbd" = ``fsae_mbd.car_sym.MBChassisModel``, the full-car multibody model;
     "corner" = ``CornerChassisModel``, "axle" = ``ChassisModel`` with
     the powertrain force limit), the starting lap, and solve (``staged``: centre line first, then the full
-    width; not faster on the 500 m test lap so far). ``start``: "trim" = the model's steady states along the
-    quasi-steady lap; "driver" = a lap driven by the model itself (``driver_guess``; no quasi-steady solve
-    unless ``qss`` is given for the comparison). Returns (OCPResult, LapOCP)."""
+    width; not faster on the 500 m test lap so far). ``start`` (the optimiser's starting lap): "plan"
+    (default) = the model's steady-state trims along its own speed plan (``driver_guess.plan_profile``);
+    "driver" = a lap driven by the model itself (``driver_guess``); "trim" = the same trims along the
+    quasi-steady lap (kept for the verification against the quasi-steady sim). "plan" and "driver" run no
+    quasi-steady solve unless ``qss`` is given for the comparison. Returns (OCPResult, LapOCP)."""
     from .lapsim import solve as qss_solve
     from .powertrain_sym import PowertrainSym
     opts = opts or OCPOptions()
@@ -755,33 +772,36 @@ def min_time_lap(veh, track, model="corner", opts: OCPOptions | None = None, qss
             drive_limit_for(m, pt)
     else:
         m = model
-    if start not in ("trim", "driver"):
-        raise ValueError("start is 'trim' or 'driver'")
+    if start not in ("trim", "plan", "driver"):
+        raise ValueError("start is 'trim', 'plan' or 'driver'")
     if qss is None and start == "trim":
         flying = closed if flying is None else flying
         qss = qss_solve(track, veh, veh.ggv(n_v=20, n_ay=10), v0=opts.v0 if opts.v0 is not None else 0.0,
                         flying=flying)
     ocp = LapOCP(m, track, opts)
-    guess = None
-    if start == "driver":
+    guess = profile = None
+    v0_open = None if closed else (opts.v0 if opts.v0 is not None else 1.0)
+    if start == "plan":
+        from .driver_guess import plan_profile
+        profile = plan_profile(m, track, v0=v0_open)
+    elif start == "driver":
         from .driver_guess import driver_guess
-        guess = driver_guess(m, track, v0=None if closed else (opts.v0 if opts.v0 is not None else 1.0),
-                             steer_rate=opts.steer_rate, steer_max_deg=opts.steer_max_deg)
+        guess = driver_guess(m, track, v0=v0_open, steer_rate=opts.steer_rate, steer_max_deg=opts.steer_max_deg)
     if staged and ocp.n_max > 0.2:
-        return ocp.solve_staged(qss, guess=guess), ocp
-    return ocp.solve(qss, guess=guess), ocp
+        return ocp.solve_staged(qss, guess=guess, profile=profile), ocp
+    return ocp.solve(qss, guess=guess, profile=profile), ocp
 
 
 
 def calibrate_lambda_skidpad(veh, t_target, model="corner", half_width=0.75, ds=1.0, qss=None, tol=0.002,
-                             max_iter=6, progress=None, start="trim", **model_kw):
+                             max_iter=6, progress=None, start="plan", **model_kw):
     """``tires.lambda_mu`` for one lap model (``"corner"`` or ``"axle"``) such that its minimum-time skidpad
     (one circle of the skidpad radius, within a lane of +-``half_width``, as driven) takes the logged
     ``t_target`` [s]. ``model="mbd"`` (full multibody) too; ``model_kw`` go to the model (e.g.
     ``driveline="halfshafts"``). The quasi-steady value (identification.grip_to_skidpad) is fitted to the same logged
     time, so every model reproduces that event. Secant on t ~ 1/sqrt(lambda_mu), from the quasi-steady value.
     Put lambda_mu / tires.lambda_mu in ``tires.lambda_mu_model_ratio[model]``. ``start``: the optimiser's starting
-    lap, as ``min_time_lap`` ("driver": no quasi-steady solve). Returns (lambda_mu, time [s], history)."""
+    lap, as ``min_time_lap`` (default "plan": no quasi-steady solve; "trim" needs one). Returns (lambda_mu, time [s], history)."""
     import copy
     from .lapsim import solve as qss_solve
     from .track import circle

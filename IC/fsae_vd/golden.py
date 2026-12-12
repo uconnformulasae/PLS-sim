@@ -15,6 +15,8 @@ track set. Laps:
     qss_<event>         quasi-steady lap (fsae_pt powertrain) on acceleration, skidpad, autocross, endurance
     ocp_corner_skidpad  corner-model minimum-time skidpad (~1 min)
     ocp_corner_autocross  corner-model minimum-time autocross + its trust grade (slow, ~30 min)
+    ocp_mbd_autocross   full multibody (fsae_mbd, split halfshafts through the Drexler) minimum-time autocross on
+                        the centre line + its trust grade (slow, hours): the lap the QSS-free sim is built on
 """
 from __future__ import annotations
 
@@ -30,7 +32,9 @@ GOLDEN_FILE = ROOT / "tests" / "golden" / "golden_laps.json"
 QSS_EVENTS = ("acceleration", "skidpad", "autocross", "endurance")
 TOL = {"qss": 0.002, "ocp": 0.005}            # relative: QSS is deterministic; IPOPT converges to ~1e-4 of the lap
 FAST = tuple(f"qss_{e}" for e in QSS_EVENTS) + ("ocp_corner_skidpad",)
-SLOW = ("ocp_corner_autocross",)
+SLOW = ("ocp_corner_autocross", "ocp_mbd_autocross")
+# optimiser settings of each ocp_ lap (mb_study.MBSettings fields); the model comes from the name otherwise
+OCP_SETTINGS = {"ocp_mbd_autocross": {"model": "mbd", "driveline": "halfshafts", "centre_line": True}}
 
 
 def golden_study():
@@ -52,7 +56,7 @@ def compute(study, name) -> dict:
     if name.startswith("ocp_"):
         from .mb_study import MBSettings
         _, model, event = name.split("_", 2)
-        st = MBSettings(model=model, replay=False, compare_logs=False)
+        st = MBSettings(**{"model": model, **OCP_SETTINGS.get(name, {})}, replay=False, compare_logs=False)
         with contextlib.redirect_stdout(io.StringIO()):
             r = study.run(event, st)
         if not r.ocp.success:

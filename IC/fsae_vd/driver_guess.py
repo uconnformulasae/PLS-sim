@@ -97,7 +97,15 @@ def model_limits(model, kappas, v_cap=40.0, dv=0.5):
     ad = []
     R = model.veh.cfg.tires.tire_radius
     un = list(model.u_names)
+    axle = not hasattr(model, "channels")          # axle model: the powertrain's torque curve and the car's drag
+    if axle:
+        from .powertrain_sym import PowertrainSym
+        pt = PowertrainSym.from_vehicle(model.veh)
     for v in vd:
+        if axle:
+            lon = float(pt.T_max(float(v) / pt.r)) / pt.r if pt is not None else 3000.0
+            ad.append(max((lon - float(model.veh.aero(float(v))[2])) / model.veh.m, 0.0))
+            continue
         x = model.static_state(float(v))
         uu = np.zeros(model.nu)
         ch = model.channels(x, uu, None, 0.0)
@@ -288,3 +296,19 @@ def driver_guess(model, track, v0=None, margins=(0.9, 0.82, 0.74, 0.66), dt=0.01
                     "n_max": float(np.max(np.abs(lap["n"])))}
             return SimpleNamespace(s_mesh=S, x_mesh=X, u_mesh=U, plan=plan, lap=lap, info=info, limits=lim)
     raise RuntimeError("driven lap failed at every margin: " + "; ".join(f"{m:.0%}: {e}" for m, e in tries))
+
+
+def plan_profile(model, track, v0=None, margin=0.97, n_kappa=12, say=None):
+    """The model's own speed plan (``speed_plan`` on ``model_limits``) as a speed profile for the optimiser's
+    steady-state trims (``LapOCP.solve(profile=...)``): what the quasi-steady lap used to supply. ``margin`` 0.97:
+    just under the model's limits. At 1.0 every corner trim sits on the fold of the steady states (steer
+    changes fast with speed there) and the golden-car skidpad converged to a 2.8 % slower local optimum;
+    0.97 and 0.95 reach the optimum of the quasi-steady start, 0.90 a slower one.
+    Returns SimpleNamespace(s, v, ax, time, limits)."""
+    (say or (lambda _t: None))("model limits (steady-state continuation)")
+    k_hi = max(float(np.max(np.abs(np.asarray(track.kappa, float)))), 0.02)
+    lim = model_limits(model, np.geomspace(0.004, k_hi * 1.05, n_kappa))
+    plan = speed_plan(track, lim, margin, v0=None if track.closed else v0)
+    s, v = plan["s"].to_numpy(), plan["v"].to_numpy()
+    t = float(np.sum(np.diff(s) / np.maximum(0.5 * (v[1:] + v[:-1]), 0.1)))
+    return SimpleNamespace(s=s, v=v, ax=plan["ax"].to_numpy(), time=t, limits=lim)
