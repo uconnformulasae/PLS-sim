@@ -13,7 +13,9 @@ autocross run (the logged runs are ~800 m from launch to rest: ~695 m of course,
   4. corridor = the envelope of all runs about that centre line, widened by half the car's overall width
      (the whole car was inside the cones on every run, and every run passed each cone on the same side), except
      in the slalom, where the runs' weaves are a few metres out of phase in the 10 Hz GPS and their envelope would
-     be a straight lane: there the car is held to the fastest run's own weaving line (+-0.5 m);
+     be a straight lane: there the car is held to the fastest run's own weaving line (+-0.5 m); each half width
+     is at least MIN_HALF (half the car + 0.6 m) on the straights and the outside of a corner, but only half the
+     car + 0.1 m on the inside of a corner (radius under 40 m, slalom weaves included), where the apex cone is;
   5. checked against the gyro: the line's curvature follows the reference run's yaw rate / speed, slalom included. - a stand-in for the cone map that is never wider than
      the drivers used (``fsae_vd.track.boundaries_from_lines`` does the same for a ready-made reference line).
 
@@ -47,6 +49,9 @@ BIAS_SIGMA = 7.0        # m: slow GPS offset of each run removed above this (~45
 SLALOM_SPREAD = 1.5     # m: runs further apart than this once their GPS bias is removed (elsewhere median 0.3 m, 90 % < 0.9 m) = weaves out of phase
 SLALOM_WINDOW = 20.0    # m: ... held over a cone pitch either side
 SLALOM_HALF = 0.5       # m: car-centre freedom about the fastest run's line there
+APEX_KAPPA = 1.0 / 40.0  # 1/m: a corner (radius under 40 m, slalom weaves included): its inside edge is the apex cone
+INSIDE_FREE = 0.1       # m: floor of the inside half width beyond half the car (GPS tolerance only, no line choice):
+                        #   the fastest run already took the apex, so MIN_HALF's 0.5 m there would cut the cone
 
 
 def car_half_width(cfg) -> float:
@@ -197,8 +202,15 @@ def build(runs, half_car):
     slalom = spread > SLALOM_SPREAD
     hi = np.where(slalom, SLALOM_HALF, hi)
     lo = np.where(slalom, -SLALOM_HALF, lo)
-    wl = np.maximum(hi + half_car, MIN_HALF)
-    wr = np.maximum(-lo + half_car, MIN_HALF)
+    # MIN_HALF (0.5 m of line choice) only on the outside of a corner and on the straights: on the inside the apex
+    # cone is at the drivers' line, so the floor there is half the car + GPS tolerance (else the optimal lap cuts
+    # every apex and flattens the slalom by ~0.6 m)
+    hd = np.unwrap(np.arctan2(np.gradient(cy), np.gradient(cx)))
+    kap = gaussian_filter1d(np.gradient(hd, cs), GPS_SIGMA / DS, mode="nearest")
+    corner = np.abs(kap) > APEX_KAPPA
+    inside_floor = half_car + INSIDE_FREE
+    wl = np.maximum(hi + half_car, np.where(corner & (kap > 0), inside_floor, MIN_HALF))
+    wr = np.maximum(-lo + half_car, np.where(corner & (kap < 0), inside_floor, MIN_HALF))
     return cs, cx, cy, wl, wr, offs, slalom
 
 
