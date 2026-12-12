@@ -15,7 +15,7 @@ from fsae_vd.units import G0
 ROOT = Path(__file__).resolve().parents[1]
 CFG = ROOT / "configs" / "ct17_baseline.yaml"
 PT = ROOT / "configs" / "ct17_powertrain.yaml"
-EV_ROOT = ROOT.parent / "ev"
+EV_ROOT = ROOT.parent / "EV"
 
 
 @pytest.fixture(scope="module")

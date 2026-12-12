@@ -1,4 +1,4 @@
-"""Write one simulation run to ev/results/lapsim/<date_time>/.
+"""Write one simulation run to EV/results/lapsim/<date_time>/.
 
     summary.txt / summary.json      event times, energy, what limits the car, warnings
     inputs_status.csv               every EV input: value, confirmed or PLACEHOLDER

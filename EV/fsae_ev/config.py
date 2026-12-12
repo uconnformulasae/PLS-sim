@@ -1,7 +1,7 @@
 """EV configuration: the electric powertrain file, the vehicle overlay on the IC car,
 and the table that says which inputs are still placeholders.
 
-    cfg, evc, bcfg, status = load_car()          # ev/configs/ct17ev_*.yaml + the accumulator config
+    cfg, evc, bcfg, status = load_car()          # EV/configs/ct17ev_*.yaml + the accumulator config
     evc.set("drivetrain.rear_sprocket", 40)       # change anything
     cfg.set("mass.mass_no_driver", "245 kg")
 """

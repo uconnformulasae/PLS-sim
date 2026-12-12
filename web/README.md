@@ -1,7 +1,7 @@
 # web/ - what the website runs, and the tools that export to it
 
-The website lives in its own checkout, `FSAE/PLS` (repo uconnformulasae/PLS, branch `web/lapsim-site`, published by
-GitHub Pages). It runs this lap simulation (`IC/`, `ev/`) through the bridge in this folder.
+The website lives in its own checkout, `FSAE/PLS` (its own repository, uconnformulasae/PLS, published by
+GitHub Pages). It runs this lap simulation (`IC/`, `EV/`) through the bridge in this folder.
 
 | file | what it is |
 |---|---|

@@ -3,7 +3,9 @@
 Lap simulation of the CT-17 cars: the vehicle model, the four FSAE dynamic events, setup studies, the multibody
 minimum-lap-time solver, and the bridge that the website runs on.
 
-The website itself is on the `web/lapsim-site` branch (published by GitHub Pages).
+The website is its own repository, [`uconnformulasae/PLS`](https://github.com/uconnformulasae/PLS) (published by
+GitHub Pages). A change here never changes the site by itself: the site is rebuilt from a version of this repository
+when someone builds it.
 
 ## Layout
 
@@ -23,7 +25,7 @@ IC/                 the combustion car and the shared vehicle model (start here;
   tools/              command-line tools and the notebook generators
   tests/              pytest suite
   MISSING_DATA.md     every input that is still an assumption
-ev/                 the electric car (reuses IC/fsae_vd and IC/fsae_pt; ev/README.md)
+EV/                 the electric car (reuses IC/fsae_vd and IC/fsae_pt; EV/README.md)
   fsae_ev/            motor, inverter, accumulator, regen, EV lap sim
   fsae_ev_bms/        accumulator state estimation / run analysis
 web/                the website bridge and exporters (web/README.md)
@@ -34,7 +36,7 @@ requirements.txt    Python dependencies for everything above
 ## Setup
 
 ```bash
-git clone https://github.com/uconnformulasae/PLS.git && cd PLS
+git clone https://github.com/uconnformulasae/PLS-sim.git && cd PLS-sim
 python -m venv .venv
 source .venv/bin/activate                               # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
@@ -57,7 +59,7 @@ Tests that need these files skip when they are missing.
 
 ## Rebuilding the website
 
-From a checkout of the `web/lapsim-site` branch:
+From a clone of the website repository (`uconnformulasae/PLS`):
 
 ```bash
 python .github/build.py --lapsim /path/to/this/checkout

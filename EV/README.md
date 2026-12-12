@@ -9,7 +9,7 @@ the motor, inverter, accumulator, reduction and regen.
 > stamped with how many inputs are still unconfirmed.
 
 ```
-ev/
+EV/
   configs/
     ct17ev_vehicle.yaml       chassis: an OVERLAY on ../configs/ct17_baseline.yaml (list only what differs)
     ct17ev_powertrain.yaml    motor, inverter, reduction, diff, regen, LV, strategy

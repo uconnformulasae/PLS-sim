@@ -1,5 +1,5 @@
 # Tests on every push and pull request.
-# The website (branch web/lapsim-site) is rebuilt locally with its .github/build.py, not from CI.
+# The website is its own repository (uconnformulasae/PLS); it is rebuilt from this one only when someone builds it.
 name: Tests
 on:
   push:
@@ -19,5 +19,5 @@ jobs:
         working-directory: IC
         run: python -m pytest -q
       - name: Electric car
-        working-directory: ev
+        working-directory: EV
         run: python -m pytest -q tests fsae_ev_bms/tests

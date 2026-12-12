@@ -220,7 +220,7 @@ measurements. MISSING / null values stop the models that need them.
 | `cad.assemblies.anchor.x` | [min, -0.895] | ASSUMED | ASSUMED foremost point (rule limit 700 mm ahead of the front tires = -0.903) - MEASURE | 145 |
 | `cad.assemblies.anchor.x` | [max, 1.980] | ASSUMED | ASSUMED endplate trailing edge 23 mm inside the rule limit (250 mm behind the rear | 165 |
 
-## `ev/configs/ct17ev_vehicle.yaml` (9)
+## `EV/configs/ct17ev_vehicle.yaml` (9)
 
 | key | value | status | note | line |
 |---|---|---|---|---|
@@ -234,7 +234,7 @@ measurements. MISSING / null values stop the models that need them.
 | `events.tmin_autocross` | null | MISSING | MISSING | 36 |
 | `events.tmin_endurance` | null | MISSING | MISSING | 37 |
 
-## `ev/configs/ct17ev_powertrain.yaml` (8)
+## `EV/configs/ct17ev_powertrain.yaml` (8)
 
 | key | value | status | note | line |
 |---|---|---|---|---|
@@ -247,7 +247,7 @@ measurements. MISSING / null values stop the models that need them.
 | `scoring.energy_min_per_lap` | null | MISSING (null) | kWh per lap of the most efficient EV team; null = efficiency not scored | 106 |
 | `scoring.t_min_lap` | null | MISSING (null) | s; null -> events.tmin_endurance / laps | 107 |
 
-## `ev/fsae_ev_bms/configs/ev_accumulator.yaml` (6)
+## `EV/fsae_ev_bms/configs/ev_accumulator.yaml` (6)
 
 | key | value | status | note | line |
 |---|---|---|---|---|

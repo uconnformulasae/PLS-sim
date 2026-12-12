@@ -36,7 +36,7 @@ import numpy as np
 
 WEB = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("LAPSIM_ROOT") or WEB.parent).resolve()
-# the website checkout (repo uconnformulasae/PLS, branch web/lapsim-site), next to this checkout by default
+# the website checkout (repo uconnformulasae/PLS), next to this checkout by default
 SITE = Path(os.environ.get("LAPSIM_SITE") or WEB.parents[1] / "PLS")
 OUT = SITE / "assets" / "data" / "mb"
 os.environ.setdefault("LAPSIM_HOME", str(ROOT))

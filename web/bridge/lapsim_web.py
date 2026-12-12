@@ -1,6 +1,6 @@
 """lapsim_web - JSON bridge between the lap-simulation packages and the web UI.
 
-The website (repo uconnformulasae/PLS, branch web/lapsim-site) runs this file two ways:
+The website (its own repository, uconnformulasae/PLS) runs this file two ways:
 
 * ``python .github/build.py --lapsim <main checkout>`` (in the website checkout) runs it natively to write the
   baseline results the page shows on load, and copies this file to the site's assets/py/;
@@ -28,10 +28,10 @@ import types
 import warnings
 from pathlib import Path
 
-# The folder holding IC/ and ev/: the PLS main checkout (this file is web/bridge/), or the
+# The folder holding IC/ and EV/: the PLS main checkout (this file is web/bridge/), or the
 # bundle root when run from the website's lapsim.zip (this file is bridge/, LAPSIM_HOME is set by the page / build).
 HOME = Path(os.environ.get("LAPSIM_HOME") or Path(__file__).resolve().parents[2])
-IC, EV = HOME / "IC", HOME / "ev"
+IC, EV = HOME / "IC", HOME / "EV"
 for _p in (IC, EV, EV / "fsae_ev_bms"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))

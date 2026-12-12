@@ -56,7 +56,7 @@ data/{hardpoints,dyno,frame,tracks,ttc,logs,cad}   in git: hardpoints, dyno, fra
 ## Setup (Jupyter)
 
 ```bash
-git clone https://github.com/uconnformulasae/PLS.git && cd PLS
+git clone https://github.com/uconnformulasae/PLS-sim.git && cd PLS-sim
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cd IC

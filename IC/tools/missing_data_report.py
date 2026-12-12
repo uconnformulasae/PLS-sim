@@ -5,8 +5,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIGS = [ROOT / "configs" / n for n in ("ct17_baseline.yaml", "ct17_powertrain.yaml", "ct17_battery.yaml", "ct17_cfd.yaml")] + \
-          [ROOT.parent / "ev" / "configs" / n for n in ("ct17ev_vehicle.yaml", "ct17ev_powertrain.yaml")] + \
-          [ROOT.parent / "ev" / "fsae_ev_bms" / "configs" / "ev_accumulator.yaml"]
+          [ROOT.parent / "EV" / "configs" / n for n in ("ct17ev_vehicle.yaml", "ct17ev_powertrain.yaml")] + \
+          [ROOT.parent / "EV" / "fsae_ev_bms" / "configs" / "ev_accumulator.yaml"]
 TAGS = ("ASSUMED", "PLACEHOLDER", "MISSING", "CHECK", "PROXY")
 
 # data that would replace removed synthetic verification or is needed by a model (most important first)

@@ -5,12 +5,12 @@ accumulator definition of ``fsae_ev_bms``; adds the motor, inverter, reduction, 
 energy / state-of-charge / temperature bookkeeping.
 
     import fsae_ev as ev
-    cfg, evc, bcfg, status = ev.load_car()            # ev/configs/ct17ev_*.yaml
+    cfg, evc, bcfg, status = ev.load_car()            # EV/configs/ct17ev_*.yaml
     evc.set("drivetrain.rear_sprocket", 40)            # change anything
     res = ev.run_events_ev(cfg, evc, bcfg)             # acceleration, skidpad, autocross, endurance
     res.table(); res.endurance                         # times / per-lap endurance table
     res.laps["autocross"].frame()                      # every channel along the lap
-    ev.outputs.write_results(res, status)              # ev/results/lapsim/<date_time>/
+    ev.outputs.write_results(res, status)              # EV/results/lapsim/<date_time>/
 """
 from ._paths import EV_ROOT, LAPSIM_ROOT, BMS_ROOT
 from .config import (EVConfig, load_ev_config, load_ev_vehicle, load_car, input_status, status_counts,
