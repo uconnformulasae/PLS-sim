@@ -6,7 +6,7 @@
     python web/export_mb.py --events autocross endurance      # endurance = one flying lap of the endurance course
     python web/export_mb.py --mesh-check                      # also re-solve on a mesh twice as fine (slower)
 
-    LAPSIM_ROOT=/path/to/PLS-main python web/export_mb.py  # when web/ lives in another repository
+    LAPSIM_ROOT=/path/to/PLS-sim python web/export_mb.py  # when web/ lives in another repository
 
 Run it natively: it needs CasADi with IPOPT, which the browser build of CasADi does not have (Pyodide's CasADi has
 only its SQP solvers). Then run `python web/build.py`. It solves ``fsae_vd.mb_study`` (the layer under the notebook's

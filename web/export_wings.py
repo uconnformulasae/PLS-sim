@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Cut the real wing sections out of the wing CAD (the STL files fsae_cfd builds the car from).
 
-    python web/export_wings.py        # writes web/bridge/wing_sections.json, then rebuild the site: python .github/build.py --lapsim ../PLS-main (in FSAE/PLS)
+    python web/export_wings.py        # writes web/bridge/wing_sections.json, then rebuild the site: python .github/build.py --lapsim ../PLS-sim (in FSAE/PLS)
 
 Run it natively (it needs fsae_cfd, so numba, and the STL files in IC/data/cad/Aerodynamic Elements). For every wing element
 (F1 ... F3, R1 ... R4) it slices the part's surface with a vertical plane at a span station and keeps:

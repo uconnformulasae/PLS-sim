@@ -16,8 +16,8 @@ GitHub Pages). It runs this lap simulation (`IC/`, `EV/`) through the bridge in 
 Rebuild the site after a change to the model, a config, a track or the bridge (from `FSAE/PLS`):
 
 ```bash
-python .github/build.py --lapsim ../PLS-main             # bundle (assets/py/lapsim.zip) + baseline results
-python .github/build.py --lapsim ../PLS-main --serve     # ... and serve it at http://localhost:8000
+python .github/build.py --lapsim ../PLS-sim              # bundle (assets/py/lapsim.zip) + baseline results
+python .github/build.py --lapsim ../PLS-sim --serve      # ... and serve it at http://localhost:8000
 ```
 
 The baseline results are computed from the unzipped bundle, so a build that succeeds proves the bundle holds every file
