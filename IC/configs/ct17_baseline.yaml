@@ -44,17 +44,20 @@ tires:
   k_gamma: 0.00625                  # from TTC - CHECK! was 0.625: per deg^2 that removed 62% grip per deg^2 (accel 7.5 s)
   cornering_stiffness_per_load: 25.0 # 1/rad. TTC fit gave 12.9 (peak slip ~20 deg, too soft for FSAE tires; spun the transient lap). 25 = typical FSAE, peak ~8-10 deg
   pneumatic_trail: null             # MISSING
-  lambda_mu: 0.561                  # rig->track grip scaling for the MF 6.1 tire (zero-slip offsets off): skidpad 5.159 s
-                                    # (binder p.4, CT-16 Michigan 2025; quasi-steady). Was 1.0 with pacejka_simple. The VD
-                                    # notebook and fsae_pt.calibrate.build_car re-calibrate it to the logs.
-                                    # 8 in rim tire; the 7 in rim tire needs 0.525 (corner 1.226, axle 1.008)
-  lambda_mu_model_ratio:            # each lap model's lambda_mu / lambda_mu, every model fitted to the same 5.159 s skidpad
-    corner: 0.993                   # corner multibody OCP (lambda_mu 0.593, ocp.calibrate_lambda_skidpad, 2026-12-10).
-                                    # Was 1.126 while the corner model faked camber (-lean * sign(alpha)) and ran right
-                                    # tires unmirrored (roadmap A12); with physical camber + mirroring it matches QSS
-    axle: 1.008                     # axle multibody OCP (lambda_mu 0.565)
-    mbd: 0.993                      # full-car multibody OCP (fsae_mbd), split halfshafts (lambda_mu 0.593: skidpad
-                                    # 5.168 s vs 5.159, within the 0.2 % calibration tolerance, 2026-12-10)
+  lambda_mu: 0.593                  # rig->track grip scaling for the MF 6.1 tire (zero-slip offsets off): the corner
+                                    # multibody model's minimum-time skidpad = the logged 5.159 s (binder p.4, CT-16
+                                    # Michigan 2025; ocp.calibrate_lambda_skidpad from the speed-plan start, no
+                                    # quasi-steady input: 0.5927, 2026-12-13). Stored, not refitted by build_car (pass
+                                    # build_car(skidpad_time=...) to refit with the corner model). The quasi-steady sim
+                                    # runs on this value too (its own skidpad fit was 0.597, 0.7 % more grip: kept only
+                                    # as history, fsae_pt.calibrate.grip_to_skidpad). Was 0.561 / 1.0 (pacejka_simple).
+                                    # 8 in rim tire; the 7 in rim tire needed 0.525 (quasi-steady fit, not redone)
+  lambda_mu_model_ratio:            # each lap model's lambda_mu / lambda_mu (the corner model's), each fitted to the
+                                    # same 5.159 s skidpad
+    corner: 1.0                     # the reference: lambda_mu itself
+    axle: 1.015                     # axle multibody OCP (lambda_mu 0.602; 1.008 of the old quasi-steady base)
+    mbd: 1.0                        # full-car multibody OCP (fsae_mbd), split halfshafts: same grip as the corner
+                                    # model (skidpad 5.168 s vs 5.159, within the 0.2 % calibration tolerance, 2026-12-10)
   rolling_resistance: null          # FIT from coast-down
   pressure_front: 10 psi            # B49 C-Lot AutoX sheet (hot)
   pressure_rear: 9 psi              # B49

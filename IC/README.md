@@ -260,13 +260,15 @@ steering-wheel torque and the driver's hand force (binder method). Tire pressure
 adjustment the setup optimiser can use once `adjustability.pressure_range` and `pressure_step`
 are set.
 
-**Grip scaling per lap model.** `tires.lambda_mu` scales the rig tire to the track for the quasi-steady solver,
-fitted to the logged skidpad (5.159 s). The fitted MF lateral curve is flat-topped (about 82 % of its peak at 4 deg
-slip, the full peak near 20 deg); the quasi-steady solver uses the full peak, while the transient corner model's rear
-goes unstable on the plateau. So each multibody model has its own factor, `tires.lambda_mu_model_ratio`
-(corner 1.226, axle 1.008), fitted so that its minimum-time skidpad matches the same logged time:
-`ocp.calibrate_lambda_skidpad(veh, 5.159, "corner")`. Laps apply it through `fsae_vd.for_model(veh, model)`; it is a
-ratio, so a re-calibration of `lambda_mu` to new logs carries over. Re-fit the ratios when the tire data change.
+**Grip scaling per lap model.** `tires.lambda_mu` scales the rig tire to the track. It is the corner multibody
+model's own fit to the logged skidpad (5.159 s): `ocp.calibrate_lambda_skidpad(veh, 5.159, "corner")` from the
+speed-plan start, with no quasi-steady input (0.593). It is stored in the config; `fsae_pt.calibrate.build_car` does
+not refit it unless given `skidpad_time` (then with the corner model; `grip_model="qss"` is the retired quasi-steady
+fit, kept for history). Each other model has its own factor, `tires.lambda_mu_model_ratio` (corner 1.0, axle 1.015,
+full multibody 1.0), fitted so that its minimum-time skidpad matches the same logged time. Laps apply it through
+`fsae_vd.for_model(veh, model)`; it is a ratio, so a re-calibration of `lambda_mu` to new logs carries over. The
+quasi-steady sim runs on `lambda_mu` unscaled (its own skidpad fit was 0.597, so its skidpad is now ~0.4 % slower
+than the log). Re-fit the ratios when the tire data change.
 
 Fit quality on the real TTC Round 8 data (43075 LC0, 8 in rim, the car's): lateral R^2 0.994, aligning moment R^2 0.87.
 The lateral shape is bounded (PCY1 >= 1.4, PEY1 <= 0.3, |PEY3| <= 0.5) so Fy peaks at the edge of the +-12 deg sweep

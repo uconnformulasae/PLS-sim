@@ -77,7 +77,7 @@ def studio_sweep(car, overrides=None, key="", values=None, events=("acceleration
 
 
 # --------------------------------------------------------------------------- tires
-TIR_LAMBDA = {"ct17_43075_LC0_rim8_mf61.tir": (8, 0.561), "ct17_43075_LC0_mf61.tir": (7, 0.525)}   # rim [in], lambda_mu (config notes)
+TIR_LAMBDA = {"ct17_43075_LC0_rim8_mf61.tir": (8, 0.593), "ct17_43075_LC0_mf61.tir": (7, 0.525)}   # rim [in], lambda_mu (config notes)
 
 
 def tire_studio(car="ic", overrides=None):

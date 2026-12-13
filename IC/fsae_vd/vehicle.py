@@ -652,10 +652,10 @@ def for_model(veh, model: str):
     copy with its own config and tire; the cached traction envelopes are dropped). Returns ``veh`` itself when the
     model has no ratio of its own. Works for any vehicle built on Vehicle (fsae_vd, fsae_pt PTVehicle, fsae_ev).
 
-    Why per model: the quasi-steady solver uses each tire's full peak, while a transient model can only use the
-    part of the Fy(alpha) curve on which the car stays stable. With the flat-topped MF 6.1 fit of the TTC data the
-    corner model needs ~23 % more scaling to reproduce the same logged skidpad. Stored as a ratio so that a
-    re-calibration of lambda_mu to new logs (fsae_pt.calibrate.build_car) carries over to every model."""
+    Why per model: each model uses a different part of the Fy(alpha) curve (the axle model lumps each axle's two
+    tires), so each needs its own scaling to reproduce the same logged skidpad. ``lambda_mu`` itself is the corner
+    model's fit (ratio 1); the quasi-steady sim runs on it unscaled. Stored as a ratio so that a re-calibration of
+    lambda_mu to new logs (fsae_pt.calibrate.build_car(skidpad_time=...)) carries over to every model."""
     import copy
     r = (veh.cfg.tires.lambda_mu_model_ratio or {}).get(model)
     if r is None or float(r) == 1.0:

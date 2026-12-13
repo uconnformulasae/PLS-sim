@@ -23,7 +23,8 @@ from .vehicle_pt import PTVehicle
 
 
 def grip_to_skidpad(cfg, pt, t_target, lo=0.3, hi=1.5):
-    """Tire grip scale (tires.lambda_mu) for which the simulated skidpad lap equals t_target."""
+    """Tire grip scale (tires.lambda_mu) for which the quasi-steady skidpad lap equals t_target. Retired as the
+    calibration (build_car fits with the corner multibody model): history and verification only."""
     def f(lam):
         c = cfg.copy()
         c.tires.lambda_mu = lam
@@ -35,8 +36,13 @@ def grip_to_skidpad(cfg, pt, t_target, lo=0.3, hi=1.5):
     return cfg, float(lam)
 
 
-def build_car(root, log_dir=None, skidpad_time=5.159, use_logs=True, verbose=True, track_calibrate=True,
-              autocross_track="default", endurance_track="default"):
+def build_car(root, log_dir=None, skidpad_time=None, use_logs=True, verbose=True, track_calibrate=True,
+              autocross_track="default", endurance_track="default", grip_model="corner"):
+    """The calibrated CT-17: configs + logs (gearing, shifts, launch, engine fit, track torque factor).
+    Grip: ``tires.lambda_mu`` as stored in the config (the corner model's own fit to the logged skidpad).
+    ``skidpad_time`` [s]: refit it to that skidpad with ``grip_model`` - "corner" (the corner multibody model's
+    minimum-time skidpad, ocp.calibrate_lambda_skidpad: a few minutes, no quasi-steady input) or "qss" (the
+    retired quasi-steady fit, grip_to_skidpad: history and verification only). Returns (cfg, pt, logs, info)."""
     root = Path(root)
     cfg = vd.load_config(root / "configs/ct17_baseline.yaml")
     pt = load_pt_config(root / "configs/ct17_powertrain.yaml")
@@ -74,11 +80,12 @@ def build_car(root, log_dir=None, skidpad_time=5.159, use_logs=True, verbose=Tru
                 info["launch"] = li
         pt, hub = idf.calibrate_driveline_to_hub(pt, cfg.tires.tire_radius)
         info["hub"] = hub
-        cfg.tires.lambda_mu = 0.6
-        veh = PTVehicle(cfg, pt)
+        cfg_fit = cfg.copy()                      # the engine fit's vehicle (grip 0.6, as always); cfg keeps its own
+        cfg_fit.tires.lambda_mu = 0.6
+        veh = PTVehicle(cfg_fit, pt)
         pts = idf.wot_points(logs, veh, pt)
         pt, rep, tq, mp = idf.fit_engine(pt, pts)
-        veh = PTVehicle(cfg, pt)
+        veh = PTVehicle(cfg_fit, pt)
         pts = idf.wot_points(logs, veh, pt)
         tf = idf.track_torque_factor(pts, veh)
         info.update(engine_fit=rep, wot_points=pts, torque_bins=idf.bin_points(pts, "T_crank"), map_bins=mp,
@@ -86,7 +93,16 @@ def build_car(root, log_dir=None, skidpad_time=5.159, use_logs=True, verbose=Tru
         if track_calibrate:
             pt.engine.torque_scale = tf["factor"]
     if skidpad_time:
-        cfg, lam = grip_to_skidpad(cfg, pt, skidpad_time)
+        if grip_model == "qss":
+            cfg, lam = grip_to_skidpad(cfg, pt, skidpad_time)
+        elif grip_model == "corner":
+            from fsae_vd.ocp import calibrate_lambda_skidpad
+            # the corner model is the reference (ratio 1): fit lambda_mu itself, the other ratios carry over
+            cfg.tires.lambda_mu_model_ratio = {**(cfg.tires.lambda_mu_model_ratio or {}), "corner": 1.0}
+            lam, _t, _h = calibrate_lambda_skidpad(PTVehicle(cfg, pt), skidpad_time, model="corner")
+            cfg.tires.lambda_mu = float(lam)
+        else:
+            raise ValueError("grip_model is 'corner' or 'qss'")
         info["lambda_mu"] = lam
     if verbose:
         g = info.get("gearing")
@@ -100,7 +116,9 @@ def build_car(root, log_dir=None, skidpad_time=5.159, use_logs=True, verbose=Tru
             print(f"track torque factor {info['track_factor']['factor']:.3f} "
                   f"({'applied' if track_calibrate else 'not applied'})")
         if "lambda_mu" in info:
-            print(f"grip: lambda_mu = {info['lambda_mu']:.3f} (skidpad {skidpad_time} s)")
+            print(f"grip: lambda_mu = {info['lambda_mu']:.3f} (skidpad {skidpad_time} s, {grip_model} model)")
+        else:
+            print(f"grip: lambda_mu = {cfg.tires.lambda_mu:.3f} (stored: the corner model's skidpad fit)")
     return cfg, pt, logs, info
 
 

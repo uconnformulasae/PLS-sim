@@ -80,8 +80,9 @@ class Tires:
     cornering_stiffness_per_load: Optional[float] = F(None, "C_alpha/Fz (for understeer gradient)", "TTC", "1/rad")
     pneumatic_trail: Optional[float] = F(None, "pneumatic trail", "MISSING", "m")
     lambda_mu: float = F(1.0, "track/rig grip scaling, calibrated from logged data", "calibration", "-")
-    lambda_mu_model_ratio: dict = FL(dict, "per lap model ('corner', 'axle'): its lambda_mu / lambda_mu, each model "
-                                     "calibrated to the same logged skidpad (ocp.calibrate_lambda_skidpad)", "calibration", "-")
+    lambda_mu_model_ratio: dict = FL(dict, "per lap model ('corner', 'axle', 'mbd'): its lambda_mu / lambda_mu (lambda_mu = "
+                                     "the corner model's fit, ratio 1), each model calibrated to the same logged skidpad "
+                                     "(ocp.calibrate_lambda_skidpad)", "calibration", "-")
     rolling_resistance: Optional[float] = F(None, "Crr (from coast-down)", "log", "-")
     pressure_front: Optional[float] = F(None, "hot pressure front", "setup sheet", "Pa")
     pressure_rear: Optional[float] = F(None, "hot pressure rear", "setup sheet", "Pa")

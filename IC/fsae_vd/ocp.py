@@ -798,9 +798,10 @@ def calibrate_lambda_skidpad(veh, t_target, model="corner", half_width=0.75, ds=
     """``tires.lambda_mu`` for one lap model (``"corner"`` or ``"axle"``) such that its minimum-time skidpad
     (one circle of the skidpad radius, within a lane of +-``half_width``, as driven) takes the logged
     ``t_target`` [s]. ``model="mbd"`` (full multibody) too; ``model_kw`` go to the model (e.g.
-    ``driveline="halfshafts"``). The quasi-steady value (identification.grip_to_skidpad) is fitted to the same logged
-    time, so every model reproduces that event. Secant on t ~ 1/sqrt(lambda_mu), from the quasi-steady value.
-    Put lambda_mu / tires.lambda_mu in ``tires.lambda_mu_model_ratio[model]``. ``start``: the optimiser's starting
+    ``driveline="halfshafts"``). The corner model's value is ``tires.lambda_mu`` itself (the reference,
+    fsae_pt.calibrate.build_car(skidpad_time=...)); every other model is fitted to the same logged time, so every
+    model reproduces that event. Secant on t ~ 1/sqrt(lambda_mu), from the model's current value. Put
+    lambda_mu / tires.lambda_mu in ``tires.lambda_mu_model_ratio[model]``. ``start``: the optimiser's starting
     lap, as ``min_time_lap`` (default "plan": no quasi-steady solve; "trim" needs one). Returns (lambda_mu, time [s], history)."""
     import copy
     from .lapsim import solve as qss_solve
