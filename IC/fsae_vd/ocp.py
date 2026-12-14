@@ -618,10 +618,10 @@ class LapOCP:
         state = {"f": [], "flat": False, "stopped": False}
         if progress is not None or settle:
             lbg_, ubg_, lbw_, ubw_ = self.lbg, self.ubg, lbw, ubw
+            if settle and getattr(self, "_g_fun", None) is None:
+                self._g_fun = ca.Function("lap_g", [self.nlp["x"]], [self.nlp["g"]])
 
             def hook(k, f, x, g):
-                # the same measure as ``success`` below: constraint rows AND variable bounds, so the settle
-                # rule never stops at an iterate the success check then rejects
                 v = _violation(x, g, lbw_, ubw_, lbg_, ubg_)[0]
                 stop = bool(progress(k, f, v)) if progress is not None else False
                 if settle and not stop:
@@ -630,9 +630,15 @@ class LapOCP:
                     hist.append(f)
                     if len(hist) > n and abs(hist[-1] - hist[-1 - n]) <= rel * abs(hist[-1]):
                         state["flat"] = True
-                    if state["flat"] and v <= 1e-6:
-                        state["stopped"] = True
-                        return True
+                    if state["flat"]:
+                        # the same measure as ``success`` below (constraint rows AND variable bounds), with the
+                        # rows recomputed at x: the ``g`` IPOPT hands the callback is not always g(x) (unexpanded
+                        # NLP, fsae_mbd: 4e-8 reported vs 5e-8 true; on the 2026 autocross <= 1e-6 reported vs
+                        # 7.3e-6 true), so trusting it stopped at a lap the success check then rejected
+                        v = _violation(x, np.asarray(self._g_fun(x)).ravel(), lbw_, ubw_, lbg_, ubg_)[0]
+                        if v <= 1e-6:
+                            state["stopped"] = True
+                            return True
                 return stop
             self._hook.fn = hook
         else:

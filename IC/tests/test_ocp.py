@@ -143,3 +143,13 @@ def test_violation_counts_rows_and_bounds():
     assert vg == 0.0 and vw == pytest.approx(7e-6) and v == vw
     v, vg, vw = _violation(np.full(3, 0.5), np.array([2e-6]), lb, ub, np.zeros(1), np.zeros(1))
     assert vw == 0.0 and v == vg == pytest.approx(2e-6)
+
+
+def test_settle_stop_is_a_consistent_lap(axle_model, skidpad):
+    """The settle stop judges the iterate by g recomputed at x (not the g IPOPT hands the callback), so a
+    settled lap always passes the success check."""
+    tr, qss = skidpad
+    ocp = LapOCP(axle_model, tr, OCPOptions(ds=2.0, half_width=1.5, settle=(5, 1e-3)))
+    r = ocp.solve(qss)
+    assert r.status == "Lap_Time_Settled"
+    assert r.success and r.constr_viol <= 1e-6
