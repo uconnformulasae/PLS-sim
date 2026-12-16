@@ -15,7 +15,8 @@ autocross run (the logged runs are ~800 m from launch to rest: ~695 m of course,
      in the slalom, where the runs' weaves are a few metres out of phase in the 10 Hz GPS and their envelope would
      be a straight lane: there the car is held to the fastest run's own weaving line (+-0.5 m); each half width
      is at least MIN_HALF (half the car + 0.6 m) on the straights and the outside of a corner, but only half the
-     car + 0.1 m on the inside of a corner (radius under 40 m, slalom weaves included), where the apex cone is;
+     car + 0.1 m on the inside of a corner (radius under 40 m), where the apex cone is - the slalom's weave apexes
+     included, where this overrides the +-0.5 m hold;
   5. checked against the gyro: the line's curvature follows the reference run's yaw rate / speed, slalom included. - a stand-in for the cone map that is never wider than
      the drivers used (``fsae_vd.track.boundaries_from_lines`` does the same for a ready-made reference line).
 
@@ -211,6 +212,11 @@ def build(runs, half_car):
     inside_floor = half_car + INSIDE_FREE
     wl = np.maximum(hi + half_car, np.where(corner & (kap > 0), inside_floor, MIN_HALF))
     wr = np.maximum(-lo + half_car, np.where(corner & (kap < 0), inside_floor, MIN_HALF))
+    # in the slalom the +-SLALOM_HALF hold would otherwise win on the inside too (max above): the optimal lap then
+    # sat on that +0.5 m at every weave apex and took the slalom at ~16 m/s against ~12 m/s on the fastest line,
+    # 0.8 s of the full-width lap's 2.5 s gain on the centre line; the apex cone is at the line there as anywhere
+    wl = np.where(slalom & corner & (kap > 0), inside_floor, wl)
+    wr = np.where(slalom & corner & (kap < 0), inside_floor, wr)
     return cs, cx, cy, wl, wr, offs, slalom
 
 

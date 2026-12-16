@@ -4,6 +4,11 @@
     "kind": "ocp",
     "grade": "A"
   },
+  "ocp_mbd_autocross": {
+    "time": 38.97613594860218,
+    "kind": "ocp",
+    "grade": "A"
+  },
   "qss_acceleration": {
     "time": 4.424193702246784,
     "kind": "qss"
