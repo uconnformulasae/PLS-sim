@@ -123,7 +123,19 @@ def tire_studio(car="ic", overrides=None):
     for f in sorted(ttc.glob("*.tir")) if ttc.exists() else []:
         if f.name in TIR_LAMBDA:
             rim, lam = TIR_LAMBDA[f.name]
-            rims.append({"file": str(f), "name": f.name, "rim_in": rim, "lambda_mu": lam, "label": f"{rim} in rim"})
+            car_rim = tp.rim_width and abs(tp.rim_width / 0.0254 - rim) < 0.05
+            label = f"{rim} in rim" + (f" ({tp.rim_name} {tp.rim_diameter / 0.0254:.0f}x{tp.rim_width / 0.0254:.1f} ET{tp.rim_offset * 1e3:.0f}, the car's)" if car_rim and tp.rim_name else " (TTC rig only)" if tp.rim_width else "")
+            rims.append({"file": str(f), "name": f.name, "rim_in": rim, "lambda_mu": lam, "label": label})
+    wheel = None
+    if tp.rim_diameter:
+        from fsae_vd import wheel as wl, hardpoints as hp
+        wheel = {**{k: (_num(v) if isinstance(v, (int, float)) else v) for k, v in wl.rim(tp).items()}, "spin_inertia": _num(wl.rim_spin_inertia(tp)),
+                 "inertia": {"front": _j(wl.breakdown(cfg, True)), "rear": _j(wl.breakdown(cfg, False))}, "fit": {}}
+        for which in ("front", "rear"):
+            f = getattr(cfg, which).hardpoint_file
+            if f and Path(f).exists():
+                fit = wl.rim_fit(hp.Corner(hp.load_optimumk_csv(f), front=which == "front"), tp)
+                wheel["fit"][which] = _j(fit) if fit else None
     return {"car": car, "model": tp.model, "tir_file": tir, "lambda_mu": _num(tp.lambda_mu), "mux_over_muy": _num(tp.mux_over_muy),
             "radius": _num(tp.tire_radius), "width": _num(tp.width), "pressure_front": _num(pf), "pressure_rear": _num(pr),
             "pressure_moves_grip": bool(p_grip), "static": {"Fz_front": _num(fz_f), "Fz_rear": _num(fz_r), "camber_front": _num(cam0[0]), "camber_rear": _num(cam0[1])},
@@ -132,7 +144,7 @@ def tire_studio(car="ic", overrides=None):
             "load": {"Fz": _j(fz_g), "mu": _j(T.mu(fz_g, 0.0, pf)), "Fy_peak": _j(T.peak_fy(fz_g, 0.0, pf)),
                      "C_alpha_N_per_deg": _j(np.radians(1.0) * np.asarray(T.cornering_stiffness(fz_g, 0.0, pf)))},
             "combined": {"front": ellipse(fz_f, pf), "rear": ellipse(fz_r, pr)}, "vertical": vert,
-            "options": {"rims": rims, "pressures": _j(np.arange(8.0, 14.01, 0.5) * PSI)}}
+            "wheel": wheel, "options": {"rims": rims, "pressures": _j(np.arange(8.0, 14.01, 0.5) * PSI)}}
 
 
 # --------------------------------------------------------------------------- brakes

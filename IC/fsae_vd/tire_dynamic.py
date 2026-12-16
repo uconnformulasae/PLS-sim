@@ -523,11 +523,13 @@ def make_corners(veh):
     Th = TireThermal(c.tire_dynamics)
     td = c.tire_dynamics
     crr = veh.crr
+    from .wheel import spin_inertias
+    I_f, I_r = spin_inertias(c)
     out = []
     for i in range(4):
         front = i < 2
         out.append(CornerTire(S, Fo, Th, veh.p_f if front else veh.p_r,
-                              td.wheel_inertia_front if front else td.wheel_inertia_rear, crr,
+                              I_f if front else I_r, crr,
                               side=1.0 if i % 2 == 0 else -1.0))          # FL, FR, RL, RR
     return out, S
 

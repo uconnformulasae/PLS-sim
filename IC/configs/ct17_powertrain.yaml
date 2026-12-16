@@ -142,8 +142,8 @@ halfshaft:
 
 wheels:
   rolling_radius_factor: 0.975    # LOG/ASSUMED effective rolling radius / unloaded radius
-  rear_corner_inertia: 0.20       # derived  kg m^2 tire 0.133 (binder) + 10 in wheel + hub + rotor
-  front_corner_inertia: 0.18      # derived
+  rear_corner_inertia: null       # calculated from the vehicle config: tire 0.133 (binder) + BRAID Sturace rim + hub / rotor
+  front_corner_inertia: null      # calculated (fsae_vd.wheel.corner_inertia); give a number to override
   bearing_drag: 0.3               # ASSUMED  N m per wheel bearing
   slip_stiffness_per_load: 25     # ASSUMED  tire longitudinal slip stiffness / Fz (TTC drive/brake data)
 

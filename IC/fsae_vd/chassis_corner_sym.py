@@ -367,7 +367,9 @@ class CornerChassisModel:
         pf = Th.pressure(veh.p_f if veh.p_f is not None else S.p_nom, T)
         pr = Th.pressure(veh.p_r if veh.p_r is not None else S.p_nom, T)
         self.p = (pf, pf, pr, pr)
-        self.inertia = (td.wheel_inertia_front, td.wheel_inertia_front, td.wheel_inertia_rear, td.wheel_inertia_rear)
+        from .wheel import spin_inertias
+        I_f, I_r = spin_inertias(c)
+        self.inertia = (I_f, I_f, I_r, I_r)
         self.crr = veh.crr
         self.Fz0 = tuple(self.W_s[i] + self.mu[i] * G0 for i in range(4))
         self.dz0, self.fz_coef, self.fz_err = [], [], []
@@ -446,7 +448,8 @@ class CornerChassisModel:
         self.hs_k, self.hs_c = float(hs.torsional_stiffness), float(hs.damping)
         self.J_gear = SIDE_GEAR_INERTIA + 0.5 * float(hs.inertia)          # side gear + inboard half of the shaft
         self.J_carrier = float(df.inertia) + float(fd.sprocket_inertia)    # + the reflected engine / gearbox (I_dl)
-        J_wr = float(wh.rear_corner_inertia) + 0.5 * float(hs.inertia)     # wheel, hub, rotor + outboard half
+        from .wheel import pt_corner_inertia
+        J_wr = pt_corner_inertia(self.veh.cfg, wh, front=False) + 0.5 * float(hs.inertia)   # wheel, hub, rotor + outboard half
         self.inertia = (self.inertia[0], self.inertia[1], J_wr, J_wr)
         self.x_names = X_NAMES + X_DRIVELINE
         self.nx = len(self.x_names)

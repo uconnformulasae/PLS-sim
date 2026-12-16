@@ -195,6 +195,9 @@ class Drivetrain:
         self.diff = Differential(pt)
         g, f = pt.gearbox, pt.final_drive
         self.r_unloaded = tire_radius
+        w = pt.wheels                                          # PTVehicle replaces these with the calculated corners
+        self.corner_inertia = (0.18 if w.front_corner_inertia is None else float(w.front_corner_inertia),
+                               0.20 if w.rear_corner_inertia is None else float(w.rear_corner_inertia))
         self.r = tire_radius * pt.wheels.rolling_radius_factor
         self.primary = g.primary_ratio
         self.gears = np.asarray(g.gear_ratios, float)
@@ -295,9 +298,10 @@ class Drivetrain:
         """Sum of I*(ratio to wheel)^2 of every rotating part, at the rear axle [kg m^2]."""
         p = self.pt
         k = np.asarray(gear, int) - 1
-        I_axle = (2 * p.wheels.rear_corner_inertia + 2 * p.halfshaft.inertia + p.differential.inertia
+        cf, cr = self.corner_inertia
+        I_axle = (2 * cr + 2 * p.halfshaft.inertia + p.differential.inertia
                   + p.final_drive.sprocket_inertia)
-        I_front = 2 * p.wheels.front_corner_inertia            # spun up by the road, same wheel speed
+        I_front = 2 * cf                                       # spun up by the road, same wheel speed
         I_out = p.gearbox.output_inertia * self.fd ** 2
         I_cl = p.clutch.inertia * (self.gears[k] * self.fd) ** 2
         I_cr = p.engine.crank_inertia * self.overall[k] ** 2

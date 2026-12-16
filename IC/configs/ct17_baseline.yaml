@@ -36,6 +36,14 @@ tires:
                                     # Refit: vehicle_dynamics notebook, identification.fit_mf61_full
   tire_radius: 8 in                 # B22 (16.0 in OD)
   width: 7.5 in                     # B10
+  rim_name: BRAID Sturace FSAE      # spin-forged one-piece aluminium, 8-slot face (team, 2026-12-16)
+  rim_diameter: 10 in               # bead seat; the tire is a 16.0 x 7.5-10
+  rim_width: 8.0 in                 # the TTC fit above is the 8 in rim run, so the tire model matches this wheel
+  rim_offset: 23 mm                 # ET23: hub face 23 mm outboard of the rim's centre plane
+  rim_mass: 5.9 lb                  # BRAID's figure for 10x8.0 ET23 (2.68 kg)
+  tire_spin_inertia: 0.133          # kg*m^2, binder (Hoosier 16.0x7.5-10, no rim)
+  hub_rotor_inertia_front: 0.0103   # kg*m^2, ASSUMED: hub, bearings, rotor, nuts (the old 0.18 corner total less tire and rim)
+  hub_rotor_inertia_rear: 0.0303    # kg*m^2, ASSUMED: as front, from the old 0.20 rear corner total
   mu0: 1.65                         # from TTC - CHECK!
   mu_fz: -0.00047                   # from TTC - CHECK!
   fz0: 1000 N
@@ -302,8 +310,9 @@ tire_dynamics:                      # tire deformation, slip dynamics, wheel spi
                                     #   rears full width (1.0). Fronts left the OUTSIDE edge -> slightly too much
                                     #   negative camber; sim agrees (+0.02-0.03 in front shim suggested). Chalk shows
                                     #   tread swept over the run, not the static patch - recheck on fresh tires.
-  wheel_inertia_front: 0.18         # kg*m^2, ASSUMED
-  wheel_inertia_rear: 0.30          # kg*m^2, ASSUMED (incl. half-shaft and diff share)
+  wheel_inertia_front: null         # calculated: tires.tire_spin_inertia + rim (tires.rim_*) + tires.hub_rotor_inertia_front
+  wheel_inertia_rear: null          # calculated: as front with the rear hub, + driveline_inertia_rear
+  driveline_inertia_rear: 0.10      # kg*m^2, ASSUMED: half-shaft, CVs, diff and sprocket share per rear wheel (old 0.30 - 0.20)
   thermal: true
   ambient_temp_C: 25
   track_temp_C: 35

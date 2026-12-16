@@ -19,7 +19,7 @@ GAPS = [
      "thermal model parameters are ASSUMED"),
     ("Tire", "Static carcass (lateral/longitudinal) stiffness test, relaxation length", "carcass_kx / carcass_ky ASSUMED"),
     ("Tire", "Vertical stiffness above 400 lbf", "kt table is extrapolated to 6 kN"),
-    ("Vehicle", "Wheel/hub/rotor assembly inertia (pendulum test or CAD)", "wheel_inertia_* ASSUMED"),
+    ("Vehicle", "Hub, bearing and rotor spin inertia, front and rear (CAD or weigh the parts); rear driveline share", "tires.hub_rotor_inertia_* and tire_dynamics.driveline_inertia_rear ASSUMED (wheel inertia is calculated from them, the tire and the rim)"),
     ("Vehicle", "Coast-down run", "rolling resistance and CdA not identified from data"),
     ("Vehicle", "CT-17 2026 skidpad time", "lambda_mu is calibrated to the CT-16 2025 time (5.159 s)"),
     ("Brakes", "Rear rotor dimensions/mass and rotor temperatures", "rear rotor uses the front rotor's data"),
@@ -49,7 +49,7 @@ def tagged(path):
         tag = next((t for t in TAGS if t in comment), None)
         if val in ("", "|", ">"):
             continue
-        if tag or val in ("null", "~"):
+        if (tag or val in ("null", "~")) and not (not tag and comment.strip().lower().startswith("calculated")):   # null = calculated is not missing
             out.append((".".join(k for _, k in sec), val, tag or "MISSING (null)", comment.strip(), n))
     return out
 

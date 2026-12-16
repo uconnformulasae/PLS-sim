@@ -167,8 +167,8 @@ class Halfshaft:
 @dc.dataclass
 class Wheels:
     rolling_radius_factor: float = F(0.975, "", "LOG/ASSUMED", "-")
-    rear_corner_inertia: float = F(0.20, "", "derived", "kg m^2")
-    front_corner_inertia: float = F(0.18, "", "derived", "kg m^2")
+    rear_corner_inertia: Optional[float] = F(None, "wheel, hub, rotor spin inertia; None = calculated from the vehicle's tire, rim and hub inputs (fsae_vd.wheel)", "calculated", "kg m^2")
+    front_corner_inertia: Optional[float] = F(None, "as rear; None = calculated (fsae_vd.wheel)", "calculated", "kg m^2")
     bearing_drag: float = F(0.3, "", "ASSUMED", "N m")
     slip_stiffness_per_load: float = F(25.0, "longitudinal slip stiffness / Fz (per unit slip ratio)", "ASSUMED", "-")
 

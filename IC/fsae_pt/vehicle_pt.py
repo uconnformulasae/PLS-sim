@@ -75,6 +75,8 @@ class PTVehicle(Vehicle):
         self.engine = Engine(pt)
         self.elec = Electrical(pt)
         self.dt = Drivetrain(pt, cfg.tires.tire_radius, self.engine, self.elec)
+        from fsae_vd.wheel import pt_corner_inertia
+        self.dt.corner_inertia = (pt_corner_inertia(cfg, pt.wheels, True), pt_corner_inertia(cfg, pt.wheels, False))
         self.cfg.powertrain.final_drive_ratio = self.dt.fd * self.dt.primary
         self.pt = EnginePowertrain(self.dt, self.m)
         self.diff = self.dt.diff
