@@ -209,8 +209,8 @@ rms differences of velocity and Cp, correlation, scatter plots and per-component
   The rear wing still moves between medium states (0.57-0.74, grid lines shift with the attitude), so
   its ride-height and pitch slopes are not trusted; "fine" is the next check.
 
-* **Tyre contact patch.** Cells whose six faces all carry a prescribed velocity (inside a spinning
-  tyre on the ground) cannot respond to the pressure; a net prescribed flux there used to be added
+* **Tire contact patch.** Cells whose six faces all carry a prescribed velocity (inside a spinning
+  tire on the ground) cannot respond to the pressure; a net prescribed flux there used to be added
   to p every step (one medium pitch run: Cp -180 in the patch, 120 N of false downforce per rear
   wheel, growing linearly in time). The solver now takes those cells out of the pressure equation
   (`Solver.sealed`). A wheel load that grows steadily with time is the sign to look for.

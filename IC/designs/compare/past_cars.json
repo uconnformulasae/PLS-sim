@@ -1,0 +1,20 @@
+[
+ {
+  "name": "CT-13 as built (FSAE 2022)",
+  "note": "Measured from the CT-13 full-car CAD (configs/ct13_baseline.yaml); mass from FSAE 2022 tech. Same tire and Yamaha R6 as the CT-17. Everything else is the CT-17's: this is the CT-17 car with CT-13's size, mass, gearing and steering axis.",
+  "changes": {
+   "vd.mass.mass_no_driver": 223.2,
+   "vd.geometry.wheelbase": 1.575,
+   "vd.geometry.track_front": 1.218,
+   "vd.geometry.track_rear": 1.167,
+   "vd.tires.tire_radius": 0.2032,
+   "pt.final_drive.rear_sprocket": 30,
+   "pt.final_drive.front_sprocket": 11,
+   "vd.front.kpi_deg": 15.8,
+   "vd.front.caster_deg": 2.3,
+   "vd.front.scrub_radius": 0.035,
+   "vd.front.mechanical_trail": 0.0082,
+   "vd.steering.steering_arm": 0.0817
+  }
+ }
+]

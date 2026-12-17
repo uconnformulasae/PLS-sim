@@ -78,7 +78,7 @@ class Solver:
         self.by = np.zeros((nx, ny + 1, nz), np.uint8)
         self.bz = np.zeros((nx, ny, nz + 1), np.uint8)
         # cells whose six faces all carry a prescribed velocity (fully penalised faces, wall faces):
-        # nothing in them can respond to the pressure, so a net prescribed flux (a spinning tyre
+        # nothing in them can respond to the pressure, so a net prescribed flux (a spinning tire
         # against the ground has one) would be added to p every step and grow without bound
         # (seen: Cp -180 in the contact patch, 120 N of false downforce per wheel). Their
         # divergence is taken out of the pressure equation.

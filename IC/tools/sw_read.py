@@ -269,7 +269,8 @@ class SwFile:
                 if sub in models and models[sub].findall(ns + "swReference"):
                     walk(sub, M, h, sp, depth + 1)
                 elif not (visible_only and (h or sp)):
-                    out.append(Component(r.get("swComponentName"), files.get(models.get(sub, r).get("swFileRef"), ""), M,
+                    name = r.get("swComponentName") or (models[sub].get("swName") if sub in models else None) or ""
+                    out.append(Component(name, files.get(models.get(sub, r).get("swFileRef"), ""), M,
                                          sp, h, int(r.get("swReferenceNumber", 1))))
 
         walk(cl[0].get("swModelRef"), np.eye(4), False, False, 0)

@@ -1,0 +1,362 @@
+# =====================================================================
+#  UConn FSAE CT-13 (IC, FSAE Michigan 2022, car 104) - as built, for comparison with the CT-17
+#  Built from the full-car backup "A0 CT13.zip" (A0 CT13.SLDASM + its 205 parts, 2021 Master CAD),
+#  read with tools/sw_read.py (no SolidWorks), 2026-12-17.
+#  Tags:  CAD13  = measured from that CAD     TECH22 = FSAE 2022 tech     COMP22 = FSAE 2022 results
+#         ASSUMED = inferred, CHECK it        MISSING = not in anything we have
+#  EVERY VALUE WITHOUT ONE OF THESE TAGS IS THE CT-17 BASELINE'S, kept so the sim runs: CG and weight split,
+#  grip scaling (lambda_mu), springs/dampers/ARBs/motion ratios, rear geometry, aero loads
+#  (ClA/CdA and component downforce), brake hydraulics, adjustability. Replace them as CT-13 data turns up.
+#  Powertrain: configs/ct13_powertrain.yaml (CT-17 R6 file with the CT-13 sprockets).
+#  Tires and engine are the CT-17's (team, 2026-12-17): Hoosier 16.0 x 7.5-10 with the CT-17 MF 6.1 fit, Yamaha R6.
+#  Not in the CAD at all: tires, the pull/push rods (placed below the car), the rear corner (unfinished).
+# =====================================================================
+name: CT13_as_built
+
+mass:
+  mass_no_driver: 223.2 kg           # TECH22: weighed at FSAE 2022 tech (no driver ASSUMED, as the other cars)
+  driver_mass: 68 kg                # B67 (design driver)
+  front_weight_fraction: 0.53        # CT-17 value - CT-13 corner weights not recorded
+  left_weight_fraction: 0.51        # B67 0.50, - MICHIGAN 51%
+  cg_height: 11 in                   # CT-17 value - CT-13 not measured
+  unsprung_mass_front: 8.25 kg      # CT 16 Weight Spreadsheet
+  unsprung_mass_rear: 8.25 kg       # CT 16 Weight Spreadsheet
+  unsprung_cg_height: 5.0 in        # defaults to tire radius if null
+  yaw_inertia: null                 # MISSING (transient only)
+
+geometry:
+  wheelbase: 1575 mm                 # CAD13: front to rear hub centres (62.0 in)
+  track_front: 1218 mm               # CAD13: 2 x the wheel centre plane (10x5 + 10x3 rim shells) at 608.8 mm (47.9 in)
+  track_rear: 1167 mm                # CAD13: rear hub 25.4 mm further inboard than the front (45.9 in)
+
+tires:
+  model: mf61                       # MF 6.1 from TTC (set pacejka_simple to use mu0 / mu_fz / k_gamma below instead)
+  tir_file: ../data/ttc/ct17_43075_LC0_rim8_mf61.tir   # lateral + Mz: TTC Round 8, 43075 LC0, 8 in rim (runs 15, 16), the car's rim.
+                                    # Fitted with bounds PCY1 >= 1.4, PEY1 <= 0.3, |PEY3| <= 0.5 so Fy peaks (~11-13 deg) at the
+                                    # edge of the TTC sweep (+-12 deg) instead of rising to 40 deg (rear slid to 32 deg in multibody).
+                                    # 7 in rim fit (runs 18, 19): ../data/ttc/ct17_43075_LC0_mf61.tir; compare: tools/compare_rim_width.py
+                                    # Fx + combined: PROXY (project 1654 drive/brake, other tires), mu_x = 1.03 x mu_y.
+                                    # Refit: vehicle_dynamics notebook, identification.fit_mf61_full
+  tire_radius: 8 in                  # same tire as the CT-17 (team, 2026-12-17): Hoosier 16.0 x 7.5-10
+  width: 7.5 in                      # same tire as the CT-17
+  rim_name: three-piece 10 in        # CAD13: 10x5 inner + 10x3 outer shells
+  rim_diameter: 10 in               # bead seat; the tire is a 16.0 x 7.5-10
+  rim_width: 8.0 in                  # CAD13: 5 in + 3 in shells; the CT-17 TTC fit (8 in rim run) matches this width
+  rim_offset: null                   # MISSING
+  rim_mass: 2.23 kg                  # CAD13: shells 825 cm^3 x 2700 kg/m^3 (aluminium ASSUMED), centre/hardware not included
+  tire_spin_inertia: 0.133          # kg*m^2, binder (Hoosier 16.0x7.5-10, no rim)
+  hub_rotor_inertia_front: 0.0103   # kg*m^2, ASSUMED: hub, bearings, rotor, nuts (the old 0.18 corner total less tire and rim)
+  hub_rotor_inertia_rear: 0.0303    # kg*m^2, ASSUMED: as front, from the old 0.20 rear corner total
+  mu0: 1.65                         # from TTC - CHECK!
+  mu_fz: -0.00047                   # from TTC - CHECK!
+  fz0: 1000 N
+  mux_over_muy: 1.0                 # set from TTC longitudinal data if available
+  gamma_opt_deg: -0.5 deg           # from TTC - CHECK!
+  k_gamma: 0.00625                  # from TTC - CHECK! was 0.625: per deg^2 that removed 62% grip per deg^2 (accel 7.5 s)
+  cornering_stiffness_per_load: 25.0 # 1/rad. TTC fit gave 12.9 (peak slip ~20 deg, too soft for FSAE tires; spun the transient lap). 25 = typical FSAE, peak ~8-10 deg
+  pneumatic_trail: null             # MISSING
+  lambda_mu: 0.585                   # CT-17 value (fitted to the CT-17 skidpad): CT-13 has no logged skidpad to refit on
+  lambda_mu_model_ratio:            # each lap model's lambda_mu / lambda_mu (the corner model's), each fitted to the
+                                    # same skidpad (ratios fitted against 5.159 s; a ratio carries over to the refit)
+    corner: 1.0                     # the reference: lambda_mu itself
+    axle: 1.015                     # axle multibody OCP (1.008 of the old quasi-steady base)
+    mbd: 1.0                        # full-car multibody OCP (fsae_mbd), split halfshafts: same grip as the corner
+                                    # model (skidpad 5.168 s vs 5.159, within the 0.2 % calibration tolerance, 2026-12-10)
+  rolling_resistance: null          # FIT from coast-down
+  pressure_front: 10 psi            # B49 C-Lot AutoX sheet (hot)
+  pressure_rear: 9 psi              # B49
+  kt_pressures: [10 psi, 12 psi, 14 psi]          # B13
+  kt_loads: [200 lbf, 300 lbf, 400 lbf]           # B13
+  kt_rates:                                       # B13, lbf/in
+    - [652 lbf/in, 700 lbf/in, 748 lbf/in]
+    - [724 lbf/in, 774 lbf/in, 824 lbf/in]
+    - [755 lbf/in, 809 lbf/in, 859 lbf/in]
+  ttc_file: null                    # e.g. ../data/ttc_43075_LC0.csv
+
+front:
+  rod_type: pull                    # B67  ('pull' or 'push')
+  rod_angle_deg: 66.54 deg          # derived from B59/B62 (arccos 138.42/347.69)
+  rocker_force_ratio: 0.5121        # derived from B59 (F_d/F_p) -> represents Mechanical Advantage
+  rocker_lp: 1.80 in                # CAD, Front Rocker Drawing
+  rocker_ld: 4.00 in                # CAD, Front Rocker Drawing (sqrt(0.430^2 + 1.748^2)
+  rocker_alpha_deg: 72.38 deg       # CAD, Front Rocker Geometry
+  rocker_beta_deg: 109.09 deg       # CAD, Front Rocker Geometry
+  rod_length: 7.284 in              # Foundation Order Sheet
+  rod_od: 0.5 in                    # Foundation Order Sheet
+  rod_id: 0.465 in                  # Foudation Order Sheet (rod_od - wall width)
+  motion_ratio: 1.18                # B67
+  motion_ratio_convention: wheel/damper   # B62: 2/(Lext-Lcomp)
+  spring_rate: 350 lbf/in           # B49 setup sheet (rocker model uses 250 -> confirm)
+  spring_preload: 0.65 in           # B49
+  damper_static_length: 7.34 in     # B22, matches B62 derivation
+  damper_stroke_available: 57 mm    # Ohlins TTX25 MKII specifications
+  damping_ratio_bump: 0.90          # B67 at 50 mm/s
+  damping_ratio_rebound: 0.80       # B67
+  damper_fv_file: null              # .csv (velocity_m_s, force_N) if available
+  arb_blade_length: 4.199 in        # CAD, Front Blade
+  arb_torsion_length: 19.96 in      # B43
+  arb_od: 12.7 mm                   # B43
+  arb_id: 11.278 mm                 # B43
+  arb_wall: 0.028 in                # (OD - ID)/2: 1/2 x 0.028 tube; wins over arb_id (optimiser varies OD x wall)
+  arb_blade_width: null             # MISSING - with thickness, adds blade bending in series with the tube
+  arb_blade_thickness: null         # MISSING (null = blades treated as rigid)
+  arb_motion_ratio: null            # MISSING (blade-tip travel per wheel travel)
+  arb_roll_stiffness: null          # or give the ARB roll stiffness directly
+  static_camber_deg: -1.25 deg      # N, B67
+  static_toe_deg: 0.0 deg           # B67
+  roll_center_height: 3.60 in        # CAD13: from the hardpoints below (91.3 mm)
+  fvsa_length: 53.8 in               # CAD13: front-view instant centre 1366 mm inboard of the contact patch
+  caster_deg: 2.3 deg                # CAD13: ball joints 309 / 108 mm, UBJ 8 mm behind the LBJ
+  kpi_deg: 15.8 deg                  # CAD13: UBJ 487 mm, LBJ 544 mm from the centreline
+  scrub_radius: 35.0 mm              # CAD13: king-pin axis meets the ground 35.0 mm inboard of the wheel centre plane
+  mechanical_trail: 8.2 mm           # CAD13: axis meets the ground 8.2 mm ahead of the contact patch
+  svsa_length: 100 in               # B19, B22
+  hardpoints: {UBJ: [0.487, 0.3062], LBJ: [0.544, 0.1052], UI: [0.272, 0.2887], LI: [0.2505, 0.1277], CP: [0.6088, 0.0]} # CAD13: front view, m, height above ground (CAD y - 2.8 mm: wheel centre 206 mm, 8 in tire); UI/LI = mean of the front and rear legs
+  ride_height: 2.75 in              # B49 AutoX (ground to front bulkhead)
+  hardpoint_file: null               # no OptimumK export for CT-13; the front-view hardpoints above drive the kinematics
+  use_hardpoint_rc: true            # hardpoints give 3.50 in; notes give 3.2 in -> see README
+  use_hardpoint_motion_ratio: false  # no rocker/rod points: the CAD rods are misplaced; motion_ratio is the CT-17 value
+  use_hardpoint_anti: false          # front view only
+
+rear:
+  rod_type: pull                    # B67
+  rod_length: null                  # MISSING: rear pull rod length
+  rod_od: 0.5 in                    # Foundation Order Sheet
+  rod_id: 0.465 in                  # Foundation Order Sheet
+  rod_angle_deg: 69.47 deg          # derived from B59/B62 (arccos 347.6/138.42)
+  rocker_lp: 1.80 in                # CAD, Rear Rocker Drawing
+  rocker_ld: 3.90 in                # CAD, Rear Rocker Drawing 
+  rocker_alpha_deg: 74.13 deg       # CAD, Rear Rocker Geometry
+  rocker_beta_deg: 98.02 deg        # CAD, Rear Rocker Geometry
+  rocker_force_ratio: 2.117         # derived from B59/B62 (arccos 138.42/347.6)
+  motion_ratio: 1.12                # B67
+  motion_ratio_convention: wheel/damper
+  spring_rate: 250 lbf/in           # B49
+  spring_preload: 0.65 in           # B49
+  damper_static_length: 7.34 in     # B22
+  damping_ratio_bump: 0.90          # B67
+  damping_ratio_rebound: 0.80       # B67
+  arb_blade_length: 4.230 in        # CAD, Rear Blade (unit added: without it 4.23 read as metres)
+  arb_torsion_length: 18.46 in      # B43
+  arb_od: 12.7 mm
+  arb_id: 11.278 mm
+  arb_wall: 0.028 in                # (OD - ID)/2: 1/2 x 0.028 tube; wins over arb_id (optimiser varies OD x wall)
+  arb_blade_width: null             # MISSING - with thickness, adds blade bending in series with the tube
+  arb_blade_thickness: null         # MISSING (null = blades treated as rigid)
+  arb_motion_ratio: null            # MISSING
+  static_camber_deg: -1.25 deg      # N, B67
+  roll_center_height: 2.3 in        # N (confirmed)
+  fvsa_length: 80 in                # derived from B19
+  caster_deg: 4.0 deg               # N (confirmed)
+  kpi_deg: 16.0 deg                 # N (confirmed)
+  svsa_length: null                 # MISSING
+  ride_height: 4.125 in             # B49
+  hardpoint_file: null               # MISSING: the CT-13 rear corner in the CAD is unfinished (one arm, alternates hidden)
+  use_hardpoint_rc: false           
+  use_hardpoint_motion_ratio: false 
+  use_hardpoint_anti: false         
+
+anti:
+  anti_dive: 0.50                   # N (confirmed), B19
+  anti_lift: 0.10                   # B19 (rear, braking)
+  anti_squat: 0.45                  # N, B19
+
+steering:
+  ackermann_fraction: 0.92          # N (B67 lists 0.99 -> confirm)
+  steer_ratio: 4.9                  # B67
+  steering_arm: 81.7 mm              # CAD13: tie-rod outer joint to the king-pin axis (rear steer: joint 72 mm behind the axle)
+  pinion_radius: 0.6 in             # B55
+  rack_efficiency: 0.85             # B55
+  ujoint_efficiency: 0.87           # B55
+  ujoint_angle_deg: 32.0 deg        # Controls
+  wheel_radius: 4.7 in               # CAD13: 513-01 Steering Wheel Core 240 mm across the grips
+
+aero:
+  # Attitude-sensitive component model (fsae_vd/aero.py). Tags: AB<n> = CT-17IC Aero Binder slide n,
+  # RENDER = scaled from the AB8 side-view render (12.3 px/in), ASSUMED = engineering estimate - replace with CFD.
+  model: components                 # 'components' or 'constant' (old model: fixed ClA_front/rear, CdA)
+  rho: null                         # null -> from the ambient below
+  ambient_pressure: 95.9 kPa        # LOG engine-off MAP, 2026 Michigan (as configs/ct17_powertrain.yaml)
+  ambient_temperature_C: 25         # ASSUMED (powertrain config; logged intake air 29-34 degC)
+  reference_area: 1.098 m^2         # AB22 full-car frontal area used for CL / CD
+  calib_ClA: 1.987 m^2              # AB38 coast-down, wings on: CL 1.81 x 1.098 m^2  (3D CFD AB33: 1.844 -> 2.02)
+  calib_CdA: 1.208 m^2              # AB38 coast-down: CD 1.10 x 1.098 m^2            (3D CFD AB33: 1.142 -> 1.25)
+  calib_speed: 45 mph               # AB36-38 coast-down speed
+  calib_front_fraction: null        # centre of pressure of the downforce alone; null -> solved from the axle-load split
+                                    # (was 0.562: AB8 34.29 in ahead of the rear axle / 61 in = 62.16 / 111 lbf)
+  calib_front_axle_share: 0.534     # MEASURED (team, 2026-11): 53.4 % of the aero load on the front axle
+  ClA_front: null                   # only used with model: constant
+  ClA_rear: null
+  ref_speed: 35 mph                 # B65 / AB8
+  ref_downforce_front: 62.16 lbf    # B65 / AB8 (CHECK: 111 lbf at 35 mph implies ClA 3.3 m^2, the test gives 2.0)
+  ref_downforce_rear: 48.84 lbf     # B65 / AB8
+  CdA: null                         # only used with model: constant
+  aero_map_file: null
+  aero_iterations: 30                # most passes of the aero <-> ride height loop; stops at aero_tolerance
+  aero_tolerance: 0.05 mm
+  attitude_map: ../data/aero/cfd_attitude_loads.csv   # fsae_cfd runs (base, 15 mm lower, nose 10 mm down): ride-height
+                                    #   and pitch response of each component; yaw and roll stay the model's physics
+  reference_ride_height_front: 2.75 in   # ASSUMED: the aero data (coast-down AB38, CFD AB22/33) was taken at the B49 setup;
+  reference_ride_height_rear: 4.125 in   #   a different front/rear.ride_height lowers or raises the car in the aero model
+  components:
+    front_wing:                     # CAD13: 2 elements, E385 x2 (621-03 F1, 621-04 F2); loads below are CT-17's
+      cfd_downforce: 42.7 lbf       # AB22 3D full-car CFD split (FL = 42.7 + 56.864 - 17.1)
+      cfd_drag: 10.3 lbf            # AB22 (FD = 39.32 + 10.3 + 17.231)
+      x_from_front_axle: 29.5 in     # CAD13: middle of the two elements (F1 -850, F2 -613 mm)
+      z: 5.7 in                      # CAD13: middle of the element stack
+      span: 53.3 in                  # CAD13: 1354 mm between the endplates
+      chord: 262 mm                  # CAD13: F1 (F2 263 mm)
+      ground_clearance: 2.33 in      # CAD13: F1 lowest edge 59 mm above the ground
+      dClA_dalpha: 0.036            # ASSUMED m^2/deg, ~3.5 %/deg of nose-down pitch
+      alpha_lin_deg: 3 deg          # ASSUMED: pitch range before the flaps saturate
+      yaw_loss_10deg: 0.10          # ASSUMED: low-aspect wing with endplates
+      yaw_drag_10deg: 0.05          # ASSUMED
+      side_area: 0.25 m^2           # ASSUMED endplates, side-force slope per rad
+      induced_drag: 0.5             # ASSUMED share of wing drag that follows CL^2
+      mass: null                     # not recorded for CT-13
+    rear_wing:                      # CAD13: 3 elements, E385 x3 (631-03..05); loads below are CT-17's
+      cfd_downforce: 56.864 lbf     # AB22
+      cfd_drag: 17.231 lbf          # AB22
+      x_from_front_axle: -65.7 in    # CAD13: 95 mm behind the rear axle (elements 1366-1978 mm)
+      z: 41.2 in                     # CAD13: element stack 900-1191 mm above the ground
+      span: 35.0 in                  # CAD13: 888 mm between the endplates
+      dClA_dalpha: 0.041            # ASSUMED ~3 %/deg
+      alpha_lin_deg: 3 deg
+      yaw_loss_10deg: 0.06          # ASSUMED (large endplates)
+      yaw_drag_10deg: 0.05
+      side_area: 0.9 m^2            # ASSUMED: AB30 endplates ~24 x 18 in each side
+      induced_drag: 0.5
+      mass: null                     # not recorded for CT-13
+      drs_cl_ratio: 0.54            # AB27 full car CL 1.844 -> 1.259 with DRS open
+      drs_cd_ratio: 0.08            # AB12 rear wing drag 22.43 -> 1.80 lbf
+    body:                           # chassis, sidepods + radiator shroud, wheels, driver
+      cfd_downforce: -17.1 lbf      # AB22 (body makes lift)
+      cfd_drag: 39.32 lbf           # AB22
+      x_from_front_axle: null       # solved from calib_front_fraction
+      z: 14 in                      # ASSUMED drag line
+      span: 47.9 in                  # CAD13: front track
+      dClA_dalpha: 0.02             # ASSUMED
+      yaw_drag_10deg: 0.10          # ASSUMED
+      side_area: 1.0 m^2            # ASSUMED side profile
+  drs:
+    enabled: false                  # AB27/31: DRS was not fitted to the car (what-if only)
+    max_ay: 0.4 g                   # open on straights below this lateral acceleration, when accelerating
+  settings:                         # per wing setting (values MISSING; B49-52 name the settings)
+    full_aggressive: {ClA_front: null, ClA_rear: null, CdA: null}
+    low_drag: {ClA_front: null, ClA_rear: null, CdA: null}
+
+powertrain:
+  kind: IC                          # 'EV' or 'ICE'
+  max_power: null                   # FIT from acceleration log, or give at-wheel value
+  max_drive_force: null             # FIT from acceleration log
+  torque_curve_file: null
+  final_drive_ratio: null           # 32T rear sprocket (B49); drive sprocket MISSING
+  drivetrain_efficiency: null
+  diff: load_proportional           # notes: diff "detects load, % splits power"
+
+brakes:
+  front_bias: 0.60                  # B19
+  max_decel: null                   # tire-limited unless set (B19 design case was 1.88 g)
+  # brake torque per wheel per bar of line pressure (dynamic tire / braking simulator).
+  # Fitted from the CT-16 log 1719 (tire_dynamic.fit_brake_torque, r2 0.58) - CHECK against the
+  # CT-17 calipers, or replace with the hardware (piston_area_*, pad_mu, rotor_radius_*).
+  torque_per_bar_front: 4.54 N*m/bar
+  torque_per_bar_rear: 4.72 N*m/bar
+  rear_pressure_ratio: 0.575        # CT-16 log 1719: rear = 0.575 x front + 0.84 bar - CHECK (CT-17 rear sensor is faulty)
+  rear_pressure_offset: 0.84 bar
+  # Front corner hardware, measured from Rotor_Corner_Assembly.SLDASM (tools/brake_corner.py):
+  # 542-01-17IC rotor, 542-03-16IC pads, "Brake Calipers New", 6 floating buttons.
+  rotor_radius_front: 82.2 mm       # CAD effective radius = caliper piston axis (pad area centre is at 80.0 mm)
+  rotor_outer_radius_front: 101.6 mm  # CAD13: 301-01 Brake Rotor, 203.2 mm (8 in) OD, same part at the rear
+  rotor_thickness_front: null        # MISSING: CAD part is 8.3 mm overall with its mounting; friction face not measured
+  rotor_mass_front: 0.618            # kg, CAD13: 85.8 cm^3 x 7200 kg/m^3 (Gray Cast Iron, the part material)
+  rotor_area_front: null             # not measured for CT-13
+  pad_area_front: null               # MISSING: no pads in the CT-13 CAD
+  rotor_specific_heat: 460           # J/(kg*K), grey cast iron
+  rotor_heat_fraction: 0.90         # ASSUMED share of friction heat into the rotor
+  rotor_emissivity: 0.55            # ASSUMED
+  rotor_h0: null                    # convection h = h0 + h1 v^0.8; null -> 10 + 9 v^0.8 W/(m^2*K) (ASSUMED) until a
+  rotor_h1: null                    #   CT-17 log with rotor IR sensors is fitted (brakes.fit_rotor_cooling)
+  # MISSING - the caliper CAD has no bore: the housing boss on the piston axis is 36.83 mm, so the
+  # piston is smaller. A 1.12 in (28.45 mm) piston would need pad_mu 0.43 to give the fitted
+  # 4.54 N*m/bar front. Give the real piston size and pad compound to replace the fit.
+  piston_area_front: null
+  piston_area_rear: null
+  pad_mu: null
+  # MISSING - rear corner (rotor, pads, caliper): no CAD yet. The rotor model uses the front rotor
+  # for the rear until these are given.
+  rotor_radius_rear: null
+  rotor_mass_rear: 0.618             # kg, CAD13: same rotor as the front
+  rotor_area_rear: null
+  pad_area_rear: null
+  # MISSING - pedal box (brakes.pedal_force): master cylinder bores, pedal ratio, balance bar setting
+  master_cylinder_area_front: null
+  master_cylinder_area_rear: null
+  pedal_ratio: null
+  balance_bar_front: null
+
+tire_dynamics:                      # tire deformation, slip dynamics, wheel spin, temperature (tire_dynamic.py)
+  slip_stiffness_per_load: 30.0     # ASSUMED (typical FSAE C_kappa/Fz; peak slip ~0.15)
+  carcass_kx: 175 kN/m              # ASSUMED -> longitudinal relaxation ~0.12 m at 700 N
+  carcass_ky: 70 kN/m               # ASSUMED -> lateral relaxation ~0.24 m at 700 N
+  sliding_friction_ratio: 0.80      # ASSUMED locked-wheel / peak friction
+  patch_width_fraction: 0.98        # chalk test 2026-12-10 (old tires): FR 7.3 in, FL 7.4 in of 7.5 in tread used,
+                                    #   rears full width (1.0). Fronts left the OUTSIDE edge -> slightly too much
+                                    #   negative camber; sim agrees (+0.02-0.03 in front shim suggested). Chalk shows
+                                    #   tread swept over the run, not the static patch - recheck on fresh tires.
+  wheel_inertia_front: null         # calculated: tires.tire_spin_inertia + rim (tires.rim_*) + tires.hub_rotor_inertia_front
+  wheel_inertia_rear: null          # calculated: as front with the rear hub, + driveline_inertia_rear
+  driveline_inertia_rear: 0.10      # kg*m^2, ASSUMED: half-shaft, CVs, diff and sprocket share per rear wheel (old 0.30 - 0.20)
+  thermal: true
+  ambient_temp_C: 25
+  track_temp_C: 35
+  start_temp_C: 25
+  optimum_temp_C: 60                # ASSUMED - measure with a pyrometer / IR sensors
+  pressure_ref_temp_C: 50           # tires.pressure_* above are hot pressures (B49)
+
+events:
+  accel_length: 75 m                # FSAE rules
+  skidpad_radius: 9.125 m           # rules: 15.25 m inner dia + half the 3 m lane
+  skidpad_driven_radius: null        # no CT-13 GPS: the rules centre line is used
+  autocross_track: null             # .csv or a logged run
+  endurance_track: null
+  endurance_distance: 22 km         # FSAE rules
+  tmin_accel: 4.209 s                # COMP22: FSAE 2022 IC
+  tmin_skidpad: 4.996 s              # COMP22
+  tmin_autocross: 43.386 s           # COMP22
+  tmin_endurance: 1402.045 s         # COMP22
+
+adjust:                             # current trackside settings, relative to the hardpoint design
+  camber_shim_front: 0 in           # change in the shim stack from the pack fitted at static_camber_deg:
+  camber_shim_rear: 0 in            #   + = shims added (more positive camber), - = shims taken out (notes)
+  tie_rod_front: 0 mm               # tie-rod length change (toe)
+  tie_rod_rear: 0 mm
+  pull_rod_front: 0 mm              # longer = lower (notes)
+  pull_rod_rear: 0 mm
+  wing_setting: null                # name in aero.settings once ClA/CdA per setting are known
+
+adjustability:                      # what the car can be set to (null = not recorded -> not optimised)
+  spring_rates: [150 lbf/in, 200 lbf/in, 250 lbf/in, 300 lbf/in, 350 lbf/in, 400 lbf/in]   # notes (unit CHECK)
+  arb_blades: [1.755 in, 2.42 in, 3.14 in]   # B43-45
+  arb_can_disconnect: false         # not recorded
+  shim_thicknesses: [0.02 in, 0.03 in] # N (UNIT CHECK)
+  shims_installed: [3, 1]           # shims of each size above fitted at the -1.25 deg static camber.
+                                    #   Haley 2026-12-04: 3 x 0.020 in + 1 x 0.030 in = 0.090 in
+  shims_max: 10                     # Haley 2026-12-04: the bracket takes about 10 shims in all
+  camber_shim_range: null           # derived from the pack above: -0.090 in (all out) to +0.210 in (10 x 0.030 in)
+  tie_rod_range: null               # MISSING: [min, max] length change
+  tie_rod_step: null                # MISSING: how much the tie rod changes per smallest adjustment
+  pull_rod_range: null              # MISSING: [min, max] length change
+  pull_rod_step: null               # MISSING: how much the tie rod changes per smallest adjustment
+  pressure_range: 32 psi            # factory minimum (hot pressure)
+  wing_settings: []                 # e.g. [full_aggressive, low_drag] once aero.settings has values
+
+sim:
+  ds: 0.5
+  v_grid_max: 40.0
+  n_v: 30
+  n_ay: 25
+  load_transfer_iterations: 6
+  max_stability_loss: 0.03          # optimizer limit: least stability margin on a lap may not drop > 3 % of wheelbase
+                                    #   below the car as built (the baseline is ~-12 % under trail braking at the limit)
+  min_stability_margin: null        # absolute floor on that margin (off)
