@@ -118,3 +118,55 @@ def test_nood_part():
     lo, hi = m.bounds()
     assert hi - lo == pytest.approx([0.4817, 0.6258, 1.1561], abs=1e-3)   # width, height, length [m]
     assert lo[0] == pytest.approx(-hi[0], abs=1e-6)                       # symmetric about the centreline
+
+
+def _tree(tmp_path):
+    """Top assembly -> sub-assembly (moved +1 m in x) -> part (moved +0.5 m in z); one hidden copy."""
+    ns = 'xmlns="http://www.solidworks.com/sw2003/schema"'
+    T = lambda x, y, z: " ".join(map(str, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]))
+    xml = (f'<?xml version="1.0"?><swSolidWorks {ns}><swModelList>'
+           f'<swModel id="1" swName="Top"><swReference swComponentName="Sub" swModelRef="2" swTransform="{T(1, 0, 0)}"/>'
+           f'<swReference swComponentName="Sub" swModelRef="2" swHidden="YES" swTransform="{T(5, 0, 0)}"/></swModel>'
+           f'<swModel id="2" swName="Sub" swFileRef="f2"><swReference swComponentName="Block" swModelRef="3" swTransform="{T(0, 0, 0.5)}"/></swModel>'
+           f'<swModel id="3" swName="Block" swFileRef="f3"/></swModelList>'
+           f'<swConfigurationList><swConfiguration swName="Default" swModelRef="1"/></swConfigurationList></swSolidWorks>')
+    path = tmp_path / "top.SLDASM"
+    path.write_bytes(b"\x00" * 16 + _record("swXmlContents/COMPINSTANCETREE", xml.encode()))
+    return SW.SwFile(path)
+
+
+def test_instances_walk_sub_assemblies(tmp_path):
+    f = _tree(tmp_path)
+    inst = f.instances()
+    assert [c.name for c in inst] == ["Block", "Block"]
+    assert inst[0].place([[0.0, 0.0, 0.0]])[0] == pytest.approx([1.0, 0.0, 0.5])   # part matrix times the sub-assembly's
+    assert not inst[0].hidden and inst[1].hidden                                        # hidden above it: hidden
+    assert len(f.instances(visible_only=True)) == 1
+
+
+def test_directory_long_and_nested_names(tmp_path):
+    """A record name over 254 characters uses a 2-byte length; a nested part is named by its last path segment."""
+    sub = "S" * 200
+    nm = f"{sub}-1@Top/Block-1@{sub}"
+    rec = lambda name, tail: (b"\xff\xfe\xff" + (bytes([len(name)]) if len(name) < 255 else b"\xff" + len(name).to_bytes(2, "little"))
+                              + name.encode("utf-16le") + tail)
+    key = b"ABCDEFGH"
+    d = rec(nm, b"\x00" * 20 + key) + rec("blk", b"\x01\x00\x00\x00")
+    f = SW.SwFile.__new__(SW.SwFile)
+    f.streams = {"FaceTessellations/Directory": d}
+    assert f._tess_directory() == {"Block": key}
+
+
+def test_side_profile_draws_a_box():
+    pytest.importorskip("PIL")
+    # a 2 x 1 x 0.5 m box (x long, y up), as 12 outward triangles
+    v = np.array([[x, y, z] for x in (0, 2) for y in (0, 1) for z in (0, 0.5)], float)
+    q = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+    tris = np.array([[v[a], v[b], v[c]] for a, b, c, d in q] + [[v[a], v[c], v[d]] for a, b, c, d in q])
+    E = SW.profile_edges(tris, render_width=400, length_axis=0)
+    assert E.any() and not E[E.shape[0] // 2, E.shape[1] // 2]                # an outline, empty inside
+    img = SW.side_profile(tris, color="#2dd4bf", width=300, render_width=400, length_axis=0)
+    a = np.asarray(img)
+    assert img.size[0] == 300 and img.mode == "RGBA"
+    assert a[..., 3].max() > 200 and a[a.shape[0] // 2, a.shape[1] // 2, 3] == 0
+    assert tuple(a[a[..., 3] > 200][0, :3]) == (0x2D, 0xD4, 0xBF)

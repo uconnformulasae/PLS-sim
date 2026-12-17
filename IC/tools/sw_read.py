@@ -15,12 +15,16 @@ Usage (from the repository root):
   python tools/sw_read.py "633-01-17IC Nood.SLDPRT"                    summary
   python tools/sw_read.py data/cad/Rotor_Corner_Assembly.SLDASM --stl out_dir   one binary STL per part (mm)
   python tools/sw_read.py part.SLDPRT --preview preview.png
+  python tools/sw_read.py "A0-17EV Full Car Model.SLDASM" --profile ct17-ev.png --color "#2dd4bf"
+                                                                       side-view line drawing (Garage picture)
 
 From Python:
   from tools.sw_read import SwFile
   f = SwFile("Rotor_Corner_Assembly.SLDASM")
   f.dimensions()            # {feature: {dimension: text}}
-  f.components()            # [Component(name, file, matrix, suppressed, hidden)]
+  f.components()            # [Component(name, file, matrix, suppressed, hidden)] as listed (sub-assembly axes)
+  f.instances()             # every part instance placed in the top assembly's axes
+  f.side_profile("car.png") # side-view line drawing from the saved meshes
   f.meshes()                # {part name: Mesh(tris (n,3,3) [m], faces [(points, normals)])}
 """
 from __future__ import annotations
@@ -237,6 +241,40 @@ class SwFile:
                                  int(r.get("swReferenceNumber", 1))))
         return out
 
+    def instances(self, visible_only=False) -> list:
+        """Every part instance with its placement in the top assembly's axes, sub-assemblies walked through.
+
+        COMPINSTANCETREE lists each model once with its own references in its own axes (swModelList); the
+        top assembly is the configuration's model. A part inside a sub-assembly is placed by its matrix
+        times the sub-assembly's, and is hidden or suppressed when anything above it is. Falls back to the
+        flat ``components()`` list for a file without that structure."""
+        root = self._xml("swXmlContents/COMPINSTANCETREE")
+        if root is None:
+            return []
+        ns = "{http://www.solidworks.com/sw2003/schema}"
+        ml, cl = root.find(ns + "swModelList"), root.find(ns + "swConfigurationList")
+        if ml is None or cl is None or not len(cl) or cl[0].get("swModelRef") is None:
+            return [c for c in self.components() if not (visible_only and (c.hidden or c.suppressed))]
+        files = {f.get("id"): f.get("swPath") for f in root.iterfind(f".//{ns}swFile")}
+        models = {m.get("id"): m for m in ml}
+        out = []
+
+        def walk(mid, W, hidden, suppressed, depth):
+            if depth > 32 or mid not in models:
+                return
+            for r in models[mid].findall(ns + "swReference"):
+                M = np.array(r.get("swTransform").split(), float).reshape(4, 4) @ W
+                h, sp = hidden or r.get("swHidden") == "YES", suppressed or r.get("swSuppressed") == "YES"
+                sub = r.get("swModelRef")
+                if sub in models and models[sub].findall(ns + "swReference"):
+                    walk(sub, M, h, sp, depth + 1)
+                elif not (visible_only and (h or sp)):
+                    out.append(Component(r.get("swComponentName"), files.get(models.get(sub, r).get("swFileRef"), ""), M,
+                                         sp, h, int(r.get("swReferenceNumber", 1))))
+
+        walk(cl[0].get("swModelRef"), np.eye(4), False, False, 0)
+        return out
+
     def preview_png(self):
         return self.streams.get("PreviewPNG")
 
@@ -251,14 +289,18 @@ class SwFile:
                 raise ValueError(f"{self.path.name}: no display tessellation saved in the file "
                                  "(open it in SolidWorks, rebuild, save - or export an STL)")
             return {self.path.stem: _mesh(self.path.stem, faces)}
-        buf = self.streams[tess[0]]
+        # big assemblies spread the parts over several FaceTessellations streams: look in all of them
         ids = self._tess_directory()
-        starts = sorted((buf.find(key), name) for name, key in ids.items() if buf.find(key) >= 0)
         out = {}
-        for (a, name), b in zip(starts, [s for s, _ in starts[1:]] + [len(buf)]):
-            faces = _faces(buf, a, b)
-            if faces:
-                out[name] = _mesh(name, faces)
+        for k in sorted(tess):
+            buf = self.streams[k]
+            starts = sorted((buf.find(key), name) for name, key in ids.items() if name not in out and buf.find(key) >= 0)
+            # a block id can also turn up inside the header of the block before it: keep the first of two hits that close
+            starts = [st for i, st in enumerate(starts) if i == 0 or st[0] - starts[i - 1][0] >= 32]
+            for (a, name), b in zip(starts, [s for s, _ in starts[1:]] + [len(buf)]):
+                faces = _faces(buf, a, b)
+                if faces:
+                    out[name] = _mesh(name, faces)
         return out
 
     def _tess_directory(self) -> dict:
@@ -269,17 +311,20 @@ class SwFile:
             i = d.find(b"\xff\xfe\xff", i)
             if i < 0 or i + 4 > len(d):
                 break
-            n = d[i + 3]
-            name = d[i + 4:i + 4 + 2 * n].decode("utf-16le", "ignore")
-            j = d.find(b"\xff\xfe\xff", i + 4 + 2 * n)
-            ents.append((name, d[i + 4 + 2 * n:j if j >= 0 else len(d)]))
-            i = i + 4 + 2 * n
+            n, o = d[i + 3], i + 4
+            if n == 0xFF:                                # a name over 254 characters: 2-byte length
+                n, o = int.from_bytes(d[i + 4:i + 6], "little"), i + 6
+            name = d[o:o + 2 * n].decode("utf-16le", "ignore")
+            j = d.find(b"\xff\xfe\xff", o + 2 * n)
+            ents.append((name, d[o + 2 * n:j if j >= 0 else len(d)]))
+            i = o + 2 * n
         out = {}
         for (name, rec), (nxt, nrec) in zip(ents, ents[1:]):
             # "<part>-<n>@<assembly>" followed by a block entry holding its index; the id is the
             # last 8 bytes of the instance record
             if "@" in name and len(rec) >= 28 and nxt and len(nrec) >= 4 and nrec[:4] != b"\xff\xff\xff\xff":
-                part = re.sub(r"-\d+$", "", name.split("@")[0])
+                # "<part>-<n>@<asm>", or for a part inside a sub-assembly "<sub>-1@<asm>/<part>-<n>@<sub>"
+                part = re.sub(r"-\d+$", "", name.split("/")[-1].split("@")[0])
                 out.setdefault(part, rec[20:28])
         return out
 
@@ -287,10 +332,115 @@ class SwFile:
         """[(Component, Mesh in assembly axes)] for every instance with a saved tessellation."""
         meshes = self.meshes()
         out = []
-        for c in self.components():
+        for c in self.instances():
             if c.name in meshes and not c.suppressed and not (visible_only and c.hidden):
                 out.append((c, meshes[c.name].placed(c)))
         return out
+
+    def side_profile(self, path, color="#ee6921", width=1100, stroke=0.0029, flip=False, render_width=3300):
+        """Draw the assembly's side view as a line drawing (``side_profile`` below) and save it as a PNG."""
+        tris = [m.tris for _, m in self.placed_meshes(visible_only=True)]
+        if not tris:
+            raise ValueError(f"{self.path.name}: no saved display meshes to draw (needs an assembly saved with its "
+                             "tessellation; export a drawing as PDF instead)")
+        img = side_profile(np.concatenate(tris), color=color, width=width, stroke=stroke, flip=flip, render_width=render_width)
+        img.save(path)
+        return img
+
+
+# ----------------------------------------------------------------------------- side-view line drawing
+def _raster(U, V, D, N, W, H):
+    """Z-buffer: nearest depth and its triangle's normal per pixel (numba when installed)."""
+    zb = np.full((H, W), -1e9)
+    nb = np.zeros((H, W, 3))
+    for t in range(U.shape[0]):
+        x0, x1, x2 = U[t, 0], U[t, 1], U[t, 2]
+        y0, y1, y2 = V[t, 0], V[t, 1], V[t, 2]
+        den = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2)
+        if abs(den) < 1e-12:
+            continue
+        a, b = max(0, int(np.floor(min(x0, x1, x2)))), min(W - 1, int(np.ceil(max(x0, x1, x2))))
+        c, d = max(0, int(np.floor(min(y0, y1, y2)))), min(H - 1, int(np.ceil(max(y0, y1, y2))))
+        for py in range(c, d + 1):
+            for px in range(a, b + 1):
+                X, Y = px + 0.5, py + 0.5
+                l0 = ((y1 - y2) * (X - x2) + (x2 - x1) * (Y - y2)) / den
+                l1 = ((y2 - y0) * (X - x2) + (x0 - x2) * (Y - y2)) / den
+                l2 = 1.0 - l0 - l1
+                if l0 < 0 or l1 < 0 or l2 < 0:
+                    continue
+                z = l0 * D[t, 0] + l1 * D[t, 1] + l2 * D[t, 2]
+                if z > zb[py, px]:
+                    zb[py, px] = z
+                    nb[py, px, 0], nb[py, px, 1], nb[py, px, 2] = N[t, 0], N[t, 1], N[t, 2]
+    return zb, nb
+
+
+try:                                                # ~100x faster; a full car is millions of triangles
+    import numba
+    _raster = numba.njit(cache=True)(_raster)
+except ImportError:                                 # pragma: no cover
+    pass
+
+
+def profile_edges(tris, render_width=3300, length_axis=None, up_axis=1, depth_tol=0.02, crease_deg=40.0, pad=20):
+    """Lines of a side view of triangles (n, 3, 3), metres: outline, depth steps and creases.
+
+    The view looks across the car: the length axis (default: the longer of x and z) runs left to
+    right with its low end on the left, ``up_axis`` points up. Returns a bool image (True on a line)."""
+    T = np.asarray(tris, float)
+    P = T.reshape(-1, 3)
+    if length_axis is None:
+        ext = P.max(0) - P.min(0)
+        length_axis = 2 if ext[2] >= ext[0] else 0
+    depth_axis = 3 - length_axis - up_axis
+    lo, hi = P.min(0), P.max(0)
+    s = (render_width - 2 * pad) / (hi[length_axis] - lo[length_axis])
+    H = int((hi[up_axis] - lo[up_axis]) * s) + 2 * pad
+    U = (T[:, :, length_axis] - lo[length_axis]) * s + pad
+    V = (hi[up_axis] - T[:, :, up_axis]) * s + pad
+    D = T[:, :, depth_axis]
+    N = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+    nl = np.linalg.norm(N, axis=1)
+    N[nl > 0] /= nl[nl > 0, None]
+    zb, nb = _raster(np.ascontiguousarray(U), np.ascontiguousarray(V), np.ascontiguousarray(D), N, render_width, H)
+    bg = zb < -1e8
+    cos_t = np.cos(np.radians(crease_deg))
+    E = np.zeros(zb.shape, bool)
+    for dy, dx in ((0, 1), (1, 0)):
+        a = (slice(0, zb.shape[0] - dy), slice(0, zb.shape[1] - dx))
+        c = (slice(dy, None), slice(dx, None))
+        both = ~bg[a] & ~bg[c]
+        step = np.abs(zb[a] - zb[c]) > depth_tol
+        crease = np.abs((nb[a] * nb[c]).sum(-1)) < cos_t
+        e = (bg[a] != bg[c]) | (both & step) | (both & ~step & crease)
+        E[a] |= e
+        E[c] |= e
+    return E
+
+
+def side_profile(tris, color="#ee6921", width=1100, stroke=0.0029, flip=False, render_width=3300, **kw):
+    """The Garage's car picture: ``profile_edges`` in one colour on a clear background, cropped to the car,
+    ``width`` px wide, lines thickened to ``stroke`` x width (about 3 px at 1100). Returns a PIL RGBA image."""
+    from PIL import Image, ImageFilter
+    E = profile_edges(tris, render_width=render_width, **kw)
+    ys, xs = np.nonzero(E)
+    m = 30
+    E = E[max(ys.min() - m, 0):ys.max() + m, max(xs.min() - m, 0):xs.max() + m]
+    k = width / E.shape[1]
+    # source px to add each side of the 2-px edge lines; calibrated so that, after scaling and anti-aliasing, the
+    # weight measured as ink area / centre-line length is ``stroke`` x width, as on the other Garage pictures
+    r = max(0, int(round(stroke * width / k / 4)))
+    img = Image.fromarray((E * 255).astype(np.uint8))
+    if r:
+        img = img.filter(ImageFilter.MaxFilter(2 * r + 1))
+    if flip:
+        img = img.transpose(Image.FLIP_LEFT_RIGHT)
+    a = img.resize((width, round(E.shape[0] * k)), Image.LANCZOS)
+    rgb = tuple(int(color.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4))
+    out = Image.new("RGBA", a.size, rgb + (0,))
+    out.putalpha(a.point(lambda v: min(255, int(v * 1.3))))
+    return out
 
 
 # ----------------------------------------------------------------------------- CLI
@@ -300,6 +450,9 @@ def main(argv=None):
     ap.add_argument("--stl", type=Path, help="folder to write one binary STL per part (part axes)")
     ap.add_argument("--stl-scale", type=float, default=1000.0, help="metres x this (default 1000 = mm)")
     ap.add_argument("--preview", type=Path, help="write the embedded preview PNG here")
+    ap.add_argument("--profile", type=Path, help="draw the assembly's side view as a line drawing, write this PNG")
+    ap.add_argument("--color", default="#ee6921", help="line colour of --profile (Garage: IC #ee6921, EV #2dd4bf)")
+    ap.add_argument("--flip", action="store_true", help="mirror --profile (the Garage shows every car nose left)")
     a = ap.parse_args(argv)
 
     f = SwFile(a.file)
@@ -328,6 +481,9 @@ def main(argv=None):
         for name, m in meshes.items():
             m.write_stl(a.stl / f"{name}.STL", a.stl_scale)
         print(f"\nWrote {len(meshes)} STL file(s) to {a.stl}")
+    if a.profile:
+        img = f.side_profile(a.profile, color=a.color, flip=a.flip)
+        print(f"Wrote {a.profile} ({img.width} x {img.height})")
     if a.preview and f.preview_png():
         a.preview.write_bytes(f.preview_png())
         print(f"Wrote {a.preview}")

@@ -317,6 +317,24 @@ res = fp.run_events_pt(cfg, ptc)                         # acceleration, skidpad
 res.laps["autocross"].frame()                            # suspension + powertrain channels side by side
 ```
 
+## Car pictures from a full-car assembly (`tools/sw_read.py --profile`)
+
+A full-car `.SLDASM` saved with its display meshes holds every part's shape (`FaceTessellations`, often
+spread over dozens of streams). `sw_read.py` places every part instance through its sub-assemblies
+(`SwFile.instances()`) and draws the side view as a line drawing: outline, depth steps and creases from a
+z-buffer of the triangles (numba makes a 17 M-triangle car take a few minutes). The output is the website
+Garage's picture style: one colour on a clear background, 1100 px wide, the same line weight as the others.
+
+```
+python tools/sw_read.py "A0-17EV Full Car Model.SLDASM" --profile ct17-ev.png --color "#2dd4bf"   # EV teal
+python tools/sw_read.py "A0-15IC Full Car Model.SLDASM" --profile ct15-ic.png                     # IC orange
+```
+
+The view looks across the car with the length axis left to right (UConn assemblies: z, nose at -z, so the
+nose is on the left as the Garage wants; `--flip` mirrors it) and y up. An assembly that only saved its
+preview picture (no `FaceTessellations`) cannot be drawn: export a drawing sheet as PDF instead. Copy the PNG
+to the site's `assets/data/catalog/img/` and point the car's `image.src` at it.
+
 ## Brakes: corner CAD, balance and rotor temperature (`fsae_vd/brakes.py`)
 
 The front corner hardware comes from the team's SolidWorks assembly, read directly (no SolidWorks
