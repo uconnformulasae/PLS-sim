@@ -6,6 +6,13 @@ A penalty is a dict:
     {"event": "endurance", "kind": "time", "seconds": 35, "reason": "driver change overtime"}
     {"event": "overall",   "kind": "points", "points": 10, "reason": "late to tech"}
     {"event": "skidpad",   "kind": "dnf", "reason": "off course, run not counted"}
+    {"event": "endurance", "kind": "dnf", "laps_done": 6, "laps_total": 10, "time_s": 799.949, "points": 15}
+    {"event": "acceleration", "kind": "dna"}
+
+A DNF keeps what the car did before it stopped (laps done of laps total, their time) and the
+points the officials still gave: with ``points`` those are the event's score (and its efficiency
+score stands), without them the event scores 0 and an endurance DNF loses efficiency. A DNA
+(did not attempt) scores 0.
 
 ``seconds`` (time kinds) or ``points`` (points kind) override the default magnitude, so a team
 can match whatever its year's rules or the officials actually gave. The defaults follow the
@@ -32,7 +39,8 @@ KINDS = {
     "missed_slalom": ("Missed slalom (= OC)",   {"autocross": 20.0, "endurance": 20.0}),
     "time":          ("Other time penalty",     {}),
     "points":        ("Points deduction",       None),
-    "dnf":           ("DNF / run disqualified", None),
+    "dnf":           ("DNF (did not finish)",   None),
+    "dna":           ("DNA (did not attempt, 0 pts)", None),
 }
 
 
@@ -67,10 +75,13 @@ def apply(times: dict, penalties: list, tmin: dict, other_points: dict | None = 
     added = {e: 0.0 for e in times}
     deducted: dict[str, float] = {}
     dnf = set()
+    kept: dict[str, float] = {}
     for p in penalties or []:
         e, kind = p.get("event"), p.get("kind", "time")
-        if kind == "dnf":
+        if kind in ("dnf", "dna"):
             dnf.add(e)
+            if kind == "dnf" and p.get("points") is not None:
+                kept[e] = float(p["points"])
         elif kind == "points":
             deducted[e] = deducted.get(e, 0.0) + float(p.get("points", 0) or 0) * float(p.get("count", 1) or 1)
         elif e in added:
@@ -80,10 +91,12 @@ def apply(times: dict, penalties: list, tmin: dict, other_points: dict | None = 
     for e, t in out_t.items():
         if e in SCORING:
             pts[e] = 0.0 if t is None else event_points(e, t, tmin[e])
-    if "endurance" in dnf:
-        pts["efficiency"] = 0.0          # no efficiency score without a finished endurance
+    if "endurance" in dnf and "endurance" not in kept:
+        pts["efficiency"] = 0.0          # no efficiency score without a finished endurance (unless the officials' points are given)
     for e in dnf:
-        pts[e] = 0.0
+        if e in EVENTS:
+            out_t[e] = None
+        pts[e] = kept.get(e, 0.0)
     for e, d in deducted.items():
         if e != "overall":
             pts[e] = pts.get(e, 0.0) - d

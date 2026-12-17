@@ -50,3 +50,11 @@ def test_dnf_and_deductions():
 def test_unknown_kind():
     with pytest.raises(ValueError):
         P.seconds({"event": "autocross", "kind": "speeding"})
+
+
+def test_dnf_keeps_officials_points_and_dna_scores_zero():
+    pen = [{"event": "endurance", "kind": "dnf", "laps_done": 6, "laps_total": 10, "time_s": 799.949, "points": 15},
+           {"event": "acceleration", "kind": "dna"}]
+    r = P.apply(RAW, pen, TMIN, {"efficiency": 34.1})
+    assert r["points"]["endurance"] == 15 and r["points"]["efficiency"] == 34.1
+    assert r["points"]["acceleration"] == 0 and r["times"]["acceleration"] is None and r["times"]["endurance"] is None
