@@ -1,4 +1,9 @@
 {
+  "ocp_corner_autocross": {
+    "time": 37.492792173382725,
+    "kind": "ocp",
+    "grade": "A"
+  },
   "ocp_corner_skidpad": {
     "time": 4.992015464913883,
     "kind": "ocp",
