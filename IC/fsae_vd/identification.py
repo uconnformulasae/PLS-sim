@@ -340,10 +340,11 @@ def fit_mf61_full(ttc: dict, drivebrake: dict | None = None, proxy_groups: dict 
 
 def grip_to_skidpad(cfg: CarConfig, t_target: float, lo: float = 0.2, hi: float = 1.5):
     """Scale tires.lambda_mu so the steady-state skidpad lap equals ``t_target`` [s] (radius
-    events.skidpad_radius). Uses Vehicle.ay_max only (no GGV), so it is quick. Returns (cfg, lambda)."""
+    events.skidpad_driven_radius, else events.skidpad_radius). Uses Vehicle.ay_max only (no GGV), so it is quick.
+    Returns (cfg, lambda)."""
     from scipy.optimize import brentq
     from .vehicle import Vehicle
-    R = cfg.events.skidpad_radius
+    R = cfg.events.skidpad_driven_radius or cfg.events.skidpad_radius
 
     def lap(lam):
         c = cfg.copy()

@@ -800,9 +800,10 @@ def min_time_lap(veh, track, model="corner", opts: OCPOptions | None = None, qss
 
 
 def calibrate_lambda_skidpad(veh, t_target, model="corner", half_width=0.75, ds=1.0, qss=None, tol=0.002,
-                             max_iter=6, progress=None, start="plan", **model_kw):
+                             max_iter=6, progress=None, start="plan", radius=None, **model_kw):
     """``tires.lambda_mu`` for one lap model (``"corner"`` or ``"axle"``) such that its minimum-time skidpad
-    (one circle of the skidpad radius, within a lane of +-``half_width``, as driven) takes the logged
+    (one circle of ``radius``, default ``events.skidpad_driven_radius`` (the GPS radius of the logged runs) or else
+    ``events.skidpad_radius``, within a lane of +-``half_width``, as driven) takes the logged
     ``t_target`` [s]. ``model="mbd"`` (full multibody) too; ``model_kw`` go to the model (e.g.
     ``driveline="halfshafts"``). The corner model's value is ``tires.lambda_mu`` itself (the reference,
     fsae_pt.calibrate.build_car(skidpad_time=...)); every other model is fitted to the same logged time, so every
@@ -812,7 +813,8 @@ def calibrate_lambda_skidpad(veh, t_target, model="corner", half_width=0.75, ds=
     import copy
     from .lapsim import solve as qss_solve
     from .track import circle
-    R = float(veh.cfg.events.skidpad_radius)
+    ev = veh.cfg.events
+    R = float(radius or ev.skidpad_driven_radius or ev.skidpad_radius)
     tr = circle(R, 0.25)
     if qss is None and start == "trim":
         qss = qss_solve(tr, veh, veh.ggv(n_v=20, n_ay=10), v0=None, flying=True)

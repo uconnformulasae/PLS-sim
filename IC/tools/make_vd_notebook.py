@@ -38,7 +38,7 @@ from fsae_vd.units import parse_quantity as Q, to_unit, G0
 pd.set_option("display.width", 200, "display.max_columns", 30)
 
 DATA = ROOT / "data"
-SKIDPAD_RESULT = 5.159       # s, grip calibration target (binder p.4; replace with the CT-17 2026 time when known)
+SKIDPAD_RESULT = 5.092       # s, grip calibration target: best CT-17 Michigan 2026 run (R 5.057 / L 5.126)
 USE_MF61 = True              # lap simulation with the MF 6.1 tire fitted to the TTC data (False: simple model)
 RUN_ADAPTATION = True        # section 8: best trackside adjustments per event
 RUN_OPTIMISATION = True      # section 9: sensitivity + continuous optimisation (~5-10 min)

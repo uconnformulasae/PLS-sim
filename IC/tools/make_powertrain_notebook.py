@@ -37,8 +37,7 @@ from fsae_vd.units import parse_quantity as Q, G0
 pd.set_option("display.width", 220, "display.max_columns", 40, "display.precision", 3)
 
 LOG_DIR = ROOT / "data" / "logs"
-SKIDPAD_RESULT = 5.159          # s, grip calibration target. NOTE: binder p.4 lists 5.159 s as CT-16 at Michigan 2025;
-                                # replace with the CT-17 2026 skidpad time (the 2026 skidpad logs have no lap markers)
+SKIDPAD_RESULT = 5.092          # s, grip calibration target: best CT-17 Michigan 2026 run (R 5.057 / L 5.126)
 TRACK_CALIBRATE = True          # True: scale the dyno engine by the torque the car delivered on track (logs)
                                 # False: the engine exactly as on the motor dyno (design / "what the engine can do")
 """ + NC.run_setup("powertrain"))

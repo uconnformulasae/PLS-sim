@@ -21,7 +21,12 @@ GAPS = [
     ("Tire", "Vertical stiffness above 400 lbf", "kt table is extrapolated to 6 kN"),
     ("Vehicle", "Hub, bearing and rotor spin inertia, front and rear (CAD or weigh the parts); rear driveline share", "tires.hub_rotor_inertia_* and tire_dynamics.driveline_inertia_rear ASSUMED (wheel inertia is calculated from them, the tire and the rim)"),
     ("Vehicle", "Coast-down run", "rolling resistance and CdA not identified from data"),
-    ("Vehicle", "CT-17 2026 skidpad time", "lambda_mu is calibrated to the CT-16 2025 time (5.159 s)"),
+    ("Vehicle", "Corner weights (four scales, driver in), tilt-test CG height and an alignment check on CT-17",
+     "B67 / Michigan values only; the 2026 skidpad is faster on the right circle on every run (the GPS puts the right "
+     "circle ~0.6 m tighter, so mostly the line - or a lateral GPS antenna offset: measure where the antenna is)"),
+    ("Data processing", "IMU yaw-rate scale check (turntable, or a slow constant-radius circle against GPS)",
+     "on the 2026 skidpad the yaw-rate channel reads ~14 % below the GPS rotation rate (1.05 vs 1.21 rad/s on every "
+     "run); anything using the logged yaw rate (track_from_logs gyro check, replay, correlation) inherits it"),
     ("Brakes", "Rear rotor dimensions/mass and rotor temperatures", "rear rotor uses the front rotor's data"),
     ("Data processing", "A run logged with a reference (second GPS/IMU or surveyed course)",
      "cleaning pipeline accuracy is not verified (synthetic benchmark removed)"),

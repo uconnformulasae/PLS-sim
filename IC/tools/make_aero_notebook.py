@@ -53,7 +53,7 @@ NC.tracks_section(md, code)
 
 md("""
 ## 1. The calibrated car
-`fp.calibrate.build_car` identifies the powertrain from the Michigan logs and scales tire grip so the skidpad matches 5.159 s — **with the full aero model in the loop**, so grip is not asked to cover for aero. Everything below holds that grip constant.
+`fp.calibrate.build_car` identifies the powertrain from the Michigan logs and scales tire grip so the skidpad matches 5.092 s — **with the full aero model in the loop**, so grip is not asked to cover for aero. Everything below holds that grip constant.
 """)
 code(r"""
 with contextlib.redirect_stdout(io.StringIO()):          # (libxrk prints unit warnings)
@@ -206,7 +206,7 @@ if RUN_TRANSIENT:
     for cpl in (12.9, cfg.tires.cornering_stiffness_per_load):
         c2 = cfg.copy(); c2.tires.cornering_stiffness_per_load = cpl
         with contextlib.redirect_stdout(io.StringIO()):
-            c2, lam = fp.calibrate.grip_to_skidpad(c2, ptc, 5.159)
+            c2, lam = fp.calibrate.grip_to_skidpad(c2, ptc, 5.092)
         v2 = fp.PTVehicle(c2, ptc); r2 = fp.run_events_pt(c2, ptc, veh=v2)
         for e in ("autocross", "endurance"):
             t2 = mb.Chassis(v2, driver_level=DRIVER_LEVEL).run(tracks[e], r2.laps[e], v0=1.0 if e == "autocross" else None)

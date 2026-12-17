@@ -132,7 +132,7 @@ if not EV_BRAKE_LOGS:
 """)
 md("""
 ## 2. The car and the tire structure
-The calibrated car from `fp.calibrate.build_car` (powertrain identified from the logs, grip scaled to the 5.159 s skidpad), as in the other notebooks.
+The calibrated car from `fp.calibrate.build_car` (powertrain identified from the logs, grip scaled to the 5.092 s skidpad), as in the other notebooks.
 """)
 code(r"""
 with contextlib.redirect_stdout(io.StringIO()):

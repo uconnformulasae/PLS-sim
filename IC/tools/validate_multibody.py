@@ -5,7 +5,7 @@
     python tools/validate_multibody.py --events accel skidpad --ds 1.5
 
 Car: the CT17 calibrated from the 2026 Michigan logs (fsae_pt.calibrate.build_car: gearing, engine
-fit to the WOT log points, grip scaled to the 5.159 s skidpad). For each event it reports
+fit to the WOT log points, grip scaled to the 5.092 s skidpad). For each event it reports
 
     logged     from data/logs (*.xrk): 75 m accel times from launch, full autocross run times
     qss        fsae_pt quasi-steady gear-by-gear solver
@@ -50,7 +50,7 @@ def _max_ay_g(df, m):
     return float(np.max(np.abs(fy)) / (m * 9.81))
 
 
-SKIDPAD_LOGGED = 5.159       # s, the team's skidpad time the grip is calibrated to (build_car default)
+SKIDPAD_LOGGED = 5.092       # s, best CT-17 Michigan 2026 skidpad (R/L mean) the grip is calibrated to (build_car default)
 
 
 def main(argv=None):

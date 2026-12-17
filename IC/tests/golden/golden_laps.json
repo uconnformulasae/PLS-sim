@@ -1,6 +1,6 @@
 {
   "ocp_corner_skidpad": {
-    "time": 4.966215503766748,
+    "time": 4.992015464913883,
     "kind": "ocp",
     "grade": "A"
   },
@@ -10,19 +10,19 @@
     "grade": "A"
   },
   "qss_acceleration": {
-    "time": 4.424193702246784,
+    "time": 4.447552260615252,
     "kind": "qss"
   },
   "qss_autocross": {
-    "time": 40.26189030282812,
+    "time": 40.484009730640494,
     "kind": "qss"
   },
   "qss_endurance": {
-    "time": 122.46343710605947,
+    "time": 123.08697510168204,
     "kind": "qss"
   },
   "qss_skidpad": {
-    "time": 5.191702117996174,
+    "time": 5.222100398212213,
     "kind": "qss"
   }
 }

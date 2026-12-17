@@ -9,7 +9,7 @@ purpose:
     python tools/golden_laps.py --slow       # also the slow ones (corner-model autocross optimiser)
 
 The car is the calibrated CT-17 built without logs (``fsae_pt.calibrate.build_car(use_logs=False)``: the AiM logs
-are not in git, so CI cannot use them): engine from the dyno curve, grip fitted to the 5.159 s skidpad, the IC 2026
+are not in git, so CI cannot use them): engine from the dyno curve, grip fitted to the 5.092 s skidpad, the IC 2026
 track set. Laps:
 
     qss_<event>         quasi-steady lap (fsae_pt powertrain) on acceleration, skidpad, autocross, endurance

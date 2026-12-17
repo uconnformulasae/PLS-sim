@@ -26,7 +26,7 @@ TIR = {7: ROOT / "data/ttc/ct17_43075_LC0_rim7_mf61.tir", 8: ROOT / "data/ttc/ct
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--car-rim", type=int, choices=(7, 8), default=8, help="rim the logged skidpad was run on")
-    ap.add_argument("--skidpad", type=float, default=5.159, help="logged skidpad time [s] for the grip calibration")
+    ap.add_argument("--skidpad", type=float, default=5.092, help="logged skidpad time [s] for the grip calibration")
     a = ap.parse_args()
     warnings.filterwarnings("ignore")
     cfg0, pt, _, _ = fp.calibrate.build_car(ROOT, skidpad_time=None, verbose=False)

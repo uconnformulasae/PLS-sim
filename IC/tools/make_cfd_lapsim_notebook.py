@@ -92,7 +92,7 @@ fig.tight_layout(); save(fig, "geometry_vs_photos");
 
 md("""
 ## 2. The calibrated lap-sim car (baseline aero)
-`fp.calibrate.build_car` identifies the powertrain from the Michigan logs and scales grip to the 5.159 s skidpad with the baseline aero in the loop. **Grip stays fixed from here on**: only the aero changes between models.
+`fp.calibrate.build_car` identifies the powertrain from the Michigan logs and scales grip to the 5.092 s skidpad with the baseline aero in the loop. **Grip stays fixed from here on**: only the aero changes between models.
 """)
 code(r"""
 kw = {}

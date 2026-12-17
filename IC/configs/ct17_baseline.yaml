@@ -52,18 +52,21 @@ tires:
   k_gamma: 0.00625                  # from TTC - CHECK! was 0.625: per deg^2 that removed 62% grip per deg^2 (accel 7.5 s)
   cornering_stiffness_per_load: 25.0 # 1/rad. TTC fit gave 12.9 (peak slip ~20 deg, too soft for FSAE tires; spun the transient lap). 25 = typical FSAE, peak ~8-10 deg
   pneumatic_trail: null             # MISSING
-  lambda_mu: 0.593                  # rig->track grip scaling for the MF 6.1 tire (zero-slip offsets off): the corner
-                                    # multibody model's minimum-time skidpad = the logged 5.159 s (binder p.4, CT-16
-                                    # Michigan 2025; ocp.calibrate_lambda_skidpad from the speed-plan start, no
-                                    # quasi-steady input: 0.5927, 2026-12-13). Stored, not refitted by build_car (pass
-                                    # build_car(skidpad_time=...) to refit with the corner model). The quasi-steady sim
-                                    # runs on this value too (its own skidpad fit was 0.597, 0.7 % more grip: kept only
-                                    # as history, fsae_pt.calibrate.grip_to_skidpad). Was 0.561 / 1.0 (pacejka_simple).
-                                    # 8 in rim tire; the 7 in rim tire needed 0.525 (quasi-steady fit, not redone)
+  lambda_mu: 0.585                  # rig->track grip scaling for the MF 6.1 tire (zero-slip offsets off): the corner
+                                    # multibody model's minimum-time skidpad on the driven circle
+                                    # (events.skidpad_driven_radius, 8.77 m from the GPS) = the best logged CT-17 Michigan
+                                    # 2026 run, 5.092 s (driver 2 run 2: R 5.057 / L 5.126; the others 5.215, 5.142, 5.138
+                                    # R/L means; ocp.calibrate_lambda_skidpad from the speed-plan start: 0.585 -> 5.094 s,
+                                    # 2026-12-16). GPS check: ~1.29 g on every circle. Was 0.593, fitted to 5.159 s on the
+                                    # 9.125 m centre line - 5.159 s is the 2026 TARGET (binder p.4), not a logged time;
+                                    # 0.608 on the centre line with 5.092 s.
+                                    # Stored, not refitted by build_car (pass build_car(skidpad_time=...) to refit with
+                                    # the corner model). The quasi-steady sim runs on this value too.
+                                    # 8 in rim tire; the 7 in rim tire needed 0.525 against 5.159 s (not redone)
   lambda_mu_model_ratio:            # each lap model's lambda_mu / lambda_mu (the corner model's), each fitted to the
-                                    # same 5.159 s skidpad
+                                    # same skidpad (ratios fitted against 5.159 s; a ratio carries over to the refit)
     corner: 1.0                     # the reference: lambda_mu itself
-    axle: 1.015                     # axle multibody OCP (lambda_mu 0.602; 1.008 of the old quasi-steady base)
+    axle: 1.015                     # axle multibody OCP (1.008 of the old quasi-steady base)
     mbd: 1.0                        # full-car multibody OCP (fsae_mbd), split halfshafts: same grip as the corner
                                     # model (skidpad 5.168 s vs 5.159, within the 0.2 % calibration tolerance, 2026-12-10)
   rolling_resistance: null          # FIT from coast-down
@@ -323,6 +326,10 @@ tire_dynamics:                      # tire deformation, slip dynamics, wheel spi
 events:
   accel_length: 75 m                # FSAE rules
   skidpad_radius: 9.125 m           # rules: 15.25 m inner dia + half the 3 m lane
+  skidpad_driven_radius: 8.77 m     # LOG: circle fits to the GPS of the 2026 Michigan skidpad runs (2541, 2542):
+                                    #   right circle 8.18-8.64 m, left 8.97-9.25 m (mean of the sides; a lateral GPS
+                                    #   antenna offset would cancel in it). Lap periods from the fits 5.13-5.25 s match
+                                    #   the timed laps. The grip is calibrated on this circle, not the rules centre line
   autocross_track: null             # .csv or a logged run
   endurance_track: null
   endurance_distance: 22 km         # FSAE rules

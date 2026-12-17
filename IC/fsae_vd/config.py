@@ -380,6 +380,8 @@ class Adjustability:
 class Events:
     accel_length: float = F(75.0, "acceleration length (FSAE rules)", "rules", "m")
     skidpad_radius: float = F(9.125, "skidpad driven-line radius (15.25 m inner dia + 1.5 m)", "rules", "m")
+    skidpad_driven_radius: Optional[float] = F(None, "radius the drivers actually drove (GPS of the logged runs): the "
+                                               "circle the grip is calibrated on. None -> skidpad_radius", "LOG", "m")
     autocross_track: Optional[str] = F(None, ".csv (x,y) or (s,curvature), or a logged .xrk/.xrz/.csv", "MISSING", "")
     endurance_track: Optional[str] = F(None, "as above", "MISSING", "")
     endurance_distance: float = F(22000.0, "endurance total distance (FSAE rules)", "rules", "m")

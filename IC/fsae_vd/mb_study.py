@@ -448,7 +448,7 @@ class Study:
             t = [x for k, d in logs.items() if "accel" in k.lower() for x in log_accel_time(d)]
             return {"time": float(np.min(t)), "what": f"best of {len(t)} logged 75 m runs from launch"} if t else None
         if event == "skidpad":
-            return {"time": 5.159, "what": "team skidpad time the grip is calibrated to"}
+            return {"time": 5.092, "what": "best CT-17 Michigan 2026 skidpad (R/L mean), the grip calibration"}
         if event == "autocross":
             full = []
             for k, d in logs.items():

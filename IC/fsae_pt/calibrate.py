@@ -30,7 +30,7 @@ def grip_to_skidpad(cfg, pt, t_target, lo=0.3, hi=1.5):
         c.tires.lambda_mu = lam
         veh = PTVehicle(c, pt)
         tg = veh.traction_ggv(n_v=14, n_ay=8)
-        return skidpad_time(veh, tg, c.events.skidpad_radius)[0] - t_target
+        return skidpad_time(veh, tg, c.events.skidpad_driven_radius or c.events.skidpad_radius)[0] - t_target
     lam = brentq(f, lo, hi, xtol=1e-3)
     cfg.tires.lambda_mu = float(lam)
     return cfg, float(lam)

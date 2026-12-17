@@ -261,7 +261,7 @@ adjustment the setup optimiser can use once `adjustability.pressure_range` and `
 are set.
 
 **Grip scaling per lap model.** `tires.lambda_mu` scales the rig tire to the track. It is the corner multibody
-model's own fit to the logged skidpad (5.159 s): `ocp.calibrate_lambda_skidpad(veh, 5.159, "corner")` from the
+model's own fit to the logged skidpad (5.092 s, CT-17 Michigan 2026): `ocp.calibrate_lambda_skidpad(veh, 5.092, "corner")` from the
 speed-plan start, with no quasi-steady input (0.593). It is stored in the config; `fsae_pt.calibrate.build_car` does
 not refit it unless given `skidpad_time` (then with the corner model; `grip_model="qss"` is the retired quasi-steady
 fit, kept for history). Each other model has its own factor, `tires.lambda_mu_model_ratio` (corner 1.0, axle 1.015,
@@ -427,7 +427,8 @@ measured axle torques (273 ft-lb launch, 632 ft-lb stall), endurance fuel (binde
 1. Coast-down run (CdA, Crr): drag uses the binder's 41.2 lb (speed assumed 35 mph); the 11 % track torque
    factor cannot be split between drag, inertia and real engine output without it.
 2. Rear wheel speeds on the logger (wheel slip, launch, TC) and a tire OD measurement (rolling radius 0.189 m is low).
-3. The CT-17 2026 skidpad time (grip calibration currently uses CT-16's 5.159 s from 2025).
+3. IMU yaw-rate scale: on the 2026 skidpad the yaw-rate channel reads ~14 % below the GPS rotation rate. Grip is
+   calibrated to the best run (5.092 s) on the GPS driven radius (8.77 m, `events.skidpad_driven_radius`).
 4. Whether the axle-torque channels (Axleback / Axlefwd, binder p.80) are per shaft or total.
 5. Rotating inertias (crank, clutch, wheels/tires); exhaust primary length and cam timing (ED) for the header what-if.
 6. Fan / derate tables from the Syvecs calibration; an oil temperature sensor (EOT reads a constant 250).
