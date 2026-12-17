@@ -1506,6 +1506,19 @@ def import_frame(text):
 
 
 # --------------------------------------------------------------------------- import: logged runs, and the comparison
+def _processed(log):
+    """process_log, then laps from an automatic GPS gate when the log has no beacon laps (the CT-17 logs have none:
+    AiM records only an out and an in segment)."""
+    import fsae_vd as vd
+    from fsae_vd import processing as prc
+    pl = vd.process_log(log)
+    if not pl.laps:
+        good, bad = prc.reject_outlier_laps(prc.auto_gate_laps(pl.df))
+        pl.laps, pl.rejected_laps = good, bad
+        pl.qc["laps"] = {"found": len(good) + len(bad), "kept": len(good), "rejected": len(bad), "source": "GPS gate (automatic)"}
+    return pl
+
+
 def log_import(car, text, overrides=None):
     """A logged run (RaceStudio / AiM .csv export, or a plain .csv with a time column) cleaned with the model's
     own pipeline and set against the prediction: the car simulated on the course the log was driven on."""
@@ -1516,7 +1529,7 @@ def log_import(car, text, overrides=None):
     f = Path(tempfile.gettempdir()) / "lapsim_import_log.csv"
     f.write_text(str(text))
     log = vd.load_log(str(f))
-    pl = vd.process_log(log)
+    pl = _processed(log)
     d = pl.df
     out = {"meta": {k: str(v) for k, v in (log.meta or {}).items() if k.lower() in ("session", "vehicle", "racer", "track", "date", "comment", "duration")},
            "channels": sorted(log.channels), "duration_s": _num(float(d["t"].iloc[-1] - d["t"].iloc[0])),
@@ -1557,6 +1570,12 @@ def log_import(car, text, overrides=None):
                 "ay": _j(np.asarray(r.ay)[pi], 4), "x": _j(np.asarray(tr.x)[pi]) if tr.x is not None else None,
                 "y": _j(np.asarray(tr.y)[pi]) if tr.y is not None else None, "track_length_m": _num(tr.length), "start": "flying" if flying else "standing",
                 "limit": [str(v) for v in np.asarray(r.limit)[pi]]}
+        if "speed_gps_raw" in L:                            # the course is only as good as the GPS it is rebuilt from
+            cov = float(np.isfinite(L["speed_gps_raw"].to_numpy(float)).mean())
+            if cov < 0.5:
+                pred["warning"] = (f"GPS covers only {100 * cov:.0f} % of this lap, so the rebuilt course cuts corners with "
+                                   "straight chords and the lap sim's time on it is too fast; compare with a competition "
+                                   "event instead, or use a log with a steady GPS fix")
         pred["delta_s"] = _num(r.time - (b - a), 4)
         pred["delta_pct"] = _num(100 * (r.time - (b - a)) / (b - a), 3)
     except Exception as e:  # noqa: BLE001
@@ -1606,7 +1625,7 @@ def _read_log(text):
     f = Path(tempfile.gettempdir()) / "lapsim_import_log.csv"
     f.write_text(str(text))
     log = vd.load_log(str(f))
-    return log, vd.process_log(log)
+    return log, _processed(log)
 
 
 def _log_calibration(car, pl, overrides):

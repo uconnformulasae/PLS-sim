@@ -368,6 +368,37 @@ def laps_from_gate(t, x, y, gate_xy, gate_heading_deg=None, radius=15.0, min_lap
     return [(a, b) for a, b in zip(passes[:-1], passes[1:])]
 
 
+def auto_gate_laps(df, min_lap_s=20.0, radius=15.0):
+    """Laps of a log with no beacon: a start/finish gate placed where the car is at the middle of its moving time
+    (on track, past the pit exit of an endurance stint), counted only when the car passes it heading the same way
+    (within 60 deg), so a course that crosses itself does not split a lap. Needs the processed x, y, t, v.
+    Returns [] for a run that does not come back past the gate (an autocross or acceleration run)."""
+    if not {"x", "y", "t", "v"}.issubset(df):
+        return []
+    t, x, y, v = (df[c].to_numpy(float) for c in ("t", "x", "y", "v"))
+    mov = np.where((v > 5.0) & np.isfinite(x) & np.isfinite(y))[0]
+    if mov.size < 100:
+        return []
+    i0 = mov[mov.size // 2]
+    j0, j1 = max(i0 - 5, 0), min(i0 + 5, len(t) - 1)
+    hx, hy = x[j1] - x[j0], y[j1] - y[j0]
+    hn = np.hypot(hx, hy)
+    if not hn > 0:
+        return []
+    hx, hy = hx / hn, hy / hn
+    hdx, hdy = np.gradient(x), np.gradient(y)
+    same_way = (hdx * hx + hdy * hy) > 0.5 * np.hypot(hdx, hdy)
+    side = (x - x[i0]) * hx + (y - y[i0]) * hy
+    off = np.abs(-(x - x[i0]) * hy + (y - y[i0]) * hx)
+    k = np.where((side[:-1] < 0) & (side[1:] >= 0) & (off[1:] < radius) & same_way[1:])[0]
+    passes = []
+    for i in k:
+        tc = t[i] + (t[i + 1] - t[i]) * (-side[i]) / (side[i + 1] - side[i])
+        if not passes or tc - passes[-1] > min_lap_s:
+            passes.append(float(tc))
+    return [(a, b) for a, b in zip(passes[:-1], passes[1:])]
+
+
 def laps_from_beacon(t, beacon, min_lap_s=10.0):
     edges = t[np.where(np.diff((np.nan_to_num(beacon) > 0.5).astype(int)) == 1)[0] + 1]
     edges = [e for i, e in enumerate(edges) if i == 0 or e - edges[i - 1] > min_lap_s]
@@ -466,6 +497,10 @@ def process_log(log: LogData, fs: float = 100.0, hampel_window_s: float = 0.15, 
         gaps = find_gaps(t)
         lo, hi = PHYS_LIMITS.get(name, (-np.inf, np.inf))
         bad = (x < lo) | (x > hi)
+        if name in ("lat", "lon") and x.size:
+            # no-fix GPS samples: AiM loggers write 0 (or a far-off value such as lon -89.997) when the fix drops;
+            # a car is never more than ~5 km from where it spends most of the log
+            bad |= np.abs(x - np.median(x[~bad])) > 0.05 if (~bad).any() else bad
         info["n_out_of_range"] = int(bad.sum())
         t, x = t[~bad], x[~bad]
         if name not in NO_FILTER and t.size > 10:
@@ -527,6 +562,16 @@ def process_log(log: LogData, fs: float = 100.0, hampel_window_s: float = 0.15, 
             wheel = np.nanmean(np.vstack([df[c].to_numpy() for c in fronts]), axis=0)
         # process noise: residual accelerometer error after filtering plus model error
         a_sig = max(qc["channels"].get("ax", {}).get("noise_rms", 0.3) or 0.3, 0.3)
+        # GPS gaps: with no speed measurement for many seconds the filter integrates the accelerometer's bias and
+        # the speed runs away (a 2026 endurance log went to -290 km/h over a 2-minute gap). Bridge every gap with
+        # the GPS speed interpolated across it as a weak measurement (sigma 3 m/s): the accelerometer still shapes
+        # the speed inside the gap, but it can no longer drift off. Logs without gaps are unchanged.
+        gap = ~np.isfinite(vm)
+        if gap.any() and (~gap).sum() >= 2:
+            tt = df["t"].to_numpy()
+            vm = np.where(gap, np.interp(tt, tt[~gap], vm[~gap]), vm)
+            vsig = np.where(gap, 3.0, np.broadcast_to(np.asarray(vsig, float), vm.shape))
+            qc.setdefault("fusion_gaps", {})["gps_speed_bridged_s"] = float(gap.sum() / fs)
         kf = kalman_rts_speed(df["t"].to_numpy(), ax, vm, vsig, a_sigma=a_sig,
                               wheel=wheel, wheel_sigma=0.3 if wheel is not None else None)
         df["v"], df["s"], df["v_std"], df["ax_bias"] = kf["v"], kf["s"], kf["v_std"], kf["b"]

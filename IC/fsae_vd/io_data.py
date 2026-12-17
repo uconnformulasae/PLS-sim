@@ -50,9 +50,12 @@ CHANNEL_ALIASES = {
     r"^(damper|shock|susp(ension)?)[ _]?(pos(ition)?[ _]?)?rl$": "damper_rl",
     r"^(damper|shock|susp(ension)?)[ _]?(pos(ition)?[ _]?)?rr$": "damper_rr",
     r"^(throttle|tps|pedal|apps)([ _]?pos(ition)?)?$": "throttle",
+    r"^s8_tps1$": "throttle",                                   # CT-17 IC ECU (also fsae_pt.identify)
     r"^brake[ _]?(press(ure)?[ _]?)?(f|front)$": "brake_f",
+    r"^fbrakepress(corr|ure)$": "brake_f",                      # CT-17 AiM front line pressure (rear sensor faulty)
     r"^brake[ _]?(press(ure)?[ _]?)?(r|rear)$": "brake_r",
     r"^(engine[ _]?|motor[ _]?)?rpm$": "rpm",
+    r"^s8_rpm$": "rpm",
     r"^(beacon|lap[ _]?marker)$": "beacon",
 }
 
@@ -166,8 +169,11 @@ def _load_xrk(path: Path, channel_map):
     laps = None
     try:
         lt = log.laps
+        kind = lt.column("lap_type").to_pylist() if "lap_type" in lt.column_names else [""] * lt.num_rows
+        # AiM marks the stretch before the first beacon "out" and after the last "in": not timed laps (a log
+        # with no beacon is one out + one in segment, which must not be read as two laps)
         laps = [(lt.column("start_time")[i].as_py() / 1000.0, lt.column("end_time")[i].as_py() / 1000.0)
-                for i in range(lt.num_rows)]
+                for i in range(lt.num_rows) if str(kind[i]).lower() not in ("out", "in")]
     except Exception:
         pass
     meta = dict(getattr(log, "metadata", {}) or {})
