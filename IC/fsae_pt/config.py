@@ -301,10 +301,16 @@ def _fill(obj, data, where):
 
 
 def load_pt_config(path) -> PTConfig:
+    """Load a powertrain config. `base: <other.yaml>` makes this file an OVERLAY: the base
+    (relative to this file) is loaded first and only the values listed here replace it.
+    `confirmed: [dotted.keys]` is accepted (status bookkeeping, as in the vehicle config)."""
     with open(path) as fh:
-        data = yaml.safe_load(fh)
-    cfg = PTConfig()
-    cfg.name = data.pop("name", Path(path).stem)
+        data = yaml.safe_load(fh) or {}
+    name = data.pop("name", Path(path).stem)
+    base_file = data.pop("base", None)
+    data.pop("confirmed", None)
+    cfg = load_pt_config((Path(path).parent / base_file).resolve()) if base_file is not None else PTConfig()
+    cfg.name = name
     _fill(cfg, data, "pt")
     f = cfg.engine.dyno_file
     if f and not Path(f).is_absolute():

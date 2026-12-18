@@ -1,0 +1,29 @@
+# =====================================================================
+#  UConn FSAE CT-18EV — vehicle configuration
+#
+#  OVERLAY on the CT-17EV: every value NOT listed here is inherited from
+#  `base` (configs/ct17ev_vehicle.yaml, itself an overlay on the CT-17IC).
+#  List only what is different on the CT-18EV. Same keys and units as
+#  IC/configs/ct17_baseline.yaml. Add measured values to `confirmed`.
+#  If the CT-18EV shares the CT-18IC chassis, point `base` at
+#  ../../IC/configs/ct18_baseline.yaml instead and re-list the EV mass/CG/brakes/events.
+# =====================================================================
+name: CT18EV
+base: ct17ev_vehicle.yaml
+
+confirmed: []
+
+# ---- chassis / suspension ------------------------------------------
+# geometry:
+#   wheelbase / track_front / track_rear
+# front: / rear:
+#   hardpoint_file: ../../IC/data/hardpoints/CT18_front.csv   (relative to THIS file)
+#   spring_rate / motion_ratio / arb_roll_stiffness / static_camber_deg / ride_height ...
+# mass:
+#   mass_no_driver / front_weight_fraction / cg_height
+
+# ---- tires / wheels / aero -----------------------------------------
+# tires:
+#   tir_file / tire_radius / width / rim_* / pressure_front / pressure_rear
+# aero:
+#   calib_ClA / calib_CdA / calib_front_fraction

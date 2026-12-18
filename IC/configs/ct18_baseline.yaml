@@ -1,0 +1,69 @@
+# =====================================================================
+#  UConn FSAE CT18 (CT-18IC) — vehicle configuration
+#
+#  OVERLAY on the CT17: every value NOT listed here is inherited from
+#  `base` (configs/ct17_baseline.yaml). List only what is different on
+#  CT18. Same keys and units as the CT17 file ("350 lbf/in", "60 in", ...).
+#  With nothing listed, CT18 simulates exactly like CT17.
+#
+#  Status of each value:
+#    PLACEHOLDER  = listed here, not yet in `confirmed` -> a design target / estimate
+#    confirmed    = listed here AND named in `confirmed` -> a real CT18 value
+#    inherited    = not listed here                     -> the CT17 value
+#  When a value is measured or released, add its dotted key to `confirmed`, e.g.
+#    confirmed: [geometry.wheelbase, front.spring_rate]
+#  Files (hardpoint_file, tir_file, aero_map_file, ...) are relative to THIS file.
+#  Dict-valued keys (front.hardpoints, aero.components, aero.settings) replace the
+#  CT17 dict whole, so list every entry.
+# =====================================================================
+name: CT18_baseline
+base: ct17_baseline.yaml
+
+confirmed: []
+
+# ---- frame: A12-CT18IC Spaceframe (CT18IC Frame SES Assembly.SLDASM, 2026-12-17) ----
+#  Tubes: data/frame/ct18_spaceframe_tubes.csv (116 tubes, 33.0 m of tube, 29.20 kg as 4130 steel)
+#         vs CT17 data/frame/ct17_spaceframe_tubes.csv (128 tubes, 33.2 m, 28.48 kg).
+#  Same overall envelope as CT17 (2.26 m long, 0.66 m wide, 1.1 m tall). Frame CG is unchanged to
+#  within 1 mm (0.517 m behind the front axle, 0.361 m up). Torsional stiffness (beam model,
+#  A-arm pickups, IC/tools/frame.py report): 1987 N*m/deg vs CT17 1627 N*m/deg (+22 %).
+#  The values below are fsae_frame.lapsim.swap_frame(CT17, CT17 frame, CT18 frame): the rest
+#  of the car keeps its CT17 mass and position (same thing the website's frame import does).
+mass:
+  mass_no_driver: 212.11 kg         # PLACEHOLDER  CT17 211.4 kg + 0.71 kg frame tubes (welds, tabs not in either)
+  front_weight_fraction: 0.5304     # PLACEHOLDER  CT17 0.53, moved by the frame swap (+0.04 %)
+  cg_height: 279.7 mm               # PLACEHOLDER  CT17 11 in (279.4 mm), moved by the frame swap
+  # chassis_torsional_stiffness: 1987 N*m/deg * 57.296 = 113857 N*m/rad
+  #   NOT applied: the CT17 file runs a rigid frame (null). Setting it on CT18 only would charge the
+  #   CT18 for compliance the CT17 also has. To compare twist like for like, set both:
+  #   CT17 93228 N*m/rad (1627 N*m/deg), CT18 113857 N*m/rad (1987 N*m/deg).
+#  NOT in the assembly, still CT17 values: suspension hard points (front.hardpoint_file,
+#  rear.hardpoint_file), steering (A52-17IC Steering Assembly, the CT17 rack), engine (no engine
+#  part in the file; fuel tank, battery, air bottle are the CT17 / earlier parts, hidden).
+#  The CT17 rear rocker pivot and axis pickups sit 71-82 mm from the nearest CT18 tube (25-41 mm on
+#  the CT17 frame): the rear rocker mount looks moved. Needs data/hardpoints/CT18_rear.csv.
+
+# ---- chassis / suspension ------------------------------------------
+# geometry:
+#   wheelbase: 61 in
+#   track_front: 47 in
+#   track_rear: 46 in
+# front:                            # same keys under rear:
+#   hardpoint_file: ../data/hardpoints/CT18_front.csv
+#   spring_rate: 350 lbf/in
+#   motion_ratio: 1.0
+#   arb_roll_stiffness: null
+#   static_camber_deg: -1.5 deg
+#   static_toe_deg: 0 deg
+#   ride_height: 1.5 in
+#   caster_deg / kpi_deg / scrub_radius / roll_center_height ...
+
+# ---- tires / wheels / aero -----------------------------------------
+# tires:
+#   tir_file: ../data/ttc/<ct18 tire>.tir
+#   tire_radius: 8 in
+#   width: 7.5 in
+#   rim_name / rim_diameter / rim_width / rim_offset / rim_mass
+#   pressure_front / pressure_rear
+# aero:
+#   calib_ClA / calib_CdA / calib_front_fraction   (or aero_map_file, components)

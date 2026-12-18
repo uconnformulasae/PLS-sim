@@ -509,12 +509,45 @@ def _fill(dc_obj, data: dict, where: str):
             setattr(dc_obj, k, _convert(k, v))
 
 
+_DICT_VALUED = ("hardpoints", "settings", "components", "drs", "lambda_mu_model_ratio")
+
+
+def _dotted(d, prefix=""):
+    """Dotted keys of the values in a config dict (dict-valued fields count as one value)."""
+    for k, v in (d or {}).items():
+        if isinstance(v, dict) and k not in _DICT_VALUED:
+            yield from _dotted(v, f"{prefix}{k}.")
+        else:
+            yield f"{prefix}{k}"
+
+
 def load_config(path: str | Path) -> CarConfig:
+    """Load a vehicle config. A file with `base: <other.yaml>` is an OVERLAY: the base file
+    (path relative to this one, itself possibly an overlay) is loaded first and only the
+    values listed here replace it (e.g. configs/ct18_baseline.yaml on top of ct17_baseline.yaml).
+    `confirmed: [dotted.keys]` marks overlay values that are real measurements; the rest are
+    placeholders. cfg.overlay records {'base', 'listed', 'confirmed', 'source'} (None if no base)."""
     with open(path) as fh:
-        data = yaml.safe_load(fh)
-    cfg = CarConfig()
-    cfg.name = data.pop("name", Path(path).stem)
+        data = yaml.safe_load(fh) or {}
+    name = data.pop("name", Path(path).stem)
+    base_file = data.pop("base", None)
+    confirmed = list(data.pop("confirmed", None) or [])
+    if base_file is not None:
+        base_file = (Path(path).parent / base_file).resolve()
+        cfg = load_config(base_file)
+        aero = data.get("aero") or {}
+        if "rho" not in aero and ("ambient_pressure" in aero or "ambient_temperature_C" in aero):
+            cfg.aero.rho = None                    # re-derive density from the new ambient below
+    else:
+        cfg = CarConfig()
+    cfg.name = name
     _fill(cfg, data, "cfg")
+    listed = list(_dotted(data))
+    bad = [k for k in confirmed if k not in listed]
+    if bad:
+        raise KeyError(f"{Path(path).name}: `confirmed` names {bad}, which are not values in this file")
+    cfg.overlay = None if base_file is None else {"base": str(base_file), "listed": listed,
+                                                  "confirmed": confirmed, "source": str(Path(path).resolve())}
     if cfg.aero.rho is None:                       # density from the measured ambient
         cfg.aero.rho = cfg.aero.density()
     base = Path(path).parent

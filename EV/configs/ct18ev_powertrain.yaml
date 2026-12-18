@@ -1,0 +1,26 @@
+# =====================================================================
+#  UConn FSAE CT-18EV — electric powertrain configuration
+#
+#  OVERLAY on the CT-17EV: every value NOT listed here is inherited from
+#  `base` (configs/ct17ev_powertrain.yaml). List only what is different.
+#  A CT-17EV value that is `confirmed` there stays confirmed here unless
+#  this file changes it; add CT-18 measured values to `confirmed` below.
+#  A new pack: point accumulator.config_file at its fsae_ev_bms config.
+# =====================================================================
+name: CT18EV_powertrain
+base: ct17ev_powertrain.yaml
+
+confirmed: []
+
+# motor:
+#   name / peak_torque / peak_power / max_rpm / corner_rpm / kt ...
+# inverter:
+#   ...
+# accumulator:
+#   config_file: ../fsae_ev_bms/configs/<ct18 pack>.yaml
+# drivetrain:
+#   front_sprocket / rear_sprocket / ratio / efficiency
+# differential:
+#   preload / drive_ramp_deg / coast_ramp_deg
+# regen:
+#   ...

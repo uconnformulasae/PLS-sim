@@ -1,0 +1,28 @@
+# =====================================================================
+#  UConn FSAE CT18 (CT-18IC) — powertrain configuration
+#
+#  OVERLAY on the CT17: every value NOT listed here is inherited from
+#  `base` (configs/ct17_powertrain.yaml, Yamaha R6, Drexler diff). List only
+#  what is different on CT18. Same keys and units as the CT17 file.
+#  Mark each value's source in its comment (ASSUMED, PT<n>, LOG, ...);
+#  add measured values' dotted keys to `confirmed`.
+# =====================================================================
+name: CT18_powertrain
+base: ct17_powertrain.yaml
+
+confirmed: []
+
+# CT18IC Frame SES Assembly.SLDASM (2026-12-17) has no engine or drivetrain parts: nothing here changes yet.
+
+# engine:
+#   dyno_file: ../data/dyno/<ct18 dyno>.csv
+# intake:
+#   restrictor_diameter: 20 mm
+#   plenum_volume / loss_coef ...
+# gearbox:
+#   primary_ratio / gear_ratios / shift_rpm ...
+# final_drive:
+#   front_sprocket: 13
+#   rear_sprocket: 40
+# differential:
+#   preload / drive_ramp_deg / coast_ramp_deg ...

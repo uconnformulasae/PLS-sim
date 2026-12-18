@@ -185,12 +185,29 @@ def _fill(obj, data, where, listed):
             listed.append(f"{where}{k}")
 
 
+def _dotted_keys(d, prefix=""):
+    for k, v in (d or {}).items():
+        if isinstance(v, dict):
+            yield from _dotted_keys(v, f"{prefix}{k}.")
+        else:
+            yield f"{prefix}{k}"
+
+
 def load_ev_config(path=POWERTRAIN_FILE) -> EVConfig:
     path = Path(path)
     data = yaml.safe_load(path.read_text()) or {}
-    evc = EVConfig(name=data.pop("name", path.stem), confirmed=list(data.pop("confirmed", None) or []),
-                   source=str(path))
+    name = data.pop("name", path.stem)
+    confirmed = list(data.pop("confirmed", None) or [])
+    base = data.pop("base", None)
+    if base is not None:                            # overlay: the base powertrain, then this file's values
+        evc = load_ev_config((path.parent / base).resolve())
+        evc.name, evc.source = name, str(path)
+        changed = set(_dotted_keys(data))      # a value changed here is no longer the base's confirmed one
+        evc.confirmed = [k for k in evc.confirmed if k not in changed] + confirmed
+    else:
+        evc = EVConfig(name=name, confirmed=confirmed, source=str(path))
     _fill(evc, data, "", evc.listed)
+    evc.listed[:] = list(dict.fromkeys(evc.listed))
     for sec, key in (("accumulator", "config_file"), ("motor", "torque_curve_file")):
         f = getattr(getattr(evc, sec), key)
         if f and not Path(f).is_absolute():
