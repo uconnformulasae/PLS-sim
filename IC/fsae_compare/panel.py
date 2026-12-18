@@ -477,8 +477,8 @@ class ComparePanel:
 
 
 def _style_summary(s, objective):
-    """Highlight the best run's row and colour the time / points changes."""
-    def colour(v, good_negative=True):
+    """Highlight the best run's row and color the time / points changes."""
+    def color(v, good_negative=True):
         if not isinstance(v, (int, float, np.floating)) or not np.isfinite(v) or abs(v) < 1e-9:
             return ""
         good = (v < 0) if good_negative else (v > 0)
@@ -487,7 +487,7 @@ def _style_summary(s, objective):
     for c in s.columns:
         if c.startswith("Δ"):
             neg = "[s]" in c
-            st = st.map(lambda v, neg=neg: colour(v, neg), subset=[c])
+            st = st.map(lambda v, neg=neg: color(v, neg), subset=[c])
     if "rank" in s:
         st = st.apply(lambda r: ["background-color: #fdebd0; font-weight: bold" if str(r.get("rank")) == "1" else "" for _ in r], axis=1)
     return st.format(precision=4, na_rep="")

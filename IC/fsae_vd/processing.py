@@ -1,8 +1,8 @@
-"""Noise and error minimisation for logged vehicle data.
+"""Noise and error minimization for logged vehicle data.
 
 The pipeline (``process_log``) runs, in order:
 
- 1. SANITISE      sort, de-duplicate time stamps, drop NaN/inf, find gaps
+ 1. SANITIZE      sort, de-duplicate time stamps, drop NaN/inf, find gaps
  2. RANGE CHECK   physically impossible values -> masked (not clipped)
  3. HAMPEL        rolling median +- k*1.4826*MAD spike removal
  4. STUCK SENSOR  zero variance while the car is moving -> masked
@@ -257,7 +257,7 @@ def kalman_rts_speed(t, ax, v_meas, v_sigma, a_sigma=0.5, bias_walk=0.02, gate=5
     State x = [s, v, b] (distance, speed, accelerometer bias); input u = ax.
         s' = v,  v' = u - b + w_a,  b' = w_b
     Measurements: GPS speed (variance v_sigma^2, per sample if an array), and
-    optionally mean undriven wheel speed. Innovations whose normalised size
+    optionally mean undriven wheel speed. Innovations whose normalized size
     exceeds ``gate`` sigma are rejected (GPS glitches). A Rauch-Tung-Striebel
     backward pass then gives the optimal smoothed estimate using all data.
     Returns dict with s, v, b, v_std, n_rejected.
@@ -418,7 +418,7 @@ def reject_outlier_laps(laps, z=3.0, max_ratio=1.07):
 
 # -------------------------------------------------------------- 13 ensemble
 def distance_ensemble(df, laps, channels, n_grid=2000, max_shift_frac=0.02):
-    """Map each lap onto a normalised distance grid, align laps by maximising the
+    """Map each lap onto a normalized distance grid, align laps by maximizing the
     cross-correlation of curvature (corrects distance-integration drift), then
     combine with median and MAD. Random noise in the median shrinks roughly as
     1/sqrt(N laps) while lap-to-lap driving variation is kept as the band.

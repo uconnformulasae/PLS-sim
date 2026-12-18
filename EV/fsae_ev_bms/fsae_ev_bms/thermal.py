@@ -3,12 +3,12 @@ the groups without a thermistor.
 
 Model (per series group j, Np physical cells in parallel):
     Cc dTc_j/dt = q_j - Gcs (Tc_j - Ts_j)
-    Cs dTs_j/dt = Gcs (Tc_j - Ts_j) - Gsa (Ts_j - Ta) - Gnb sum_k (Ts_j - Ts_k)   (k = neighbours j-1, j+1)
+    Cs dTs_j/dt = Gcs (Tc_j - Ts_j) - Gsa (Ts_j - Ta) - Gnb sum_k (Ts_j - Ts_k)   (k = neighbors j-1, j+1)
     dTa/dt      = w                    (air / coolant temperature, estimated)
-Heat q_j = i * (OCV_j(SOC_j, T) - v_j): the cell's own measured loss (ohmic + polarisation +
+Heat q_j = i * (OCV_j(SOC_j, T) - v_j): the cell's own measured loss (ohmic + polarization +
 hysteresis), optionally plus the reversible heat -i T dOCV/dT.
 
-Linear and time-invariant, so it is discretised exactly (matrix exponential, zero-order hold
+Linear and time-invariant, so it is discretized exactly (matrix exponential, zero-order hold
 on the heat over each step), filtered with a Kalman filter on the thermistor readings and
 smoothed with RTS. The thermistors measure can temperature; the electrical model needs core
 temperature, which is what this returns per group with its 1-sigma.
@@ -43,7 +43,7 @@ def _matrices(cfg, ns, dt):
     th, npar = cfg.thermal, cfg.pack.parallel
     mcp = th.cell_mass * th.cell_cp * npar
     Cc, Cs = th.core_fraction * mcp, (1 - th.core_fraction) * mcp
-    Gcs, Gsa, Gnb = npar / th.r_core_surface, npar / th.r_surface_ambient, th.neighbour_conductance
+    Gcs, Gsa, Gnb = npar / th.r_core_surface, npar / th.r_surface_ambient, th.neighbor_conductance
     n = 2 * ns + 1                                   # [Tc_0..Tc_N-1, Ts_0..Ts_N-1, Ta]
     A = np.zeros((n, n))
     c, s, a = np.arange(ns), ns + np.arange(ns), 2 * ns
@@ -52,7 +52,7 @@ def _matrices(cfg, ns, dt):
     A[s, c] = Gcs / Cs
     A[s, s] = -(Gcs + Gsa) / Cs
     A[s, a] = Gsa / Cs
-    for j in range(ns - 1):                          # neighbouring groups exchange heat through the can
+    for j in range(ns - 1):                          # neighboring groups exchange heat through the can
         A[s[j], s[j]] -= Gnb / Cs
         A[s[j + 1], s[j + 1]] -= Gnb / Cs
         A[s[j], s[j + 1]] += Gnb / Cs
@@ -61,7 +61,7 @@ def _matrices(cfg, ns, dt):
     B[c, c] = 1.0 / Cc
     M = np.zeros((n + ns, n + ns))
     M[:n, :n], M[:n, n:] = A, B
-    E = expm(M * dt)                                 # exact ZOH discretisation
+    E = expm(M * dt)                                 # exact ZOH discretization
     Phi, Gam = E[:n, :n], E[:n, n:]
     # process noise: model error on every node (Van Loan) + ambient random walk
     Qc = np.zeros((n, n))

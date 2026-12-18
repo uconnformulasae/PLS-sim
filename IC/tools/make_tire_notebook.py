@@ -100,7 +100,7 @@ if RUN_ALL_LOGS:
                               xrk=all_logs)
     for p in all_logs:
         with contextlib.redirect_stdout(io.StringIO()):
-            _, _, _, row = BA.analyse(p, args)
+            _, _, _, row = BA.analyze(p, args)
         plt.close("all")
         rows.append(row)
     brake_summary = pd.DataFrame(rows).set_index("log")
@@ -260,7 +260,7 @@ display(val[["v0_kph", "dv_log_kph", "dv_sim_kph", "v_rms_err_kph", "peak_decel_
 save(TB.plot(cases, OUT / "braking_validation.png", "Logged pressures -> dynamic tire model vs CT-16 log"), "braking_validation");
 """)
 md("""
-Read the speed panels: dashed = simulation, thick grey = log, thin green = logged front wheels, orange = simulated inside front wheel. Most stops track the logged speed within a few km/h. Event 7 is the exception: the log decelerates harder at the same pressure and shows a front-wheel dip the flat-road model does not reproduce (bump / kerb, or the speed glitch).
+Read the speed panels: dashed = simulation, thick gray = log, thin green = logged front wheels, orange = simulated inside front wheel. Most stops track the logged speed within a few km/h. Event 7 is the exception: the log decelerates harder at the same pressure and shows a front-wheel dip the flat-road model does not reproduce (bump / curb, or the speed glitch).
 """)
 
 md("""

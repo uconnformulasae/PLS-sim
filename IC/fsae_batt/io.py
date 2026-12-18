@@ -150,7 +150,7 @@ def _conv(x, unit, override=None):
         return x - 273.15
     f = _UNIT.get(u)
     if f is None:
-        raise ValueError(f"unrecognised unit '{unit}'")
+        raise ValueError(f"unrecognized unit '{unit}'")
     return x * f
 
 

@@ -117,7 +117,7 @@ def test_nood_part():
     m = f.meshes()[NOOD.stem]
     lo, hi = m.bounds()
     assert hi - lo == pytest.approx([0.4817, 0.6258, 1.1561], abs=1e-3)   # width, height, length [m]
-    assert lo[0] == pytest.approx(-hi[0], abs=1e-6)                       # symmetric about the centreline
+    assert lo[0] == pytest.approx(-hi[0], abs=1e-6)                       # symmetric about the centerline
 
 
 def _tree(tmp_path):

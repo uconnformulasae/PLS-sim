@@ -13,7 +13,7 @@ A parameter key says where the value lives:
 ``SUBSYSTEMS`` holds the curated list per subsystem (what the notebooks show). ``all_params()`` adds every other numeric /
 text / switch value of both configs, so nothing the lap simulation reads is out of reach (``find("spring")``).
 In the panels a value is typed in the display unit (``Param.unit``); in code, ``Variant`` changes take SI numbers,
-strings with units ("300 lbf/in"), or for ``susp.*`` keys millimetres / degrees / kg.
+strings with units ("300 lbf/in"), or for ``susp.*`` keys millimeters / degrees / kg.
 """
 from __future__ import annotations
 

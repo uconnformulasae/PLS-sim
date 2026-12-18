@@ -43,7 +43,7 @@ class Boundary:
         return {0: (g.ny, g.nz), 1: (g.nx, g.nz), 2: (g.nx, g.ny)}[a]
 
     def face_points(self, s):
-        """Coordinates (X, Y, Z) of the boundary face centres of side s."""
+        """Coordinates (X, Y, Z) of the boundary face centers of side s."""
         g = self.g
         a = AXIS[s]
         lo = s.endswith("lo")

@@ -2,10 +2,10 @@
 
 Finds the fastest way around a track for a chassis model written in path coordinates
 (``chassis_sym.ChassisModel`` or ``chassis_corner_sym.CornerChassisModel``): the speed profile,
-racing line, steering, drive and brake all come out of one optimisation, instead of being
+racing line, steering, drive and brake all come out of one optimization, instead of being
 imposed by the quasi-steady forward/backward solver.
 
-    minimise    lap time = integral over s of dt/ds = 1 / s_dot
+    minimize    lap time = integral over s of dt/ds = 1 / s_dot
     subject to  dx/ds = f_space(x, u, z, kappa(s))      the chassis equations (Radau collocation)
                 g(x, u, z) = 0                          algebraic load-transfer variables
                 |n| <= half width - half track - margin  stay on the track
@@ -13,8 +13,8 @@ imposed by the quasi-steady forward/backward solver.
                 T_min(omega) <= T_drive <= T_max(omega) powertrain (h_path), brakes >= 0
                 x(L) = x(0) on a closed track (a flying, periodic lap), x(0) given on an open one
 
-Discretisation: N intervals in s, piecewise-constant inputs, Radau IIA collocation of degree d
-(stiff-accurate, so the fast tire / wheel-spin / suspension modes stay stable at metre-scale
+Discretization: N intervals in s, piecewise-constant inputs, Radau IIA collocation of degree d
+(stiff-accurate, so the fast tire / wheel-spin / suspension modes stay stable at meter-scale
 steps). Every variable is scaled to order one. The NLP is solved with IPOPT (exact Hessian,
 MUMPS), warm-started from the model's own steady-state trim at every point of its own speed plan
 (``driver_guess.plan_profile``, ``start="plan"``, the default; ``SteadyState``: slip angles, body slip, ride,
@@ -31,14 +31,14 @@ On the 702 m 2026 autocross: lumped-axle model ~400 IPOPT iterations (~7 min), c
 (~30 min); the lap time changes 0.05 % from a 2 m to a 1 m mesh.
 
 Track limits: a track with boundaries (``Track.w_left`` / ``w_right`` per station, e.g. from
-``track.from_boundaries`` on the cone lines) is driven inside them; a bare centre line gets one
+``track.from_boundaries`` on the cone lines) is driven inside them; a bare center line gets one
 constant half width (``OCPOptions.half_width``). Where the real course is set by cones (slaloms),
 a constant corridor is wider than the cones allow and the optimal line straightens the slalom,
 so give the cone corridor where it matters. Road: when the track has elevation, banking or a
 surface grip map, the models' ``*_road`` functions get (grade, bank, grip) at every collocation
 point - gravity along and across a tilted plane, less load on the tires, scaled friction - and the
 warm start is the model's trim on that road at the quasi-steady speed (which is on the same road,
-``lapsim.RoadEnvelope``). Crests and dips (vertical curvature) are not modelled.
+``lapsim.RoadEnvelope``). Crests and dips (vertical curvature) are not modeled.
 """
 from __future__ import annotations
 
@@ -74,7 +74,7 @@ def road_at(track, s, closed=None):
 
 class SteadyState:
     """Steady-state trim of a path-coordinate chassis model at speed u on curvature kappa with
-    longitudinal acceleration ax, held on the centre line (n = xi = 0, r = u kappa).
+    longitudinal acceleration ax, held on the center line (n = xi = 0, r = u kappa).
 
     Unknowns: every state except n, xi, u, r and the rates (zd, thetad, phid, zud_*), which are 0,
     plus the steer, one longitudinal input (drive or brake, chosen by ``drive``) and the algebraic
@@ -114,7 +114,7 @@ class SteadyState:
         assert res.shape[0] == y.shape[0], (res.shape, y.shape)
         self.nf = nf
         self._fx = ca.Function("ss_x", [y, p], [x, u, z])
-        # rows normalised by their Jacobian row norm at a typical cornering point: Newton's step is unchanged,
+        # rows normalized by their Jacobian row norm at a typical cornering point: Newton's step is unchanged,
         # but its line search measures every row alike (with the split axle the side-gear row is ~500x stiffer
         # than the rest - 1 g m^2 of gear - and the unscaled merit crawled at alpha = 1/128 to max_iter)
         Jf = ca.Function("ss_jac", [y, p], [ca.jacobian(res, y)])
@@ -234,7 +234,7 @@ class OCPOptions:
     n_intervals: int | None = None     # default: track length / ds
     ds: float = 2.0                    # m per interval when n_intervals is None
     degree: int = 3                    # Radau collocation points per interval
-    half_width: float = 1.75           # m, centre line to track edge when the track has no boundaries
+    half_width: float = 1.75           # m, center line to track edge when the track has no boundaries
     use_track_bounds: bool = True      # use the track's own w_left(s) / w_right(s) when it has them
     margin: float = 0.10               # m kept from the edge (cones)
     steer_max_deg: float = 25.0        # road-wheel steer
@@ -360,7 +360,7 @@ class LapOCP:
         # boundary conditions
         if self.closed:
             add((Xk_[:, -1] - Xk_[:, 0]) / sx, 0.0, 0.0)
-        # regularisation: input changes and pedal overlap
+        # regularization: input changes and pedal overlap
         dUs = (U[:, 1:] - U[:, :-1])
         if self.closed:
             dUs = ca.horzcat(dUs, U[:, :1] - U[:, -1:])
@@ -379,7 +379,7 @@ class LapOCP:
         # variable bounds
         xlo, xhi = np.full(nx, -np.inf), np.full(nx, np.inf)
         xn = list(model.x_names)
-        # lateral limits of the car's centre at every mesh and collocation point: the track's own
+        # lateral limits of the car's center at every mesh and collocation point: the track's own
         # boundaries when it has them, else one half width; less half the car and the cone margin
         i_n = xn.index("n")
         clear = 0.5 * max(model.veh.tf, model.veh.tr) + o.margin
@@ -469,7 +469,7 @@ class LapOCP:
     # ------------------------------------------------------------------ guess
     def initial_guess(self, qss=None, trim=True):
         """Mesh and collocation states, algebraic variables and inputs from the quasi-steady lap
-        (or a constant 10 m/s if none), on the centre line. With ``trim`` (default) every point is
+        (or a constant 10 m/s if none), on the center line. With ``trim`` (default) every point is
         the model's own steady state at that speed, curvature and acceleration (``SteadyState``:
         slip angles, body slip, ride, wheel speeds, steer, pedal), so the start is close to
         satisfying the dynamics; without it, free-rolling wheels with zero slip."""
@@ -657,7 +657,7 @@ class LapOCP:
         res = self._result(Xk, Xc, Zc, U, st, dt, qss)
         res.constr_viol, res.constr_viol_rows, res.constr_viol_bounds = viol, viol_g, viol_w
         # optimal: IPOPT certified a local optimum; success: the lap satisfies every constraint and
-        # the dynamics (a usable lap, possibly not fully optimised when IPOPT stalled)
+        # the dynamics (a usable lap, possibly not fully optimized when IPOPT stalled)
         res.optimal = res.status in ("Solve_Succeeded", "Solved_To_Acceptable_Level")
         if state["stopped"]:
             n, rel = settle
@@ -678,7 +678,7 @@ class LapOCP:
         return res
 
     def solve_staged(self, qss=None, x0=None, widths=(0.1, None), guess=None, profile=None):
-        """Continuation on the track width: solve near the centre line (where the quasi-steady warm
+        """Continuation on the track width: solve near the center line (where the quasi-steady warm
         start is close to feasible), then re-solve with each wider bound warm-started from the
         last. ``None`` = the full track width. Returns the last result; ``.stages`` holds all."""
         res, stages, total = None, [], 0.0
@@ -752,8 +752,8 @@ def min_time_lap(veh, track, model="corner", opts: OCPOptions | None = None, qss
                  start="plan", **model_kw):
     """One call: build the model ("mbd" = ``fsae_mbd.car_sym.MBChassisModel``, the full-car multibody model;
     "corner" = ``CornerChassisModel``, "axle" = ``ChassisModel`` with
-    the powertrain force limit), the starting lap, and solve (``staged``: centre line first, then the full
-    width; not faster on the 500 m test lap so far). ``start`` (the optimiser's starting lap): "plan"
+    the powertrain force limit), the starting lap, and solve (``staged``: center line first, then the full
+    width; not faster on the 500 m test lap so far). ``start`` (the optimizer's starting lap): "plan"
     (default) = the model's steady-state trims along its own speed plan (``driver_guess.plan_profile``);
     "driver" = a lap driven by the model itself (``driver_guess``); "trim" = the same trims along the
     quasi-steady lap (kept for the verification against the quasi-steady sim). "plan" and "driver" run no
@@ -808,7 +808,7 @@ def calibrate_lambda_skidpad(veh, t_target, model="corner", half_width=0.75, ds=
     ``driveline="halfshafts"``). The corner model's value is ``tires.lambda_mu`` itself (the reference,
     fsae_pt.calibrate.build_car(skidpad_time=...)); every other model is fitted to the same logged time, so every
     model reproduces that event. Secant on t ~ 1/sqrt(lambda_mu), from the model's current value. Put
-    lambda_mu / tires.lambda_mu in ``tires.lambda_mu_model_ratio[model]``. ``start``: the optimiser's starting
+    lambda_mu / tires.lambda_mu in ``tires.lambda_mu_model_ratio[model]``. ``start``: the optimizer's starting
     lap, as ``min_time_lap`` (default "plan": no quasi-steady solve; "trim" needs one). Returns (lambda_mu, time [s], history)."""
     import copy
     from .lapsim import solve as qss_solve

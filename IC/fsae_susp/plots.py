@@ -1,4 +1,4 @@
-"""Drawings for the suspension notebooks (matplotlib). Colours as in the frame notebook."""
+"""Drawings for the suspension notebooks (matplotlib). Colors as in the frame notebook."""
 from __future__ import annotations
 
 import numpy as np
@@ -23,7 +23,7 @@ def _style(ax, equal=False):
 
 def views(design, reference=None, title=None):
     """Hard points to scale (mm), left corner: rear view, side view and top view of each axle.
-    ``reference`` (another design) is drawn in grey underneath, so a moved point shows."""
+    ``reference`` (another design) is drawn in gray underneath, so a moved point shows."""
     import matplotlib.pyplot as plt
     fig, axs = plt.subplots(2, 3, figsize=(17, 9.5), constrained_layout=True)
     planes = ((1, 2, "y, outboard [mm]", "z, up [mm]", "rear view (looking forward)"),
@@ -61,7 +61,7 @@ def views(design, reference=None, title=None):
 
 
 def kinematic_curves(results: dict, title="Wheel motion over travel"):
-    """Camber, toe, roll-centre height and damper length against wheel travel for one or more runs
+    """Camber, toe, roll-center height and damper length against wheel travel for one or more runs
     ({name: Result}); solid = front, dashed = rear."""
     import matplotlib.pyplot as plt
     fig, axs = plt.subplots(1, 4, figsize=(17, 4.2), constrained_layout=True)
@@ -75,7 +75,7 @@ def kinematic_curves(results: dict, title="Wheel motion over travel"):
             axs[1].plot(z, A.k.toe - np.interp(0.0, A.k.travel, A.k.toe), ls, color=col)
             axs[2].plot(z, A.k.rc_height * 1e3, ls, color=col)
             axs[3].plot(z, (A.k.damper_len - np.interp(0.0, A.k.travel, A.k.damper_len)) * 1e3, ls, color=col)
-    for a, t, yl in zip(axs, ("camber change", "bump steer (toe change)", "roll-centre height", "damper length change"),
+    for a, t, yl in zip(axs, ("camber change", "bump steer (toe change)", "roll-center height", "damper length change"),
                         ("deg (+ = top out)", "deg (+ = toe in)", "mm", "mm (slope = damper / wheel)")):
         a.set(title=t, xlabel="wheel travel [mm] (+ = bump)", ylabel=yl)
         _style(a)

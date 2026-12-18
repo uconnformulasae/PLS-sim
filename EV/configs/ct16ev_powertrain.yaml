@@ -1,0 +1,10 @@
+# =====================================================================
+#  CT-16 EV powertrain - OVERLAY on the CT-17 EV (ct17ev_powertrain.yaml, itself PLACEHOLDER values).
+#  EMRAX 228 motor, 470 V tractive system (FSAE Michigan 2025 tech / CT-16 EV drawing). The assembly has no
+#  drivetrain parts: sprockets and motor ratings stay the CT-17 EV placeholders.
+# =====================================================================
+name: CT16EV_powertrain
+base: ct17ev_powertrain.yaml
+confirmed: [motor.name]
+motor:
+  name: EMRAX 228

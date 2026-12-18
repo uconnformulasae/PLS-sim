@@ -47,7 +47,7 @@ thermal:
   cell_cp: 1000                      # J/(kg K)
   r_core_surface: 2.0                # K/W per cell
   r_surface_ambient: 15.0            # K/W per cell (air cooled; much lower with a cold plate)
-  neighbour_conductance: 0.05        # W/K between adjacent groups
+  neighbor_conductance: 0.05        # W/K between adjacent groups
   sensor_cells: null                 # 1-based group of each thermistor in log order; null = spread evenly
   sensor_noise: 0.5                  # K
   gradient_uncertainty: 0.25         # relative uncertainty of the core-to-can gradient

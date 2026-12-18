@@ -5,13 +5,32 @@
 #  `base` (configs/ct17ev_vehicle.yaml, itself an overlay on the CT-17IC).
 #  List only what is different on the CT-18EV. Same keys and units as
 #  IC/configs/ct17_baseline.yaml. Add measured values to `confirmed`.
-#  If the CT-18EV shares the CT-18IC chassis, point `base` at
-#  ../../IC/configs/ct18_baseline.yaml instead and re-list the EV mass/CG/brakes/events.
+#  The CT-18EV has its own frame (A12-18EV, not the CT-18IC's A12-CT18IC),
+#  so it stays an overlay on the CT-17EV.
 # =====================================================================
 name: CT18EV
 base: ct17ev_vehicle.yaml
 
 confirmed: []
+
+# ---- frame: A12-18EV Spaceframe (CT18EV Frame SES Assembly.SLDASM, 2026-12-17) ----
+#  Tubes: IC/data/frame/ct18ev_spaceframe_tubes.csv (120 tubes, 33.6 m, 30.72 kg as 4130 steel)
+#         vs CT-17EV IC/data/frame/ct17ev_spaceframe_tubes.csv (A12-17EV Spaceframe from
+#         A0-17EV Full Car Model.SLDASM: 119 tubes, 32.7 m, 29.94 kg).
+#  Same envelope as the CT-17EV (2.26 m long, 0.66 m wide, 1.1 m tall). Frame CG 562 mm behind the
+#  front axle (+1 mm), 349 mm up (-4 mm). Torsional stiffness (beam model, A-arm pickups):
+#  1962 N*m/deg vs CT-17EV 1796 N*m/deg (+9 %). The CT-17 hard points sit on it as on the CT-17EV.
+#  Values below: fsae_frame.lapsim.swap_frame(CT-17EV, CT-17EV frame, CT-18EV frame), the same swap the
+#  website makes when this tube file is loaded on the EV car. They move the CT-17EV PLACEHOLDER mass and
+#  CG, so they are placeholders too until the CT-17EV values are measured.
+mass:
+  mass_no_driver: 240.78 kg         # PLACEHOLDER  CT-17EV 240 kg (placeholder) + 0.78 kg frame tubes
+  front_weight_fraction: 0.47035    # PLACEHOLDER  CT-17EV 0.47, moved by the frame swap
+  cg_height: 291.8 mm               # PLACEHOLDER  CT-17EV 11.5 in (292.1 mm), moved by the frame swap
+  # chassis_torsional_stiffness: not applied, the CT-17EV runs a rigid frame (as the IC cars).
+  #   Like for like: CT-17EV 102900 N*m/rad (1796 N*m/deg), CT-18EV 112400 N*m/rad (1962 N*m/deg).
+#  NOT in the assembly, still CT-17EV values: suspension hard points, steering, motor, accumulator,
+#  drivetrain, tires, aero (the assembly holds only the spaceframe and the impact attenuator block).
 
 # ---- chassis / suspension ------------------------------------------
 # geometry:
@@ -19,8 +38,6 @@ confirmed: []
 # front: / rear:
 #   hardpoint_file: ../../IC/data/hardpoints/CT18_front.csv   (relative to THIS file)
 #   spring_rate / motion_ratio / arb_roll_stiffness / static_camber_deg / ride_height ...
-# mass:
-#   mass_no_driver / front_weight_fraction / cg_height
 
 # ---- tires / wheels / aero -----------------------------------------
 # tires:

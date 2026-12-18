@@ -5,7 +5,7 @@ optimal-control problem. This is the same physics as ``multibody.Chassis`` (non-
 path) rewritten so a gradient-based NLP solver (IPOPT) can use it:
 
 * **Path coordinates.** Position is the lateral offset ``n`` (+ left) and heading error ``xi``
-  from the track centreline instead of world X, Y, psi, so the model can be integrated in
+  from the track centerline instead of world X, Y, psi, so the model can be integrated in
   distance ``s``: dx/ds = (dx/dt) / s_dot, lap time = integral of 1/s_dot ds.
 * **No sharp corners.** Every ``max``, ``min``, ``abs``, sign switch and clamp of the original
   is replaced with a smooth stand-in (``_smax`` / ``_smin`` / ``tanh``), with widths set in
@@ -81,7 +81,7 @@ def road_gravity(road, xi):
     """Gravity in the car's road-plane axes for ``road`` = (grade dz/ds [+ uphill], bank [rad, + left
     edge lower], surface grip multiplier) and heading error ``xi``: (gx forward, gy left, gz into the
     road, grip). The road is a plane tilted by the local grade and banking; the change of slope along
-    the lap (crests, dips, twist) is not modelled."""
+    the lap (crests, dips, twist) is not modeled."""
     grade, bank = road[0], road[1]
     cg = 1.0 / ca.sqrt(1.0 + grade * grade)
     gt = -G0 * grade * cg                           # along the track
@@ -186,10 +186,10 @@ class ChassisModel:
 
     Functions (all CasADi ``Function``, call with numbers or symbols):
         f_time(x, u, z, kappa)  -> (xdot, g)          time derivatives and algebraic residual
-        f_space(x, u, z, kappa) -> (dxds, dtds, g)    the same per metre of centreline
+        f_space(x, u, z, kappa) -> (dxds, dtds, g)    the same per meter of centerline
         outputs(x, u, z, kappa) -> dict of Fz, Fx, Fy, util (4 each), s_dot, downforce, drag
         f_time_aero(x, u, z, kappa, aero) -> (xdot, g)  with the aero tuple supplied (for tests)
-    ``kappa`` is the centreline curvature at the current s [1/m, + left]. These are on a flat road
+    ``kappa`` is the centerline curvature at the current s [1/m, + left]. These are on a flat road
     with grip 1; ``f_time_road``, ``f_space_road`` and ``outputs_road`` take a fifth argument
     ``road`` = (grade, bank, grip) at the current s (see ``road_gravity``)."""
 

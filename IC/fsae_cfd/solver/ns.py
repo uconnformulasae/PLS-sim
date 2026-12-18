@@ -3,15 +3,15 @@
     du/dt + div(u u) = -grad p / rho + div(nu_eff grad u) + f_frame + f_body + f_IB + f_wall + f_porous
     div u = 0
 
-Space:  cell-centred velocity, face velocities for fluxes (Rhie-Chow coupled to the compact
+Space:  cell-centered velocity, face velocities for fluxes (Rhie-Chow coupled to the compact
         pressure gradient), TVD advection (gradient-ratio form, valid on stretched z),
         second-order central diffusion, Vreman LES eddy viscosity.
 Time:   two-stage SSP Runge-Kutta (Heun); every stage is an incremental-pressure projection
         solved directly (pressure error at round-off level, no iterations).
-Bodies: immersed boundary by implicit penalisation of cells and faces, optional wall-stress
+Bodies: immersed boundary by implicit penalization of cells and faces, optional wall-stress
         model, porous zones; rotating frame (cornering) by Coriolis + centrifugal forces.
 
-The body force is the momentum the penalisation, the wall model and the porous zones remove
+The body force is the momentum the penalization, the wall model and the porous zones remove
 from the fluid; together with flux-form advection/diffusion and a telescoping pressure
 gradient this is an exact discrete momentum balance (checked by ``momentum_budget``).
 """
@@ -32,7 +32,7 @@ class Solver:
     def __init__(self, grid: Grid, nu: float, boundary: Boundary, *, rho: float = 1.0,
                  limiter: str = "koren", sgs: str | None = "vreman", c_vreman: float = 0.07,
                  ib: ImmersedBoundary | None = None, porous: list[PorousZone] | None = None,
-                 omega: float = 0.0, rot_centre=(0.0, 0.0), body_force=(0.0, 0.0, 0.0),
+                 omega: float = 0.0, rot_center=(0.0, 0.0), body_force=(0.0, 0.0, 0.0),
                  moment_ref=(0.0, 0.0, 0.0), track_budget: bool = False):
         self.g = grid
         self.nu = float(nu)
@@ -47,7 +47,7 @@ class Solver:
         self.ib = ib
         self.porous = porous or []
         self.omega = float(omega)
-        self.rot_centre = tuple(float(c) for c in rot_centre)
+        self.rot_center = tuple(float(c) for c in rot_center)
         self.body_force = np.asarray(body_force, float)
         self.moment_ref = np.asarray(moment_ref, float)
         self.track_budget = track_budget
@@ -77,7 +77,7 @@ class Solver:
         self.bx = np.zeros((nx + 1, ny, nz), np.uint8)
         self.by = np.zeros((nx, ny + 1, nz), np.uint8)
         self.bz = np.zeros((nx, ny, nz + 1), np.uint8)
-        # cells whose six faces all carry a prescribed velocity (fully penalised faces, wall faces):
+        # cells whose six faces all carry a prescribed velocity (fully penalized faces, wall faces):
         # nothing in them can respond to the pressure, so a net prescribed flux (a spinning tire
         # against the ground has one) would be added to p every step and grow without bound
         # (seen: Cp -180 in the contact patch, 120 N of false downforce per wheel). Their
@@ -190,11 +190,11 @@ class Solver:
             if self.track_budget:
                 X, Y, _ = g.mesh()
                 o = self.omega
-                fu = (self.fluid * (2 * o * self.interior(self.v) + o * o * (X - self.rot_centre[0])) * self.vol).sum()
-                fv = (self.fluid * (-2 * o * self.interior(self.u) + o * o * (Y - self.rot_centre[1])) * self.vol).sum()
+                fu = (self.fluid * (2 * o * self.interior(self.v) + o * o * (X - self.rot_center[0])) * self.vol).sum()
+                fv = (self.fluid * (-2 * o * self.interior(self.u) + o * o * (Y - self.rot_center[1])) * self.vol).sum()
                 self._frame.append(np.array([fu, fv, 0.0]))
             K.add_frame_forces(self.ru, self.rv, self.u, self.v, self.fluid, g.xc, g.yc, self.omega,
-                               self.rot_centre[0], self.rot_centre[1])
+                               self.rot_center[0], self.rot_center[1])
         for c, r in enumerate(out):
             if self.body_force[c] != 0.0:
                 K.add_uniform_force(r, self.body_force[c])
@@ -230,7 +230,7 @@ class Solver:
             K.base_ghosts_scalar(self.nut_p, 0.0)
 
     def _body_sources(self, dt, weight):
-        """Penalty wall stress, penalisation (fully solid cells take the body velocity), sharp
+        """Penalty wall stress, penalization (fully solid cells take the body velocity), sharp
         reconstruction at the forcing points, porous zones - in that order."""
         if self.ib is not None:
             ib = self.ib
@@ -253,7 +253,7 @@ class Solver:
             K.porous_cells(self.u, self.v, self.w, z.idx, z.nrm, z.c_n, z.c_t, dt, acc, weight)
 
     def _faces_and_project(self, dt, p_old):
-        """Face velocities (Rhie-Chow), boundary faces, penalised faces, then exact projection.
+        """Face velocities (Rhie-Chow), boundary faces, penalized faces, then exact projection.
         Returns the pressure increment phi (pressure units / rho)."""
         g = self.g
         K.cell_gradient(p_old, g.xc, g.yc, g.zc, g.dxs, g.dys, g.dzs, self.bx, self.by, self.bz, self.gx, self.gy, self.gz)

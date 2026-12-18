@@ -2,7 +2,7 @@
 
 The corner model (``chassis_corner_sym``) takes the rear-axle drive torque as an input. This module
 says what that torque can be and what it costs, as smooth functions of the rear-axle speed
-omega [rad/s], so an optimiser can use them:
+omega [rad/s], so an optimizer can use them:
 
     T_max(omega)        largest drive torque at the axle (both rear wheels, after all driveline losses)
     T_min(omega)        most negative axle torque without the brakes: engine braking (IC, closed
@@ -26,7 +26,7 @@ Built from the numpy powertrain models, so every limit they contain carries over
 
 Speed-dependent curves are fitted with a smooth piecewise-linear basis (``SmoothPWL``) because
 CasADi's B-spline interpolant cannot be used inside SX expressions. Gears are a continuous best-gear
-envelope: shift time, gear choice by the optimiser and clutch dynamics are not modelled.
+envelope: shift time, gear choice by the optimizer and clutch dynamics are not modeled.
 """
 from __future__ import annotations
 

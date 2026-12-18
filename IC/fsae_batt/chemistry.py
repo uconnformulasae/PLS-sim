@@ -47,7 +47,7 @@ class OCV:
 
     Built once from the table with a monotone cubic (PCHIP: no overshoot, so the
     curve stays invertible) sampled on a 0.05 % SOC grid; evaluation is then a
-    vectorised ``np.interp``. Outside [0, 1] the end slopes are extended linearly
+    vectorized ``np.interp``. Outside [0, 1] the end slopes are extended linearly
     so the filter's Jacobian never goes to zero there.
     """
 

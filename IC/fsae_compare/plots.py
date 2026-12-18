@@ -1,4 +1,4 @@
-"""Figures of a Comparison: one colour per run, the reference (car as built) always grey and dashed."""
+"""Figures of a Comparison: one color per run, the reference (car as built) always gray and dashed."""
 from __future__ import annotations
 
 import numpy as np
@@ -147,7 +147,7 @@ def laps(cmp, event="autocross", channels=("speed", "time gained")):
 
 
 def gg(cmp, event="autocross"):
-    """g-g points of the lap for every run (what the car used), one panel per run plus the reference in grey."""
+    """g-g points of the lap for every run (what the car used), one panel per run plus the reference in gray."""
     col = colors(cmp)
     names = list(cmp.results)
     n = len(names)
@@ -171,7 +171,7 @@ def gg(cmp, event="autocross"):
         ax.set_xlabel("lateral [g]", fontsize=8)
     for ax in axs[:, 0]:
         ax.set_ylabel("longitudinal [g]", fontsize=8)
-    fig.suptitle(f"{event}: g-g used on the lap (grey = '{cmp.reference}')", fontsize=10, x=0.01, ha="left")
+    fig.suptitle(f"{event}: g-g used on the lap (gray = '{cmp.reference}')", fontsize=10, x=0.01, ha="left")
     return fig
 
 

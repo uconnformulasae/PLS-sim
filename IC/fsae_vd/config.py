@@ -74,7 +74,7 @@ class Tires:
     rim_name: Optional[str] = F(None, "wheel make and model", "team", "")
     rim_diameter: Optional[float] = F(None, "rim (bead seat) diameter", "team", "m")
     rim_width: Optional[float] = F(None, "rim width, bead seat to bead seat", "team", "m")
-    rim_offset: Optional[float] = F(None, "rim offset ET: hub face from the rim's centre plane, + outboard", "team", "m")
+    rim_offset: Optional[float] = F(None, "rim offset ET: hub face from the rim's center plane, + outboard", "team", "m")
     rim_mass: Optional[float] = F(None, "mass of one rim (no tire, valve or nuts)", "team", "kg")
     # spin inertia of one wheel corner = tire + rim (from rim_mass) + hub / rotor (fsae_vd.wheel.corner_inertia)
     tire_spin_inertia: Optional[float] = F(None, "spin inertia of one tire (no rim)", "binder", "kg*m^2")
@@ -147,7 +147,7 @@ class Axle:
     arb_roll_stiffness: Optional[float] = F(None, "override: ARB roll stiffness at the wheels", "", "N*m/deg")
     static_camber_deg: Optional[float] = F(None, "static camber (negative = top in)", "N, B67", "deg")
     static_toe_deg: float = F(0.0, "static toe (+ in)", "B67", "deg")
-    roll_center_height: Optional[float] = F(None, "static roll-centre height", "N (confirmed)", "m")
+    roll_center_height: Optional[float] = F(None, "static roll-center height", "N (confirmed)", "m")
     fvsa_length: Optional[float] = F(None, "front-view swing-arm length", "B19 derived", "m")
     caster_deg: Optional[float] = F(None, "caster", "N, B67", "deg")
     kpi_deg: Optional[float] = F(None, "king-pin inclination", "B67", "deg")
@@ -157,7 +157,7 @@ class Axle:
     hardpoints: Optional[dict] = F(None, "front-view hardpoints {UBJ,LBJ,UI,LI,CP}: [y,z] m, left side, y outboard", "MISSING", "m")
     ride_height: Optional[float] = F(None, "static ride height (reference point)", "B49", "m")
     hardpoint_file: Optional[str] = F(None, "OptimumK hardpoint export (.csv); drives the kinematics when given", "CT17 files", "")
-    use_hardpoint_rc: bool = F(True, "take roll-centre height from the hardpoints instead of roll_center_height", "", "")
+    use_hardpoint_rc: bool = F(True, "take roll-center height from the hardpoints instead of roll_center_height", "", "")
     use_hardpoint_motion_ratio: bool = F(True, "take motion ratio from the hardpoints instead of motion_ratio", "", "")
     use_hardpoint_anti: bool = F(True, "take anti-dive/lift/squat from the hardpoints", "", "")
 
@@ -192,7 +192,7 @@ class Aero:
     calib_ClA: Optional[float] = F(None, "whole-car ClA the component model is scaled to (measured)", "aero binder", "m^2")
     calib_CdA: Optional[float] = F(None, "whole-car CdA the component model is scaled to (measured)", "aero binder", "m^2")
     calib_speed: Optional[float] = F(None, "speed of the calibration measurement (ride height solved there)", "aero binder", "m/s")
-    calib_front_fraction: Optional[float] = F(None, "downforce centre of pressure as front-axle fraction", "aero binder", "-")
+    calib_front_fraction: Optional[float] = F(None, "downforce center of pressure as front-axle fraction", "aero binder", "-")
     calib_front_axle_share: Optional[float] = F(None, "measured front-axle share of the aero load (includes the rearward transfer "
                                                 "from drag); used when calib_front_fraction is null", "team measurement", "-")
     components: dict = FL(dict, "front_wing / rear_wing / body: CFD split, position, sensitivities (see fsae_vd.aero)",
@@ -263,8 +263,8 @@ class Brakes:
     piston_area_front: Optional[float] = F(None, "caliper piston area acting on ONE pad, front", "MISSING", "m^2")
     piston_area_rear: Optional[float] = F(None, "caliper piston area acting on ONE pad, rear", "MISSING", "m^2")
     pad_mu: Optional[float] = F(None, "pad-rotor friction coefficient", "MISSING", "-")
-    rotor_radius_front: Optional[float] = F(None, "effective (pad centre) rotor radius, front", "MISSING", "m")
-    rotor_radius_rear: Optional[float] = F(None, "effective (pad centre) rotor radius, rear", "MISSING", "m")
+    rotor_radius_front: Optional[float] = F(None, "effective (pad center) rotor radius, front", "MISSING", "m")
+    rotor_radius_rear: Optional[float] = F(None, "effective (pad center) rotor radius, rear", "MISSING", "m")
     rear_pressure_ratio: Optional[float] = F(None, "rear/front line pressure slope (balance bar)", "log fit", "-")
     rear_pressure_offset: float = F(0.0, "rear line pressure at zero front pressure", "log fit", "Pa")
     # corner hardware (brakes.py: pad pressure, rotor temperature). Front values measured from the
@@ -279,9 +279,9 @@ class Brakes:
     rotor_mass_rear: Optional[float] = F(None, "mass of one rear rotor", "MISSING", "kg")
     rotor_area_front: Optional[float] = F(None, "air-cooled surface of one front rotor (both faces + edges)", "CAD", "m^2")
     rotor_area_rear: Optional[float] = F(None, "air-cooled surface of one rear rotor", "MISSING", "m^2")
-    rotor_specific_heat: float = F(470.0, "rotor specific heat (steel ~470, grey iron ~500)", "ASSUMED steel", "J/(kg*K)")
+    rotor_specific_heat: float = F(470.0, "rotor specific heat (steel ~470, gray iron ~500)", "ASSUMED steel", "J/(kg*K)")
     rotor_heat_fraction: float = F(0.90, "share of the friction heat that goes into the rotor (rest: pads, caliper)", "ASSUMED", "-")
-    rotor_emissivity: float = F(0.55, "rotor surface emissivity (radiation)", "ASSUMED oxidised steel", "-")
+    rotor_emissivity: float = F(0.55, "rotor surface emissivity (radiation)", "ASSUMED oxidized steel", "-")
     rotor_h0: Optional[float] = F(None, "rotor convection at standstill", "log fit (brakes.fit_rotor_cooling)", "W/(m^2*K)")
     rotor_h1: Optional[float] = F(None, "rotor convection speed term: h = h0 + h1 * v^0.8", "log fit", "W/(m^2*K) per (m/s)^0.8")
     # pedal box
@@ -357,7 +357,7 @@ class Adjust:
 @dc.dataclass
 class Adjustability:
     """What the car can physically be set to. A null range means 'not recorded':
-    that feature is left out of the setup optimisation and reported as missing."""
+    that feature is left out of the setup optimization and reported as missing."""
     spring_rates: list = FL(list, "available spring rates", "notes: 150-400 in steps of 50 (unit assumed lbf/in)", "N/m")
     arb_blades: list = FL(list, "available ARB blade lengths", "B43-45", "m")
     arb_can_disconnect: bool = F(False, "may the ARB be disconnected", "not recorded", "")

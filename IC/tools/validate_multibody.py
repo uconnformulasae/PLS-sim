@@ -10,8 +10,8 @@ fit to the WOT log points, grip scaled to the 5.092 s skidpad). For each event i
     logged     from data/logs (*.xrk): 75 m accel times from launch, full autocross run times
     qss        fsae_pt quasi-steady gear-by-gear solver
     ocp        multibody minimum-time optimal control (this branch)
-    replay     the OCP inputs integrated forward in time (discretisation check)
-    chassis    the independent numpy transient model driving the OCP speed profile (centre line)
+    replay     the OCP inputs integrated forward in time (discretization check)
+    chassis    the independent numpy transient model driving the OCP speed profile (center line)
 
 and writes summary.csv, summary.md and the autocross speed trace (speed_autocross.csv / .png) to
 results/multibody_validation/<timestamp>/.
@@ -105,7 +105,7 @@ def main(argv=None):
                                 qss.laps["skidpad"], SKIDPAD_LOGGED, "team skidpad time used to calibrate grip")
         cen, _ = min_time_lap(veh, tr, a.model, OCPOptions(ds=min(a.ds, 1.0), half_width=0.2), qss=qss.laps["skidpad"])
         cc = chassis_check(veh, tr, cen)
-        row.update(ocp_centreline_s=cen.time, chassis_on_ocp_profile_s=cc.summary["time_s"],
+        row.update(ocp_centerline_s=cen.time, chassis_on_ocp_profile_s=cc.summary["time_s"],
                    chassis_completed=cc.summary["completed"], chassis_grip_scale_min=cc.summary["min_adaptive_grip_scale"])
         rows.append(row)
     if "autocross" in a.events and cfg.events.autocross_track:
@@ -127,8 +127,8 @@ def main(argv=None):
                                 f"{tr.length:.0f} m track)" if best else "no full run in the logs",
                                 check=False)
         cen, _ = min_time_lap(veh, tr, a.model, OCPOptions(ds=a.ds, v0=1.0, half_width=0.6), qss=qss.laps["autocross"])
-        row["ocp_centreline_s"] = cen.time
-        cen.df.to_csv(out / "ocp_autocross_centreline.csv", index=False)
+        row["ocp_centerline_s"] = cen.time
+        cen.df.to_csv(out / "ocp_autocross_centerline.csv", index=False)
         if best:
             lg = logged_lap(logs[best[1]], pt, best[2], best[3])
             lg["s"] = lg["s"] * tr.length / max(lg["s"].iloc[-1], 1.0)          # logged distance onto the track length

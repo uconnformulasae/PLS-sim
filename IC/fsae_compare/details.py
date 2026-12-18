@@ -59,7 +59,7 @@ def suspension(cmp):
         out.append(("motion ratio and wheel rate over travel", _safe(SP.motion_ratio, res)))
         best = cmp.best() or cmp.reference
         if best in cmp.results and cmp.reference in cmp.results:
-            out.append((f"drawing: '{best}' over '{cmp.reference}' (grey)",
+            out.append((f"drawing: '{best}' over '{cmp.reference}' (gray)",
                         _safe(SP.views, cmp.results[best].design, reference=cmp.results[cmp.reference].design)))
     ck = cmp.checks()
     out.append(("checks (things to look at before trusting a run)", ck if len(ck) else pd.DataFrame({"checks": ["none tripped"]})))

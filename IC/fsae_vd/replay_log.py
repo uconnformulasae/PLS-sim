@@ -12,7 +12,7 @@ Driver (the car has no steering sensor yet, roadmap D14 - so the steering is the
     steering   preview path follower on the model's own path coordinates (lateral offset n, heading error xi)
                with yaw-rate damping (what a driver does on a car that starts to rotate):
                delta = L * kappa(s + v T_preview) - k_n n - k_xi xi + k_r (kappa(s) v - r),
-               rate- and angle-limited as the optimiser
+               rate- and angle-limited as the optimizer
     pedals     mode "pedals": throttle open loop. Engine torque = T_min + f (T_max - T_min) at the model's axle
                speed, f = manifold pressure scaled between closed throttle and wide open (torque follows MAP
                closely on an IC engine; tps is the fallback), also while braking (blips, trail throttle).
@@ -304,7 +304,7 @@ def grip_envelope_check(run: LoggedRun, veh, tol_g=0.05, smooth_s=0.3, min_len_m
         excess_g       the larger; > tol_g counts (IMU noise, the roll's gravity component, ~0.03 g)
 
     Returns (per-sample DataFrame on the run's distance, segments DataFrame: one row per stretch of at least
-    ``min_len_m`` metres over the envelope, with where, how fast, how much and which way)."""
+    ``min_len_m`` meters over the envelope, with where, how fast, how much and which way)."""
     d = run.df
     t = d["t"].to_numpy()
     fs = 1.0 / max(np.median(np.diff(t)), 1e-3)

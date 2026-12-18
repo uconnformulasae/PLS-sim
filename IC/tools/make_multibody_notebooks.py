@@ -62,13 +62,13 @@ print("saved suspension designs:", SU.list_designs() or "none yet")
 
 LIMITS = r"""
 ## What the multibody lap is, and how far to trust it
-The optimiser drives the car model as fast as it can around the track: speed, line, steering, drive and brake all come
-out of one optimisation (direct collocation in distance, IPOPT). Unlike the quasi-steady lap, the car has to get from one
+The optimizer drives the car model as fast as it can around the track: speed, line, steering, drive and brake all come
+out of one optimization (direct collocation in distance, IPOPT). Unlike the quasi-steady lap, the car has to get from one
 state to the next: yaw, roll, pitch, heave, tire slip build-up, wheel spin and the driveline's inertia all take time.
 
 | model | states | what it has | autocross (2 m mesh) |
 |---|---|---|---|
-| corner | 31 | four unsprung masses, wheel spin, tire carcass slip, hardpoint kinematics (camber, bump steer, roll centre, motion ratio vs travel), combined-slip tires (MF 6.1 or the simple tire), powertrain torque limits, engine braking / regen, driveline inertia | ~30 min |
+| corner | 31 | four unsprung masses, wheel spin, tire carcass slip, hardpoint kinematics (camber, bump steer, roll center, motion ratio vs travel), combined-slip tires (MF 6.1 or the simple tire), powertrain torque limits, engine braking / regen, driveline inertia | ~30 min |
 | axle | 15 | lumped axle springs, roll stiffness and anti geometry, fixed-relaxation lateral slip, powertrain force limit | ~3-7 min |
 
 **Grades.** Every run is checked and graded: **A** dynamically consistent, IPOPT-optimal, the time-domain replay of the optimal
@@ -76,13 +76,13 @@ inputs within 2 % (and the finer mesh within 0.5 % if run); **B** consistent wit
 warnings - read them; **F** not consistent - do not use the number.
 
 **Known limits.**
-* **The track is a centre line and a constant half width.** On a slalom the corridor can be much wider than the cones allow,
+* **The track is a center line and a constant half width.** On a slalom the corridor can be much wider than the cones allow,
   and the optimal line straightens it. A full-width autocross time can be 10-25 % under the quasi-steady one for that reason
-  alone (the check says so). Use *hold the centre line* for a like-for-like comparison with the quasi-steady lap, or a cone
+  alone (the check says so). Use *hold the center line* for a like-for-like comparison with the quasi-steady lap, or a cone
   corridor where it matters.
 * Rigid frame (the frame notebook's torsional stiffness is in the quasi-steady model only), fixed tire temperature, no
   gear-shift time (continuous best gear), no compliance steer, no track bumps, DRS closed, no wind.
-* The car's parameters are compiled into the optimiser: a setup change rebuilds it (seconds for short events, about a minute
+* The car's parameters are compiled into the optimizer: a setup change rebuilds it (seconds for short events, about a minute
   for an autocross with the corner model).
 """
 
@@ -98,7 +98,7 @@ Run the two cells. In the panel:
 
 | tab | what is in it |
 |---|---|
-| event and model | the event (or any track file), corner or axle model, mesh, track half width or *hold the centre line*, margin to the cones, steer rate and angle limits, start speed, tire temperature, iteration limit - and an estimate of the run time on this machine |
+| event and model | the event (or any track file), corner or axle model, mesh, track half width or *hold the center line*, margin to the cones, steer rate and angle limits, start speed, tire temperature, iteration limit - and an estimate of the run time on this machine |
 | car setup | springs, anti-roll bars, damping ratios, static camber, tire grip scale, mass, driver, weight distribution, CG height, yaw inertia, brake bias, whole-car ClA / CdA, engine torque scale; or a saved suspension design from the suspension notebooks. Every box shows the present value; a changed box turns amber |
 | checks | which checks to run after the solve (replay, finer mesh, independent numpy model, logged runs) and the warm start |
 | sweep | one setting over a range: lap time and grade of every value, in one plot |
@@ -107,7 +107,7 @@ Run the two cells. In the panel:
 * **Run** applies the changed setup boxes and solves in the background: the bar shows the IPOPT iteration, the status line the
   lap time so far and the constraint violation. **Stop** ends the solve cleanly.
 * The answer comes with a **grade** and the checks behind it, a summary table and eight interactive figures (track map with the
-  optimal line coloured by speed, speed against the quasi-steady lap and the logged run, inputs, g-g, tires, chassis,
+  optimal line colored by speed, speed against the quasi-steady lap and the logged run, inputs, g-g, tires, chassis,
   powertrain, robustness). Hover for values, drag to zoom, double-click to reset, click a legend entry to hide it.
 * The **distance** slider marks one place on every figure and shows the car there: speed, steer, attitude, and each corner's
   load, forces, tire use, slip and travel.
@@ -153,10 +153,10 @@ EVENT = "skidpad"                     # "acceleration", "skidpad", "autocross", 
 SETTINGS = MB.MBSettings(
     model="axle",                     # "corner" (31 states) or "axle" (15 states, ~5x faster)
     ds=1.0,                           # m per interval (2 m for the autocross)
-    half_width=1.75,                  # m, centre line to the track edge
-    centre_line=False,                # True: no racing line (like for like with the quasi-steady lap)
+    half_width=1.75,                  # m, center line to the track edge
+    center_line=False,                # True: no racing line (like for like with the quasi-steady lap)
     replay=True, mesh_check=True,     # robustness checks
-    independent_check=True,           # numpy transient model on the speed profile (skidpad / centre-line runs)
+    independent_check=True,           # numpy transient model on the speed profile (skidpad / center-line runs)
     compare_logs=True)
 SETUP_CHANGES = {
     # "rear.spring_rate": "300 lbf/in",
@@ -215,7 +215,7 @@ nb.write("1_multibody_scripted")
 
 (OUT / "README.md").write_text(r"""# Multibody notebooks
 
-The multibody minimum-lap-time simulation: the car model is driven as fast as possible around the track by an optimiser, so
+The multibody minimum-lap-time simulation: the car model is driven as fast as possible around the track by an optimizer, so
 the speed, the line, the steering and the pedals come out together, and the car's transients (yaw, roll, pitch, slip
 build-up, wheel spin, driveline inertia) cost time the way they do on track.
 
@@ -225,7 +225,7 @@ build-up, wheel spin, driveline inertia) cost time the way they do on track.
 | `1_multibody_scripted` | the same in code, to keep and re-run |
 
 Code: `fsae_vd/mb_study.py` (runs, checks, grades, sweeps), `fsae_vd/mb_panel.py` (the panel), `fsae_vd/plots_mb.py`
-(figures), `fsae_vd/ocp.py` (the optimiser), `fsae_vd/chassis_corner_sym.py` / `chassis_sym.py` (the car models),
+(figures), `fsae_vd/ocp.py` (the optimizer), `fsae_vd/chassis_corner_sym.py` / `chassis_sym.py` (the car models),
 `fsae_vd/powertrain_sym.py`, `fsae_vd/mf61_sym.py`, `fsae_vd/validate_mb.py` (replay, logs).
 `tools/validate_multibody.py` compares the events with the 2026 Michigan logs from the command line.
 `ROADMAP.md` (this folder): what would make the multibody results more robust, and the steps to a full multibody car.

@@ -1,4 +1,4 @@
-"""Topology optimisation of suspension parts, loaded by the lap simulation.
+"""Topology optimization of suspension parts, loaded by the lap simulation.
 
 The lap tells us how hard each corner is pushed; this module turns that into the load cases of a part,
 finds the lightest stiff shape for it, and puts the new part's mass back into the car.
@@ -23,14 +23,14 @@ Pipeline
                     upright       front view (y-z: Fy, Fz and the moment Fy*R about x) or side view (x-z: Fx, Fz
                                   and the brake / drive moment Fx*R about y), applied at the bearing bore; the
                                   ball joints are the supports.
-    3. optimise   ``optimise(part, ...)``: SIMP (solid isotropic material with penalisation), bilinear
+    3. optimize   ``optimize(part, ...)``: SIMP (solid isotropic material with penalization), bilinear
                   plane-stress quads, density filter, optimality-criteria update, minimum summed compliance of
                   all load cases at a volume fraction. Bolt holes are void, a boss ring around each is solid.
     4. into the car  ``swap_part``: the mass difference of the new part against the current one (n per car)
                   moves the car's mass, CG and (uprights) unsprung mass; ``study`` re-runs the events.
 
 Axes: the hard-point file's (mm in the file, m here): x forward, y to the left, z up, origin on the ground
-under the front axle centre. Only the left corner is designed; the right is its mirror image.
+under the front axle center. Only the left corner is designed; the right is its mirror image.
 
 Limits: 2-D (a plate of constant thickness in one plane): out-of-plane loads (the rod's component along the
 rocker axis, Fx on a front-view upright) go to the bearings and are not in the design. Stress is a linear
@@ -50,14 +50,14 @@ from .units import G0
 CORNERS = ("fo", "fi", "ro", "ri")
 
 MATERIALS = {   # E [Pa], nu, density [kg/m^3], yield [Pa]
-    "al7075-t6": {"E": 71.7e9, "nu": 0.33, "rho": 2810.0, "yield": 503e6, "name": "Aluminium 7075-T6"},
-    "al6061-t6": {"E": 68.9e9, "nu": 0.33, "rho": 2700.0, "yield": 276e6, "name": "Aluminium 6061-T6"},
-    "steel4130": {"E": 205e9, "nu": 0.29, "rho": 7850.0, "yield": 435e6, "name": "Steel 4130 (normalised)"},
+    "al7075-t6": {"E": 71.7e9, "nu": 0.33, "rho": 2810.0, "yield": 503e6, "name": "Aluminum 7075-T6"},
+    "al6061-t6": {"E": 68.9e9, "nu": 0.33, "rho": 2700.0, "yield": 276e6, "name": "Aluminum 6061-T6"},
+    "steel4130": {"E": 205e9, "nu": 0.29, "rho": 7850.0, "yield": 435e6, "name": "Steel 4130 (normalized)"},
     "ti6al4v": {"E": 113.8e9, "nu": 0.34, "rho": 4430.0, "yield": 880e6, "name": "Titanium Ti-6Al-4V"},
-    # Carbon laminates the team buys, as the voxel optimiser can use them: a quasi-isotropic layup (equal plies at 0, 45,
+    # Carbon laminates the team buys, as the voxel optimizer can use them: a quasi-isotropic layup (equal plies at 0, 45,
     # 90 and -45 degrees, a fabric laid at 0 and 45, or the 0/+60/-60 triaxial on its own) is close to isotropic in its
     # plane, so E is its in-plane modulus and "yield" a design allowable (compressive / first-ply strength).
-    # Typical values for a hand / vacuum-bagged wet layup at about 45 % fibre volume (50 % resin by weight): put in your
+    # Typical values for a hand / vacuum-bagged wet layup at about 45 % fiber volume (50 % resin by weight): put in your
     # own coupon or supplier values before you build. An isophthalic polyester matrix (Composite Envisions tooling
     # resin + MEKP) bonds to carbon less well than epoxy: expect the low end of these allowables, or below.
     # Through the thickness a laminate is far weaker than this, so these suit plate parts (Machined from plate:
@@ -76,7 +76,7 @@ def corner_loads(res, axle="front", events=None):
     """Contact-patch forces of the axle's outer and inner wheel along every lap of ``res``.
 
     Returns {"outer": {...}, "inner": {...}}, each a dict of arrays Fx, Fy, Fz [N] (Fy + toward the turn
-    centre, Fx + forward) with the event name and distance s of every sample."""
+    center, Fx + forward) with the event name and distance s of every sample."""
     veh = res.vehicle
     cfg = veh.cfg
     m, a, b, L = veh.m, veh.a, veh.b, veh.L
@@ -288,7 +288,7 @@ def _ke(nu):
 class Design:
     part: Part
     x: np.ndarray             # element density (ny, nx), 0 void .. 1 solid
-    xc: np.ndarray            # element centre coordinates along u [m] (nx,)
+    xc: np.ndarray            # element center coordinates along u [m] (nx,)
     yc: np.ndarray            # ... along v [m] (ny,)
     h: float                  # element size [m]
     thickness: float
@@ -298,7 +298,7 @@ class Design:
     compliance: list          # per load case [J]
     stress: list              # per load case: max / p99 von Mises in the solid part [Pa]
     mass: float               # thresholded (x > 0.5) design [kg]
-    mass_grey: float          # sum of densities [kg]
+    mass_gray: float          # sum of densities [kg]
     converged: bool
     seconds: float
 
@@ -309,7 +309,7 @@ class Design:
 
     def summary(self):
         return {"part": self.part.name, "material": self.material["name"], "thickness_mm": self.thickness * 1e3,
-                "volume_fraction": self.volfrac, "mass_kg": self.mass, "mass_grey_kg": self.mass_grey,
+                "volume_fraction": self.volfrac, "mass_kg": self.mass, "mass_gray_kg": self.mass_gray,
                 "elements": int(self.x.size), "element_mm": self.h * 1e3, "iterations": len(self.history),
                 "converged": self.converged, "seconds": self.seconds,
                 "max_von_mises_MPa": max((s["max"] for s in self.stress), default=0.0) / 1e6,
@@ -317,7 +317,7 @@ class Design:
                 "safety_factor_p99": self.safety_factor}
 
 
-def optimise(part: Part, volfrac=0.3, thickness=0.00635, material="al7075-t6", resolution=80, penal=3.0,
+def optimize(part: Part, volfrac=0.3, thickness=0.00635, material="al7075-t6", resolution=80, penal=3.0,
              rmin=1.6, maxiter=80, tol=0.01, move=0.2, progress=None):
     """Minimum summed compliance of the part's load cases at ``volfrac`` of the design box (SIMP).
 
@@ -454,7 +454,7 @@ def optimise(part: Part, volfrac=0.3, thickness=0.00635, material="al7075-t6", r
     nu = mat["nu"]
     D = E / (1 - nu ** 2) * np.array([[1, nu, 0], [nu, 1, 0], [0, 0, (1 - nu) / 2]])
     B = 0.5 / h * np.array([[-1, 0, 1, 0, 1, 0, -1, 0], [0, -1, 0, -1, 0, 1, 0, 1],
-                            [-1, -1, -1, 1, 1, 1, 1, -1]])           # strain at the element centre
+                            [-1, -1, -1, 1, 1, 1, 1, -1]])           # strain at the element center
     keep = xphys > 0.5
     # boss elements next to a loaded or held rim see the contact load spread over a few nodes: not in the check
     near = np.zeros(nx * ny, bool)
@@ -512,7 +512,7 @@ def default_runner(cfg, events):
 def study(cfg, part="rocker", axle="front", volfrac=0.3, thickness=0.00635, material="al7075-t6",
           resolution=80, baseline_mass=None, bump_factor=2.5, margin=1.0, events=("acceleration", "skidpad", "autocross"),
           res=None, lap_effect=True, progress=None, runner=None, **opt):
-    """Loads from the lap -> load cases -> part -> optimised design -> the car with the new part.
+    """Loads from the lap -> load cases -> part -> optimized design -> the car with the new part.
 
     ``cfg`` is a CarConfig; ``runner(cfg, events)`` returns an EventResults (default: ``default_runner``, the
     fsae_vd QSS). ``baseline_mass`` [kg each] is the current part; without it the lap effect is reported per
@@ -524,7 +524,7 @@ def study(cfg, part="rocker", axle="front", volfrac=0.3, thickness=0.00635, mate
     loads = corner_loads(res, axle, events)
     cases = load_cases(loads, bump_factor=bump_factor, margin=margin)
     p = make_part(cfg, cases, part, axle)
-    d = optimise(p, volfrac=volfrac, thickness=thickness, material=material, resolution=resolution, progress=progress, **opt)
+    d = optimize(p, volfrac=volfrac, thickness=thickness, material=material, resolution=resolution, progress=progress, **opt)
     out = {"loads": loads, "cases": cases, "part": p, "design": d, "lap": None}
     if lap_effect:
         base_t = {e: res.times.get(e) for e in events}
@@ -541,7 +541,7 @@ def study(cfg, part="rocker", axle="front", volfrac=0.3, thickness=0.00635, mate
 
 
 # =========================================================================== 5. 3-D parts (for a 3-D design space)
-"""The 3-D version of steps 1-2, for an optimiser that works on a voxel design space (the website's Topology
+"""The 3-D version of steps 1-2, for an optimizer that works on a voxel design space (the website's Topology
 workspace: a CAD body or a box around the pickups, hex elements, SIMP). Every part gets its pickups as 3-D points in
 car axes, a local frame (origin + three unit axes) to lay the voxel grid along, and per load case the 3-D forces and
 moments on its pickups.
@@ -561,7 +561,7 @@ PARTS3D = ("rocker", "upright", "lower_wishbone", "upper_wishbone", "caliper_bra
 
 def link_forces(c, F, at_hub=False, m_us=0.0):
     """Tension [N] in the six links (LINKS order) for a contact-patch force F (x forward, y left, z up) on the
-    left corner ``c`` (hardpoints.Corner). at_hub: F acts at the wheel centre (drive through the halfshaft)."""
+    left corner ``c`` (hardpoints.Corner). at_hub: F acts at the wheel center (drive through the halfshaft)."""
     P = c.P
     wc, cp = c.wc0, c.cp0
     E, r = [], []
@@ -590,7 +590,7 @@ def _frame(origin, u, w):
 def parts3d(cfg, cases, axle="front", res=None, bump_factor=2.5):
     """{part: {"name", "count", "sprung", "frame", "pickups", "cases", "notes", "design"}} for the axle's left corner.
 
-    design: the optimiser's starting point for the part (plate thickness [mm], volume fraction, material key) - a
+    design: the optimizer's starting point for the part (plate thickness [mm], volume fraction, material key) - a
     welded tab is thin steel, a swan neck a thin plate in a large space, a rocker a thick one.
     res (the lap's results) adds the wings' swan necks; without it the parts that need only the corner are made.
 
@@ -780,7 +780,7 @@ def _caliper_bracket(cfg, c, solved, axle):
     if not r_eff:
         return {}
     wc = np.asarray(c.wc0, float)
-    R = float(wc[2])                                         # wheel centre height ~ loaded radius
+    R = float(wc[2])                                         # wheel center height ~ loaded radius
     th = np.radians(CALIPER["angle_deg"])                    # 180: behind the axle, at its height
     rad = np.array([np.cos(th), 0.0, np.sin(th)])
     tan = np.cross([0.0, 1.0, 0.0], rad)                     # the rotor's direction of travel there (forward rolling)
@@ -874,7 +874,7 @@ def _wing_mount(cfg, res, wing, bump_factor=2.5):
     label = "front" if wing == "front_wing" else "rear"
     return {f"{label}_wing_mount": {"name": f"{label} wing swan neck", "count": 2, "sprung": True, "group": "aero", "design": {"plate_mm": 6.35, "volfrac": 0.12},
                                      "frame": _frame(f1, 0.5 * (b1 + b2) - f1, np.array([0.0, 1.0, 0.0])), "pickups": picks, "cases": cases,
-                                     "notes": [f"one of two necks, {yn * 1e3:.0f} mm off the centre line; each carries half the wing",
+                                     "notes": [f"one of two necks, {yn * 1e3:.0f} mm off the center line; each carries half the wing",
                                                "bolt positions on the main element and the frame nodes it bolts to are ASSUMED (topology.WING_MOUNT): move them to your design"]}}
 
 

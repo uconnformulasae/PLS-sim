@@ -1,4 +1,4 @@
-"""Topology optimisation (fsae_vd.topology, ported from PLS main): element, optimiser, loads from the lap, into the car."""
+"""Topology optimization (fsae_vd.topology, ported from PLS main): element, optimizer, loads from the lap, into the car."""
 import numpy as np
 import pytest
 
@@ -26,8 +26,8 @@ def _bracket(F=1000.0):
     return T.Part("bracket", picks, cases, ("u", "v"), np.zeros(3), np.eye(3)[:2])
 
 
-def test_optimiser_bracket():
-    d = T.optimise(_bracket(), volfrac=0.3, resolution=50, maxiter=60)
+def test_optimizer_bracket():
+    d = T.optimize(_bracket(), volfrac=0.3, resolution=50, maxiter=60)
     h = [x["compliance"] for x in d.history]
     assert d.x.mean() == pytest.approx(0.3, abs=0.01)                          # volume constraint
     assert h[-1] < 0.6 * h[0]                                                  # it got much stiffer
@@ -41,8 +41,8 @@ def test_optimiser_bracket():
 
 def test_compliance_scales_with_load():
     """Linear elasticity: same design, double the load -> four times the compliance."""
-    d1 = T.optimise(_bracket(1000.0), volfrac=0.3, resolution=30, maxiter=15)
-    d2 = T.optimise(_bracket(2000.0), volfrac=0.3, resolution=30, maxiter=15)
+    d1 = T.optimize(_bracket(1000.0), volfrac=0.3, resolution=30, maxiter=15)
+    d2 = T.optimize(_bracket(2000.0), volfrac=0.3, resolution=30, maxiter=15)
     assert d2.compliance[0] == pytest.approx(4 * d1.compliance[0], rel=1e-6)
     assert np.allclose(d1.x, d2.x)
 

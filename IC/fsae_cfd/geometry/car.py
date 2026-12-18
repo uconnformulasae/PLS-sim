@@ -35,7 +35,7 @@ class Attitude:
     roll_deg: float = 0.0       # + = body leans with the right side down
     steer_fl_deg: float = 0.0   # road-wheel steer, + = towards the driver's left (left turn)
     steer_fr_deg: float = 0.0
-    roll_axis_z: float = 0.07   # roll axis height [m] (between the CT17 roll centres)
+    roll_axis_z: float = 0.07   # roll axis height [m] (between the CT17 roll centers)
 
     @property
     def pitch_deg(self):
@@ -60,7 +60,7 @@ class Part:
 @dataclass
 class CarGeometry:
     parts: list
-    wheels: dict                       # name -> {"centre", "axis", "radius"}
+    wheels: dict                       # name -> {"center", "axis", "radius"}
     porous: list                       # [{"name", "mesh", "normal", "k_loss", "thickness"}]
     reference: dict
     attitude: Attitude
@@ -189,7 +189,7 @@ def build_car(config, attitude: Attitude | None = None, include=None, exclude=()
         m = M.tire((0, 0, 0), R, Wd, rim_radius=w.get("rim_radius"), name=name)
         Rz = M.rotation([0, 0, 1], np.radians(steer[name]))
         m = m.rotated(Rz).translated(c)
-        wheels[name] = {"centre": c, "axis": Rz @ np.array([0.0, 1.0, 0.0]), "radius": R - float(w.get("squash", 0.0)),
+        wheels[name] = {"center": c, "axis": Rz @ np.array([0.0, 1.0, 0.0]), "radius": R - float(w.get("squash", 0.0)),
                         "rotating": bool(w.get("rotating", True))}
         parts.append(Part(m, "wheels", sprung=False))
 
@@ -202,7 +202,7 @@ def build_car(config, attitude: Attitude | None = None, include=None, exclude=()
     for sp in cfg.get("sidepods", []):
         x0, x1 = sp["x"]
         z0, z1 = sp["z"]
-        yc_, hw = float(sp["y_centre"]), float(sp["half_width"])
+        yc_, hw = float(sp["y_center"]), float(sp["half_width"])
         xs = np.linspace(x0, x1, 7)
         # gentle taper: full section over the middle, 75 % at the ends
         taper = 0.75 + 0.25 * np.clip(np.sin(np.pi * (xs - x0) / (x1 - x0)), 0, 1) ** 0.5
@@ -235,8 +235,8 @@ def build_car(config, attitude: Attitude | None = None, include=None, exclude=()
     # ---------------- driver
     d = cfg.get("driver")
     if d:
-        parts.append(Part(M.uv_sphere(d["helmet_centre"], d["helmet_radius"], 20, 40, name="helmet"), "driver"))
-        parts.append(Part(M.uv_sphere(d["torso_centre"], None, 16, 32, name="torso", radii=d["torso_radii"]), "driver"))
+        parts.append(Part(M.uv_sphere(d["helmet_center"], d["helmet_radius"], 20, 40, name="helmet"), "driver"))
+        parts.append(Part(M.uv_sphere(d["torso_center"], None, 16, 32, name="torso", radii=d["torso_radii"]), "driver"))
 
     # ---------------- roll hoop
     h = cfg.get("roll_hoop")

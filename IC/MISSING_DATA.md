@@ -25,7 +25,7 @@ measurements. MISSING / null values stop the models that need them.
 | Track | Track elevation / crest and dip survey | every track is flat; road bumps (roadmap M07) need it |
 | Battery (IC LV) | Battery current sensor and a reference SOC (C/20 test, HPPC pulses) | estimator accuracy not verified (synthetic packs removed); cell values ASSUMED |
 | EV accumulator | Any logged run of the EV pack (cell voltages, current, temperatures) | ev_bms notebook stops until a log exists; estimator accuracy not verified |
-| EV accumulator | Cell characterisation (OCV C/20, HPPC) of the chosen cell | all cell values ASSUMED |
+| EV accumulator | Cell characterization (OCV C/20, HPPC) of the chosen cell | all cell values ASSUMED |
 
 ## `IC/configs/ct17_baseline.yaml` (85)
 
@@ -46,7 +46,7 @@ measurements. MISSING / null values stop the models that need them.
 | `front.arb_blade_thickness` | null | MISSING | MISSING (null = blades treated as rigid) | 107 |
 | `front.arb_motion_ratio` | null | MISSING | MISSING (blade-tip travel per wheel travel) | 108 |
 | `front.arb_roll_stiffness` | null | MISSING (null) | or give the ARB roll stiffness directly | 109 |
-| `front.hardpoints` | null | MISSING | MISSING. Format (left corner, front view, metres): | 119 |
+| `front.hardpoints` | null | MISSING | MISSING. Format (left corner, front view, meters): | 119 |
 | `rear.rod_length` | null | MISSING | MISSING: rear pull rod length | 130 |
 | `rear.arb_blade_width` | null | MISSING | MISSING - with thickness, adds blade bending in series with the tube | 151 |
 | `rear.arb_blade_thickness` | null | MISSING | MISSING (null = blades treated as rigid) | 152 |
@@ -54,7 +54,7 @@ measurements. MISSING / null values stop the models that need them.
 | `rear.svsa_length` | null | MISSING | MISSING | 159 |
 | `aero.rho` | null | MISSING (null) | null -> from the ambient below | 185 |
 | `aero.ambient_temperature_C` | 25 | ASSUMED | ASSUMED (powertrain config; logged intake air 29-34 degC) | 187 |
-| `aero.calib_front_fraction` | null | MISSING (null) | centre of pressure of the downforce alone; null -> solved from the axle-load split | 192 |
+| `aero.calib_front_fraction` | null | MISSING (null) | center of pressure of the downforce alone; null -> solved from the axle-load split | 192 |
 | `aero.ClA_front` | null | MISSING (null) | only used with model: constant | 195 |
 | `aero.ClA_rear` | null | MISSING (null) |  | 196 |
 | `aero.ref_downforce_front` | 62.16 lbf | CHECK | B65 / AB8 (CHECK: 111 lbf at 35 mph implies ClA 3.3 m^2, the test gives 2.0) | 198 |
@@ -151,7 +151,7 @@ measurements. MISSING / null values stop the models that need them.
 | `final_drive.chain` | "520" | ASSUMED | ASSUMED  pitch 5/8 in; PT77 tensile strength 7508 lbf | 108 |
 | `final_drive.chain_mass_per_m` | 0.85 | ASSUMED | ASSUMED  kg/m (520 O-ring) | 111 |
 | `final_drive.chain_artic_coef` | 0.205 | ASSUMED | ASSUMED  loss = coef*(1/z_front + 1/z_rear)  -> ~97.5 % at 11/32 | 112 |
-| `final_drive.centre_distance` | 0.42 m | ASSUMED | ASSUMED  countershaft to diff axis | 113 |
+| `final_drive.center_distance` | 0.42 m | ASSUMED | ASSUMED  countershaft to diff axis | 113 |
 | `final_drive.sprocket_inertia` | 0.010 | ASSUMED | ASSUMED  kg m^2 rear sprocket + diff carrier (at axle) | 114 |
 | `differential.friction_faces` | 6 | ASSUMED | ASSUMED  number of friction faces in the plate pack | 123 |
 | `differential.plate_mu` | 0.12 | ASSUMED | ASSUMED  oil-lubricated steel/steel | 124 |

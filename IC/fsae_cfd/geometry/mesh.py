@@ -2,7 +2,7 @@
 
 Parametric parts (lofted bodies, tires, extruded airfoils, plates, tubes) are generated as
 watertight meshes, and CAD exports are read from STL, so every part goes through the same
-mesh -> signed-distance path (sdf.py). Units: metres, outward-facing triangles.
+mesh -> signed-distance path (sdf.py). Units: meters, outward-facing triangles.
 """
 from __future__ import annotations
 
@@ -60,7 +60,7 @@ class TriMesh:
         return bool(np.all(self.edge_counts() == 2))
 
     def projected_area(self, axis=0, resolution=0.004, other=None):
-        """Area of the silhouette seen along ``axis`` (frontal area for axis=0), by rasterising
+        """Area of the silhouette seen along ``axis`` (frontal area for axis=0), by rasterizing
         the triangles on a grid of the given resolution."""
         return projected_area([self] + (other or []), axis, resolution)
 
@@ -122,7 +122,7 @@ def merge(meshes, name="merged"):
 
 
 def read_stl(path, scale=1.0, name=None, weld_tol=1e-9):
-    """Read a binary or ASCII STL (scale converts to metres, e.g. 0.001 for mm). Duplicate
+    """Read a binary or ASCII STL (scale converts to meters, e.g. 0.001 for mm). Duplicate
     vertices are welded so watertightness can be checked."""
     path = Path(path)
     data = path.read_bytes()
@@ -170,9 +170,9 @@ def rotation(axis, angle_rad):
                      [z * x * (1 - c) - y * s, z * y * (1 - c) + x * s, c + z * z * (1 - c)]])
 
 
-def _cap(ring_idx, centre_idx, reverse):
+def _cap(ring_idx, center_idx, reverse):
     n = len(ring_idx)
-    f = np.stack([np.full(n, centre_idx), ring_idx, np.roll(ring_idx, -1)], axis=1)
+    f = np.stack([np.full(n, center_idx), ring_idx, np.roll(ring_idx, -1)], axis=1)
     return f[:, ::-1] if reverse else f
 
 
@@ -221,11 +221,11 @@ def superellipse(n_pts, b, a, expo, yc=0.0, zc=0.0):
     return y, z
 
 
-def lofted_body(stations, n_ring=64, name="body", y_centre=0.0):
+def lofted_body(stations, n_ring=64, name="body", y_center=0.0):
     """Body through superellipse sections; stations: list of (x, half_width, z_bottom, z_top, exponent)."""
     rings = []
     for x, b, zb, zt, e in stations:
-        y, z = superellipse(n_ring, max(b, 1e-4), max(0.5 * (zt - zb), 1e-4), e, y_centre, 0.5 * (zt + zb))
+        y, z = superellipse(n_ring, max(b, 1e-4), max(0.5 * (zt - zb), 1e-4), e, y_center, 0.5 * (zt + zb))
         rings.append(np.stack([np.full(n_ring, x), y, z], axis=1))
     return loft(rings, name)
 
@@ -239,12 +239,12 @@ def box(lo, hi, name="box"):
     return TriMesh(V, F, name)
 
 
-def oriented_box(centre, half, R, name="box"):
+def oriented_box(center, half, R, name="box"):
     m = box(-np.asarray(half, float), np.asarray(half, float), name)
-    return m.rotated(R).translated(centre)
+    return m.rotated(R).translated(center)
 
 
-def uv_sphere(centre, radius, n_lat=24, n_lon=48, name="sphere", radii=None):
+def uv_sphere(center, radius, n_lat=24, n_lon=48, name="sphere", radii=None):
     """Sphere (or ellipsoid with radii=(rx, ry, rz)), poles on the x axis."""
     r = np.broadcast_to(np.asarray(radii if radii is not None else radius, float), 3)
     th = np.linspace(0, np.pi, n_lat + 1)[1:-1]
@@ -252,7 +252,7 @@ def uv_sphere(centre, radius, n_lat=24, n_lon=48, name="sphere", radii=None):
     rings = [np.stack([-r[0] * np.cos(t) * np.ones_like(ph), r[1] * np.sin(t) * np.cos(ph),
                        r[2] * np.sin(t) * np.sin(ph)], axis=1) for t in th]
     m = loft(rings, name, cap_points=(np.array([-r[0], 0, 0]), np.array([r[0], 0, 0])))
-    return m.translated(centre)
+    return m.translated(center)
 
 
 def revolve(profile_rz, n_theta=72, name="revolved"):
@@ -277,7 +277,7 @@ def revolve(profile_rz, n_theta=72, name="revolved"):
     return m
 
 
-def tire(centre, radius, width, rim_radius=None, shoulder=0.035, n_theta=96, name="tire"):
+def tire(center, radius, width, rim_radius=None, shoulder=0.035, n_theta=96, name="tire"):
     """Closed tire + wheel body: rounded-shoulder tread, flat sidewalls (rim faces recessed
     slightly when rim_radius is given). Axis along y."""
     h = 0.5 * width
@@ -294,7 +294,7 @@ def tire(centre, radius, width, rim_radius=None, shoulder=0.035, n_theta=96, nam
     prof = np.array(prof)
     # profile must not repeat the axis points for the revolve; collapse r=0 points to tiny radius
     prof[:, 0] = np.maximum(prof[:, 0], 1e-4)
-    return revolve(prof, n_theta, name).translated(centre)
+    return revolve(prof, n_theta, name).translated(center)
 
 
 def extrude_polygon(poly_xz, y0, y1, name="extrusion"):

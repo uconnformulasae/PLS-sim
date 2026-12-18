@@ -123,7 +123,7 @@ def plot_force_history(res, ax=None):
     ax[0].plot(t, F[:, 1] / l.q, lw=0.6, label="CsA")
     ax[0].axvline(l.t_avg_start / res.meta["t_char"], color="k", ls="--", lw=0.8)
     ax[0].set_ylim(-1, 4)
-    ax[0].set_xlabel("t V / L_car (car lengths travelled)")
+    ax[0].set_xlabel("t V / L_car (car lengths traveled)")
     ax[0].set_ylabel("coefficient x area [m^2]")
     ax[0].legend()
     ax[0].set_title("instantaneous loads (averaging starts at the dashed line)")
@@ -174,7 +174,7 @@ def plot_surface_cp(res, groups=None, vmin=-2.5, vmax=1.0, height=650):
 
 
 def plot_wing_sections(res, wing="front_wing", y=None, ax=None):
-    """Cp around each element of a wing at a span station (default: 1/4 span from the centreline)."""
+    """Cp around each element of a wing at a span station (default: 1/4 span from the centerline)."""
     if res.geom is None:
         raise ValueError("geometry not available")
     polys = res.geom.wing_sections[wing]
@@ -223,16 +223,16 @@ def wake_survey(res, x, quantity="cp0", ax=None, lim=((-1.0, 1.0), (0.0, 1.3))):
     return plot_slice(res, quantity, "x", x, ax=ax, lim=lim)
 
 
-GROUP_COLOURS = {"front_wing": "#2b2b2b", "rear_wing": "#2b2b2b", "body": "#f2f2f2", "sidepods": "#e8e8e8",
+GROUP_COLORS = {"front_wing": "#2b2b2b", "rear_wing": "#2b2b2b", "body": "#f2f2f2", "sidepods": "#e8e8e8",
                  "driver": "#3b5ba5", "roll_hoop": "#9a9a9a", "frame": "#8a8f98", "wheels": "#151515", "suspension": "#7a7a7a"}
-PART_COLOURS = {"fw_fence": "#f26b1d", "fw_endplate": "#f4f4f4", "radiator": "#b08d57"}   # by name prefix
+PART_COLORS = {"fw_fence": "#f26b1d", "fw_endplate": "#f4f4f4", "radiator": "#b08d57"}   # by name prefix
 
 
-def render_car(geom, ax=None, elev=12.0, azim=-30.0, colours=None, title=None, light=(0.4, -0.3, 0.85)):
+def render_car(geom, ax=None, elev=12.0, azim=-30.0, colors=None, title=None, light=(0.4, -0.3, 0.85)):
     """Shaded 3D view of a CarGeometry (matplotlib), for comparing the model with photos.
     View angles are matplotlib's (azim measured in the x-y plane of the car axes: x rearward, y right)."""
     from mpl_toolkits.mplot3d.art3d import Poly3DCollection
-    cols = dict(GROUP_COLOURS, **(colours or {}))
+    cols = dict(GROUP_COLORS, **(colors or {}))
     if ax is None:
         fig = plt.figure(figsize=(8, 6))
         ax = fig.add_subplot(111, projection="3d")
@@ -242,7 +242,7 @@ def render_car(geom, ax=None, elev=12.0, azim=-30.0, colours=None, title=None, l
         tri = m.vertices[m.faces]
         n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
         n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
-        col = next((v for k, v in PART_COLOURS.items() if p.name.startswith(k)), cols.get(p.group, "#bbbbbb"))
+        col = next((v for k, v in PART_COLORS.items() if p.name.startswith(k)), cols.get(p.group, "#bbbbbb"))
         base = np.array(plt.matplotlib.colors.to_rgb(col))
         shade = 0.45 + 0.55 * np.clip(np.abs(n @ lv), 0, 1)
         fc = np.clip(base[None, :] * shade[:, None] + 0.08 * (1 - shade[:, None]), 0, 1)

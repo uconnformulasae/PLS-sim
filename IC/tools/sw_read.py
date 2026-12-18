@@ -4,7 +4,7 @@ A SolidWorks 2015+ file is a list of named, deflate-compressed streams. This rea
   * the feature tree with its driving dimensions (swXmlContents/KeyWords),
   * the component list of an assembly with each instance's placement (COMPINSTANCETREE),
   * the display tessellation SolidWorks saves with the file: one triangle mesh per part
-    (FaceTessellations in an assembly, DisplayLists in a part), in metres,
+    (FaceTessellations in an assembly, DisplayLists in a part), in meters,
   * the preview image.
 The tessellation is the mesh SolidWorks draws on screen (chord error ~0.01-0.1 mm on these
 parts): good for dimensions, areas, volumes and CFD, not a substitute for a STEP file when exact
@@ -60,7 +60,7 @@ class Component:
 
 @dataclass
 class Mesh:
-    """Tessellation of one part: ``tris`` (n, 3, 3) outward-wound, metres. ``faces`` keeps the CAD
+    """Tessellation of one part: ``tris`` (n, 3, 3) outward-wound, meters. ``faces`` keeps the CAD
     faces apart: a list of (triangles (k, 3, 3), vertex normals (m, 3), points (m, 3))."""
     name: str
     tris: np.ndarray
@@ -91,7 +91,7 @@ class Mesh:
                                    for a, n, p in self.faces])
 
     def write_stl(self, path, scale=1000.0):
-        """Binary STL; ``scale`` 1000 writes millimetres (what SolidWorks exports by default)."""
+        """Binary STL; ``scale`` 1000 writes millimeters (what SolidWorks exports by default)."""
         write_stl(path, self.tris * scale, self.name)
 
 
@@ -281,7 +281,7 @@ class SwFile:
 
     # ---------------------------------------------------------------- geometry
     def meshes(self) -> dict:
-        """{part name: Mesh} in part axes, metres. A part file gives one mesh under its own name."""
+        """{part name: Mesh} in part axes, meters. A part file gives one mesh under its own name."""
         tess = [k for k in self.streams if k.startswith("FaceTessellations/") and not k.endswith("Directory")]
         if not self.is_assembly or not tess:
             buf = self.streams.get("Contents/DisplayLists", b"")
@@ -385,7 +385,7 @@ except ImportError:                                 # pragma: no cover
 
 
 def profile_edges(tris, render_width=3300, length_axis=None, up_axis=1, depth_tol=0.02, crease_deg=40.0, pad=20):
-    """Lines of a side view of triangles (n, 3, 3), metres: outline, depth steps and creases.
+    """Lines of a side view of triangles (n, 3, 3), meters: outline, depth steps and creases.
 
     The view looks across the car: the length axis (default: the longer of x and z) runs left to
     right with its low end on the left, ``up_axis`` points up. Returns a bool image (True on a line)."""
@@ -421,7 +421,7 @@ def profile_edges(tris, render_width=3300, length_axis=None, up_axis=1, depth_to
 
 
 def side_profile(tris, color="#ee6921", width=1100, stroke=0.0029, flip=False, render_width=3300, **kw):
-    """The Garage's car picture: ``profile_edges`` in one colour on a clear background, cropped to the car,
+    """The Garage's car picture: ``profile_edges`` in one color on a clear background, cropped to the car,
     ``width`` px wide, lines thickened to ``stroke`` x width (about 3 px at 1100). Returns a PIL RGBA image."""
     from PIL import Image, ImageFilter
     E = profile_edges(tris, render_width=render_width, **kw)
@@ -430,7 +430,7 @@ def side_profile(tris, color="#ee6921", width=1100, stroke=0.0029, flip=False, r
     E = E[max(ys.min() - m, 0):ys.max() + m, max(xs.min() - m, 0):xs.max() + m]
     k = width / E.shape[1]
     # source px to add each side of the 2-px edge lines; calibrated so that, after scaling and anti-aliasing, the
-    # weight measured as ink area / centre-line length is ``stroke`` x width, as on the other Garage pictures
+    # weight measured as ink area / center-line length is ``stroke`` x width, as on the other Garage pictures
     r = max(0, int(round(stroke * width / k / 4)))
     img = Image.fromarray((E * 255).astype(np.uint8))
     if r:
@@ -449,10 +449,10 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("file", type=Path)
     ap.add_argument("--stl", type=Path, help="folder to write one binary STL per part (part axes)")
-    ap.add_argument("--stl-scale", type=float, default=1000.0, help="metres x this (default 1000 = mm)")
+    ap.add_argument("--stl-scale", type=float, default=1000.0, help="meters x this (default 1000 = mm)")
     ap.add_argument("--preview", type=Path, help="write the embedded preview PNG here")
     ap.add_argument("--profile", type=Path, help="draw the assembly's side view as a line drawing, write this PNG")
-    ap.add_argument("--color", default="#ee6921", help="line colour of --profile (Garage: IC #ee6921, EV #2dd4bf)")
+    ap.add_argument("--color", default="#ee6921", help="line color of --profile (Garage: IC #ee6921, EV #2dd4bf)")
     ap.add_argument("--flip", action="store_true", help="mirror --profile (the Garage shows every car nose left)")
     a = ap.parse_args(argv)
 

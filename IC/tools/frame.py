@@ -40,7 +40,7 @@ def main(argv=None):
             ap.error("tubes needs the .SLDPRT")
         mesh = next(iter(SwFile(a.cad).meshes().values()))
         tb = FF.extract_tubes(mesh)
-        FF.save_tubes(tb, a.tubes, note=f"{a.cad.name}, part axes (x across, y up, z forward; origin front axle centre on the ground), metres")
+        FF.save_tubes(tb, a.tubes, note=f"{a.cad.name}, part axes (x across, y up, z forward; origin front axle center on the ground), meters")
         s = FF.summary(tb)
         print(f"{s['count']} tube pieces, {s['length']:.1f} m, {s['mass']:.1f} kg as steel "
               f"(CAD solid {7850 * mesh.volume():.1f} kg: the pieces overlap at the joints)")
@@ -51,7 +51,7 @@ def main(argv=None):
     fm = model(a.tubes)
     if a.what == "register":
         r = FF.register(fm.tubes, fm.pickups)
-        print(f"pickups to the nearest tube centreline with no shift: rms {1e3 * r['rms_no_shift']:.1f} mm")
+        print(f"pickups to the nearest tube centerline with no shift: rms {1e3 * r['rms_no_shift']:.1f} mm")
         print(f"best shift of the hard points: {1e3 * r['shift_x']:+.1f} mm fore-aft, {1e3 * r['shift_z']:+.1f} mm vertical "
               f"(rms {1e3 * r['rms_best']:.1f} mm)")
         for k, d in r["distance"].items():

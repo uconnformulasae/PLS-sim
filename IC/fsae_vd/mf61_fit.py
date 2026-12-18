@@ -9,7 +9,7 @@ isolate its coefficients:
 Raw rig data are noisy and include sweep transients, so before fitting: samples at very low
 speed or load are dropped, each stage is thinned to an even spread of samples, and a robust
 loss keeps residual spikes from steering the fit. Starting values are generic MF shape values
-(optimiser starting points, not tire data). Units: SA, IA in degrees and FZ, FY, FX in N as in
+(optimizer starting points, not tire data). Units: SA, IA in degrees and FZ, FY, FX in N as in
 TTC exports; pressure in kPa (converted); SL as a ratio.
 """
 from __future__ import annotations
@@ -169,7 +169,7 @@ def mux_over_muy_from_ttc(cornering: dict, drivebrake: dict, load_bins=((700, 10
 
 
 # The proxy drive/brake sweeps stop at |slip| ~0.18, just past the peak, so the fall-off and the
-# high-load behaviour are not measured; the full LON set then over-fits (PCX1 -> 1: no drop even when
+# high-load behavior are not measured; the full LON set then over-fits (PCX1 -> 1: no drop even when
 # locked; load terms that make the slip stiffness negative above ~2.5 kN). The proxy fit therefore uses a
 # reduced set: constant curvature E, linear load terms, PCX1 = 1.45 (gives locked-wheel / peak ~0.8,
 # the tire_dynamics.sliding_friction_ratio value; 1.65 gives ~0.95) and PKX2 bounded so Kx > 0 to 3.5 kN.
@@ -189,7 +189,7 @@ def transfer_longitudinal(coef: dict, proxy_ttc: dict, mux_over_muy: float, n_ma
       * peak:      mu_x = mux_over_muy * the lateral peak the TARGET tire reaches (PDX1, PDX2 fitted over
                    load), pressure terms PPX3, PPX4 = the target's PPY3, PPY4, so load and pressure
                    sensitivity come from the target data;
-      * offsets:   PHX, PVX set to 0 (curve centred at kappa = 0, drive peak = brake peak).
+      * offsets:   PHX, PVX set to 0 (curve centered at kappa = 0, drive peak = brake peak).
     ``mux_over_muy`` should come from the proxy tires' own data (mux_over_muy_from_ttc), so
     differences in rig surface and compound between the two tests cancel.
     Returns (new coef, proxy fit report, proxy coef)."""
@@ -218,7 +218,7 @@ def transfer_longitudinal(coef: dict, proxy_ttc: dict, mux_over_muy: float, n_ma
     out["PPX3"], out["PPX4"] = coef.get("PPY3", 0.0), coef.get("PPY4", 0.0)
     out["PPX1"], out["PPX2"] = 0.0, 0.0              # slip-stiffness pressure terms: no data at > 1 pressure
     # zero-slip offsets are not transferred: they reflect how the proxy test referenced slip ratio (its rolling
-    # radius), not this tire, and gave ~100 N of drive per free-rolling wheel. The curve is centred at kappa = 0
-    # (drive and brake peaks equal; rolling resistance is modelled separately).
+    # radius), not this tire, and gave ~100 N of drive per free-rolling wheel. The curve is centered at kappa = 0
+    # (drive and brake peaks equal; rolling resistance is modeled separately).
     out["PHX1"] = out["PHX2"] = out["PVX1"] = out["PVX2"] = 0.0
     return out, prep, pc

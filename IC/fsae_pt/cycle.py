@@ -16,7 +16,7 @@ the lap simulation uses. This model resolves the cycle under those means:
                 torque, firing order 1-2-4-3 on a flat-plane crank (1 and 4 up together)
 
 Angles are crank degrees with 0 = firing TDC of cylinder 1: intake -360..-180, compression -180..0, power 0..180,
-exhaust 180..360. Everything is vectorised over rpm.
+exhaust 180..360. Everything is vectorized over rpm.
 """
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ OCTANE = {"gasoline": 98.0, "e85": 108.0}                   # research octane (9
 @dc.dataclass
 class CycleSettings:
     """What the cycle model adds to the powertrain config. All ASSUMED unless noted: replace with team data."""
-    conrod: float = 0.0851            # m, centre to centre (2017+ R6 class value)
+    conrod: float = 0.0851            # m, center to center (2017+ R6 class value)
     spark_btdc: float | None = None   # deg before firing TDC; None = best spark (MBT) for the burn
     burn_deg: float = 52.0            # Wiebe 0-99 % burn duration, crank deg
     wiebe_a: float = 5.0

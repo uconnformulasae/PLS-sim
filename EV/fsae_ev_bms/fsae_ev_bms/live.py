@@ -362,7 +362,7 @@ class LiveSession:
         v_rc = f.x[:, V1] + f.x[:, V2]
         if est.B is None:
             v_rc = np.repeat(v_rc, est.ns)
-        q = i * (i * ar * est.p.r0 * g + v_rc)        # ohmic + polarisation loss from the filter's own states
+        q = i * (i * ar * est.p.r0 * g + v_rc)        # ohmic + polarization loss from the filter's own states
         a = 1 - np.exp(-dt / self._tau_c)
         self.core_dt = self.core_dt + a * (q * self._r_cs - self.core_dt)
         if self.can_temp is not None:
@@ -519,11 +519,11 @@ def run_dashboard(cfg, source, record=None, window=60.0, interval_ms=200, method
     ax_t = fig.add_subplot(gs[2, 2])
     ax_txt = fig.add_subplot(gs[3, :])
     ax_txt.axis("off")
-    li_m, = ax_i.plot([], [], color=pb.GREY, lw=1.0, label="measured")
+    li_m, = ax_i.plot([], [], color=pb.GRAY, lw=1.0, label="measured")
     li_e, = ax_i.plot([], [], color=pb.CAT[0], lw=1.6, label="offset-corrected")
     ax_i.set(title="Pack current", ylabel="A")
     ax_i.legend(loc="upper left", ncol=2)
-    lv, = ax_v.plot([], [], color=pb.GREY, lw=1.0, label="power")
+    lv, = ax_v.plot([], [], color=pb.GRAY, lw=1.0, label="power")
     lva, = ax_v.plot([], [], color=pb.CAT[1], lw=1.6, label=f"{1e3 * cfg.limits.power_avg_window:.0f} ms avg")
     lvs, = ax_v.plot([], [], color=pb.CAT[3], lw=1.4, ls="--", label=f"available ({cfg.sop.horizons[0]:g} s)")
     ax_v.axhline(cfg.limits.max_power / 1e3, color=pb.CRIT, lw=1, ls=":", label="limit")

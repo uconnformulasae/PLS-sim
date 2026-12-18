@@ -7,7 +7,7 @@ from scipy import signal
 
 from .units import G0
 
-PURPLE, DEEP, MID, GREY = "#7A3FE0", "#4C1D95", "#A78BFA", "#6B7280"
+PURPLE, DEEP, MID, GRAY = "#7A3FE0", "#4C1D95", "#A78BFA", "#6B7280"
 plt.rcParams.update({"figure.dpi": 110, "axes.grid": True, "grid.alpha": 0.3, "axes.spines.top": False,
                      "axes.spines.right": False})
 
@@ -28,7 +28,7 @@ def qc_channel(plog, name, t_window=None):
     ax[0].set(title=name, xlabel="t [s]"); ax[0].legend(fontsize=8)
     lo, hi = 0.5, 0.45 * fs
     fc, noise, (fcs, res) = winter_cutoff(raw, fs, lo, hi)
-    ax[1].plot(fcs, res, color=PURPLE); ax[1].axhline(noise, color=GREY, ls="--", label=f"noise RMS {noise:.3g}")
+    ax[1].plot(fcs, res, color=PURPLE); ax[1].axhline(noise, color=GRAY, ls="--", label=f"noise RMS {noise:.3g}")
     ax[1].axvline(plog.qc["channels"].get(name, {}).get("cutoff_hz", fc), color=DEEP, ls=":", label="chosen cut-off")
     ax[1].set(title="Winter residual analysis", xlabel="cut-off [Hz]", ylabel="RMS residual"); ax[1].legend(fontsize=8)
     ok = np.isfinite(raw)
@@ -110,7 +110,7 @@ def lap(lr, logged=None, title=None):
     ax[1].set(ylabel="g"); ax[1].legend(fontsize=8)
     ax[2].plot(lr.s, lr.state["roll_deg"], color=PURPLE, label="roll"); ax[2].plot(lr.s, lr.state["pitch_deg"], color=DEEP, label="pitch")
     ax[2].set(ylabel="deg"); ax[2].legend(fontsize=8)
-    for k, c in zip(("fo", "fi", "ro", "ri"), (DEEP, MID, PURPLE, GREY)):
+    for k, c in zip(("fo", "fi", "ro", "ri"), (DEEP, MID, PURPLE, GRAY)):
         ax[3].plot(lr.s, lr.state["Fz"][k], color=c, lw=1, label={"fo": "front outside", "fi": "front inside",
                                                                   "ro": "rear outside", "ri": "rear inside"}[k])
     ax[3].set(ylabel="Fz [N]", xlabel="distance [m]"); ax[3].legend(fontsize=7, ncol=4)
@@ -159,7 +159,7 @@ def suspension_summary(veh):
     st = veh.state(15.0, 0.0, ays)
     lltd = st["lt_front"] * veh.tf / (st["lt_front"] * veh.tf + st["lt_rear"] * veh.tr)
     ax[2].plot(ays / G0, lltd * 100, color=DEEP, label="front lateral load transfer share")
-    ax[2].axhline(veh.Kf / (veh.Kf + veh.Kr) * 100, color=GREY, ls="--", label="front roll-stiffness share")
+    ax[2].axhline(veh.Kf / (veh.Kf + veh.Kr) * 100, color=GRAY, ls="--", label="front roll-stiffness share")
     ax[2].set(xlabel="ay [g]", ylabel="%", title="load-transfer distribution"); ax[2].legend(fontsize=8)
     fig.tight_layout()
     return fig
@@ -167,7 +167,7 @@ def suspension_summary(veh):
 
 def kinematics(cfg, veh=None, roll_max=3.0):
     """Turn-relative camber of each wheel vs body roll (static camber + FVSA gain),
-    instant-centre geometry, and (if a Vehicle is given) the roll gradient."""
+    instant-center geometry, and (if a Vehicle is given) the roll gradient."""
     from . import kinematics as kin
     phi = np.linspace(0, roll_max, 31)
     fig, ax = plt.subplots(1, 3 if veh is not None else 2, figsize=(15 if veh is not None else 11, 3.8))
@@ -184,7 +184,7 @@ def kinematics(cfg, veh=None, roll_max=3.0):
         ax[1].plot(0, fv["rc_height"], "o", color=col, label=f"{axle} RC {fv['rc_height'] / 0.0254:.2f} in")
     ax[0].set(xlabel="body roll [deg]", ylabel="turn-relative camber [deg]  (− = leaning into turn)",
               title="camber vs roll"); ax[0].legend(fontsize=7)
-    ax[1].axhline(cfg.mass.cg_height, color=GREY, ls=":", label="CG")
+    ax[1].axhline(cfg.mass.cg_height, color=GRAY, ls=":", label="CG")
     ax[1].set(xlabel="lateral [m]", ylabel="height [m]", title="front-view swing arms (to scale)")
     ax[1].legend(fontsize=7)
     if veh is not None:
@@ -221,13 +221,13 @@ def sensitivity_tornado(sens, col="d_score_per_step"):
     return fig
 
 
-def optimisation_history(opt):
+def optimization_history(opt):
     h = np.array([(i, s - p) for i, (_, s, p) in enumerate(opt["history"])])
     fig, ax = plt.subplots(figsize=(8, 3.5))
     ax.plot(h[:, 0], h[:, 1], ".", color=MID, ms=3)
     ax.plot(h[:, 0], np.maximum.accumulate(h[:, 1]), color=DEEP, label="best so far")
-    ax.axhline(opt["base"]["score"], color=GREY, ls="--", label="baseline")
-    ax.set(xlabel="evaluation", ylabel="objective", title="setup optimisation"); ax.legend(fontsize=8)
+    ax.axhline(opt["base"]["score"], color=GRAY, ls="--", label="baseline")
+    ax.set(xlabel="evaluation", ylabel="objective", title="setup optimization"); ax.legend(fontsize=8)
     return fig
 
 
@@ -265,12 +265,12 @@ def hardpoint_views(cfg):
                 for v in Q.values():
                     a_.plot(v[i], v[j], "o", ms=2.5, color=col)
             y, x0 = side * w["half_track"] * 1000, w["x_offset"] * 1000
-            ax_rv[which].add_patch(plt.Rectangle((y - Wd / 2, 0), Wd, 2 * R, fill=False, color=GREY, lw=0.8))
-            ax_tv.add_patch(plt.Rectangle((x0 - R, y - Wd / 2), 2 * R, Wd, fill=False, color=GREY, lw=0.8))
+            ax_rv[which].add_patch(plt.Rectangle((y - Wd / 2, 0), Wd, 2 * R, fill=False, color=GRAY, lw=0.8))
+            ax_tv.add_patch(plt.Rectangle((x0 - R, y - Wd / 2), 2 * R, Wd, fill=False, color=GRAY, lw=0.8))
             if side == 1:
-                ax_sv.add_patch(plt.Circle((x0, R), R, fill=False, color=GREY, lw=0.8))
+                ax_sv.add_patch(plt.Circle((x0, R), R, fill=False, color=GRAY, lw=0.8))
         ax_rv[which].axhline(0, color="k", lw=0.8)
-        ax_rv[which].axvline(0, color=GREY, lw=0.6, ls=":")
+        ax_rv[which].axvline(0, color=GRAY, lw=0.6, ls=":")
         ax_rv[which].set(title=f"{which} suspension — rear view (looking forward, +y = left)",
                          aspect="equal", xlabel="y [mm]", ylabel="z [mm]", ylim=(-30, 2 * R + 40))
     ax_sv.set(title="side view (left, +x = forward)", aspect="equal", xlabel="x [mm]", ylabel="z [mm]")
@@ -283,7 +283,7 @@ def hardpoint_views(cfg):
 
 
 def kinematic_curves(veh):
-    """Camber, toe, roll-centre height and damper length vs wheel travel from the hardpoints."""
+    """Camber, toe, roll-center height and damper length vs wheel travel from the hardpoints."""
     fig, ax = plt.subplots(1, 4, figsize=(17, 3.8))
     for A, col, nm in ((veh.Af, DEEP, "front"), (veh.Ar, PURPLE, "rear")):
         if A.k is None:
@@ -296,7 +296,7 @@ def kinematic_curves(veh):
         ax[2].axvline(A.z_static * 1000, color=col, ls=":", lw=0.8)
     ax[0].set(title="camber change (body)", xlabel="wheel travel [mm] (+ bump)", ylabel="deg (+ top out)")
     ax[1].set(title="bump steer", xlabel="wheel travel [mm]", ylabel="toe [deg] (+ in)")
-    ax[2].set(title="roll-centre height", xlabel="wheel travel [mm]", ylabel="in")
+    ax[2].set(title="roll-center height", xlabel="wheel travel [mm]", ylabel="in")
     ax[3].set(title="damper length (slope = motion ratio)", xlabel="wheel travel [mm]", ylabel="mm")
     ax[0].legend(fontsize=8)
     fig.tight_layout()

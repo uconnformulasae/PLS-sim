@@ -2,10 +2,10 @@
 
 Car axes throughout: x rearward from the front axle, y to the driver's right, z up from the ground
 (the CFD's axes). ``to_car`` maps the frame CAD's axes (x across, y up, z forward, origin at the
-front axle centre on the ground) into them.
+front axle center on the ground) into them.
 
 Model
-  nodes     where tube centrelines end or meet. A tube ending on another tube's side splits it
+  nodes     where tube centerlines end or meet. A tube ending on another tube's side splits it
             there (coped joints); ends closer than ``tol`` are one welded node.
   elements  3-D Euler-Bernoulli beams (axial, torsion, bending about both axes), rigid joints.
   pickups   suspension chassis points: each is tied to the nearest point of the nearest tube
@@ -63,7 +63,7 @@ def _seg_closest(p, a, b):
 
 def register(tubes_car, pickups, search=0.3):
     """How well the pickups sit on the frame: best fore-aft / vertical shift of the pickups
-    (least squares on their distance to the nearest tube centreline) and each pickup's distance
+    (least squares on their distance to the nearest tube centerline) and each pickup's distance
     with no shift. A shift near zero and distances of a tab's length mean the frame CAD and the
     hard points share one datum."""
     from scipy.optimize import least_squares

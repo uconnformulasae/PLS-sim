@@ -25,8 +25,8 @@ mass:
   yaw_inertia: null                 # MISSING (transient only)
 
 geometry:
-  wheelbase: 1575 mm                 # CAD13: front to rear hub centres (62.0 in)
-  track_front: 1218 mm               # CAD13: 2 x the wheel centre plane (10x5 + 10x3 rim shells) at 608.8 mm (47.9 in)
+  wheelbase: 1575 mm                 # CAD13: front to rear hub centers (62.0 in)
+  track_front: 1218 mm               # CAD13: 2 x the wheel center plane (10x5 + 10x3 rim shells) at 608.8 mm (47.9 in)
   track_rear: 1167 mm                # CAD13: rear hub 25.4 mm further inboard than the front (45.9 in)
 
 tires:
@@ -43,7 +43,7 @@ tires:
   rim_diameter: 10 in               # bead seat; the tire is a 16.0 x 7.5-10
   rim_width: 8.0 in                  # CAD13: 5 in + 3 in shells; the CT-17 TTC fit (8 in rim run) matches this width
   rim_offset: null                   # MISSING
-  rim_mass: 2.23 kg                  # CAD13: shells 825 cm^3 x 2700 kg/m^3 (aluminium ASSUMED), centre/hardware not included
+  rim_mass: 2.23 kg                  # CAD13: shells 825 cm^3 x 2700 kg/m^3 (aluminum ASSUMED), center/hardware not included
   tire_spin_inertia: 0.133          # kg*m^2, binder (Hoosier 16.0x7.5-10, no rim)
   hub_rotor_inertia_front: 0.0103   # kg*m^2, ASSUMED: hub, bearings, rotor, nuts (the old 0.18 corner total less tire and rim)
   hub_rotor_inertia_rear: 0.0303    # kg*m^2, ASSUMED: as front, from the old 0.20 rear corner total
@@ -97,7 +97,7 @@ front:
   arb_torsion_length: 19.96 in      # B43
   arb_od: 12.7 mm                   # B43
   arb_id: 11.278 mm                 # B43
-  arb_wall: 0.028 in                # (OD - ID)/2: 1/2 x 0.028 tube; wins over arb_id (optimiser varies OD x wall)
+  arb_wall: 0.028 in                # (OD - ID)/2: 1/2 x 0.028 tube; wins over arb_id (optimizer varies OD x wall)
   arb_blade_width: null             # MISSING - with thickness, adds blade bending in series with the tube
   arb_blade_thickness: null         # MISSING (null = blades treated as rigid)
   arb_motion_ratio: null            # MISSING (blade-tip travel per wheel travel)
@@ -105,13 +105,13 @@ front:
   static_camber_deg: -1.25 deg      # N, B67
   static_toe_deg: 0.0 deg           # B67
   roll_center_height: 3.60 in        # CAD13: from the hardpoints below (91.3 mm)
-  fvsa_length: 53.8 in               # CAD13: front-view instant centre 1366 mm inboard of the contact patch
+  fvsa_length: 53.8 in               # CAD13: front-view instant center 1366 mm inboard of the contact patch
   caster_deg: 2.3 deg                # CAD13: ball joints 309 / 108 mm, UBJ 8 mm behind the LBJ
-  kpi_deg: 15.8 deg                  # CAD13: UBJ 487 mm, LBJ 544 mm from the centreline
-  scrub_radius: 35.0 mm              # CAD13: king-pin axis meets the ground 35.0 mm inboard of the wheel centre plane
+  kpi_deg: 15.8 deg                  # CAD13: UBJ 487 mm, LBJ 544 mm from the centerline
+  scrub_radius: 35.0 mm              # CAD13: king-pin axis meets the ground 35.0 mm inboard of the wheel center plane
   mechanical_trail: 8.2 mm           # CAD13: axis meets the ground 8.2 mm ahead of the contact patch
   svsa_length: 100 in               # B19, B22
-  hardpoints: {UBJ: [0.487, 0.3062], LBJ: [0.544, 0.1052], UI: [0.272, 0.2887], LI: [0.2505, 0.1277], CP: [0.6088, 0.0]} # CAD13: front view, m, height above ground (CAD y - 2.8 mm: wheel centre 206 mm, 8 in tire); UI/LI = mean of the front and rear legs
+  hardpoints: {UBJ: [0.487, 0.3062], LBJ: [0.544, 0.1052], UI: [0.272, 0.2887], LI: [0.2505, 0.1277], CP: [0.6088, 0.0]} # CAD13: front view, m, height above ground (CAD y - 2.8 mm: wheel center 206 mm, 8 in tire); UI/LI = mean of the front and rear legs
   ride_height: 2.75 in              # B49 AutoX (ground to front bulkhead)
   hardpoint_file: null               # no OptimumK export for CT-13; the front-view hardpoints above drive the kinematics
   use_hardpoint_rc: true            # hardpoints give 3.50 in; notes give 3.2 in -> see README
@@ -136,11 +136,11 @@ rear:
   damper_static_length: 7.34 in     # B22
   damping_ratio_bump: 0.90          # B67
   damping_ratio_rebound: 0.80       # B67
-  arb_blade_length: 4.230 in        # CAD, Rear Blade (unit added: without it 4.23 read as metres)
+  arb_blade_length: 4.230 in        # CAD, Rear Blade (unit added: without it 4.23 read as meters)
   arb_torsion_length: 18.46 in      # B43
   arb_od: 12.7 mm
   arb_id: 11.278 mm
-  arb_wall: 0.028 in                # (OD - ID)/2: 1/2 x 0.028 tube; wins over arb_id (optimiser varies OD x wall)
+  arb_wall: 0.028 in                # (OD - ID)/2: 1/2 x 0.028 tube; wins over arb_id (optimizer varies OD x wall)
   arb_blade_width: null             # MISSING - with thickness, adds blade bending in series with the tube
   arb_blade_thickness: null         # MISSING (null = blades treated as rigid)
   arb_motion_ratio: null            # MISSING
@@ -182,7 +182,7 @@ aero:
   calib_ClA: 1.987 m^2              # AB38 coast-down, wings on: CL 1.81 x 1.098 m^2  (3D CFD AB33: 1.844 -> 2.02)
   calib_CdA: 1.208 m^2              # AB38 coast-down: CD 1.10 x 1.098 m^2            (3D CFD AB33: 1.142 -> 1.25)
   calib_speed: 45 mph               # AB36-38 coast-down speed
-  calib_front_fraction: null        # centre of pressure of the downforce alone; null -> solved from the axle-load split
+  calib_front_fraction: null        # center of pressure of the downforce alone; null -> solved from the axle-load split
                                     # (was 0.562: AB8 34.29 in ahead of the rear axle / 61 in = 62.16 / 111 lbf)
   calib_front_axle_share: 0.534     # MEASURED (team, 2026-11): 53.4 % of the aero load on the front axle
   ClA_front: null                   # only used with model: constant
@@ -266,13 +266,13 @@ brakes:
   rear_pressure_offset: 0.84 bar
   # Front corner hardware, measured from Rotor_Corner_Assembly.SLDASM (tools/brake_corner.py):
   # 542-01-17IC rotor, 542-03-16IC pads, "Brake Calipers New", 6 floating buttons.
-  rotor_radius_front: 82.2 mm       # CAD effective radius = caliper piston axis (pad area centre is at 80.0 mm)
+  rotor_radius_front: 82.2 mm       # CAD effective radius = caliper piston axis (pad area center is at 80.0 mm)
   rotor_outer_radius_front: 101.6 mm  # CAD13: 301-01 Brake Rotor, 203.2 mm (8 in) OD, same part at the rear
   rotor_thickness_front: null        # MISSING: CAD part is 8.3 mm overall with its mounting; friction face not measured
   rotor_mass_front: 0.618            # kg, CAD13: 85.8 cm^3 x 7200 kg/m^3 (Gray Cast Iron, the part material)
   rotor_area_front: null             # not measured for CT-13
   pad_area_front: null               # MISSING: no pads in the CT-13 CAD
-  rotor_specific_heat: 460           # J/(kg*K), grey cast iron
+  rotor_specific_heat: 460           # J/(kg*K), gray cast iron
   rotor_heat_fraction: 0.90         # ASSUMED share of friction heat into the rotor
   rotor_emissivity: 0.55            # ASSUMED
   rotor_h0: null                    # convection h = h0 + h1 v^0.8; null -> 10 + 9 v^0.8 W/(m^2*K) (ASSUMED) until a
@@ -317,7 +317,7 @@ tire_dynamics:                      # tire deformation, slip dynamics, wheel spi
 events:
   accel_length: 75 m                # FSAE rules
   skidpad_radius: 9.125 m           # rules: 15.25 m inner dia + half the 3 m lane
-  skidpad_driven_radius: null        # no CT-13 GPS: the rules centre line is used
+  skidpad_driven_radius: null        # no CT-13 GPS: the rules center line is used
   autocross_track: null             # .csv or a logged run
   endurance_track: null
   endurance_distance: 22 km         # FSAE rules
@@ -335,7 +335,7 @@ adjust:                             # current trackside settings, relative to th
   pull_rod_rear: 0 mm
   wing_setting: null                # name in aero.settings once ClA/CdA per setting are known
 
-adjustability:                      # what the car can be set to (null = not recorded -> not optimised)
+adjustability:                      # what the car can be set to (null = not recorded -> not optimized)
   spring_rates: [150 lbf/in, 200 lbf/in, 250 lbf/in, 300 lbf/in, 350 lbf/in, 400 lbf/in]   # notes (unit CHECK)
   arb_blades: [1.755 in, 2.42 in, 3.14 in]   # B43-45
   arb_can_disconnect: false         # not recorded

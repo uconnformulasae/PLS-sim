@@ -66,7 +66,7 @@ class Engine:
     derate_start_temp: float = F(105.0, "", "ASSUMED", "degC")
     derate_per_degC: float = F(0.008, "", "ASSUMED", "1/K")
     overrun_fuel_cut: bool = F(True, "", "ASSUMED", "")
-    fuel_scale: float = F(1.0, "injected fuel / modelled fuel (fitted from the ECU fuel-flow channel)", "fit", "-")
+    fuel_scale: float = F(1.0, "injected fuel / modeled fuel (fitted from the ECU fuel-flow channel)", "fit", "-")
     intake_runner_length: float = F(0.1044, "", "PT19", "m")
     exhaust_primary_length: float = F(0.38, "", "ASSUMED", "m")
     intake_runner_ref: float = F(0.1044, "", "PT19", "m")
@@ -129,7 +129,7 @@ class FinalDrive:
     chain_tensile_strength: Optional[float] = F(None, "", "PT77", "N")
     chain_mass_per_m: float = F(0.85, "", "ASSUMED", "kg/m")
     chain_artic_coef: float = F(0.205, "", "ASSUMED", "-")
-    centre_distance: float = F(0.42, "", "ASSUMED", "m")
+    center_distance: float = F(0.42, "", "ASSUMED", "m")
     sprocket_inertia: float = F(0.010, "", "ASSUMED", "kg m^2")
 
 

@@ -128,7 +128,7 @@ def _to_si(std: str, values: np.ndarray, unit: str) -> np.ndarray:
         u = "km/h"
     f = _UNIT_FACTORS.get(u)
     if f is None:
-        raise ValueError(f"channel '{std}' has unrecognised unit '{unit}'; pass units in channel_map "
+        raise ValueError(f"channel '{std}' has unrecognized unit '{unit}'; pass units in channel_map "
                          "or convert before loading")
     return values * f
 
@@ -237,7 +237,7 @@ def load_ttc(path: str | Path):
 
     Needs columns for slip angle [deg], lateral force [N], normal load [N] and
     inclination angle [deg]; optional pressure [kPa] and slip ratio. Common TTC
-    names (SA, FY, FZ, IA, P, SL, FX) are recognised. Returns a dict of arrays
+    names (SA, FY, FZ, IA, P, SL, FX) are recognized. Returns a dict of arrays
     with FZ positive and sign conventions as logged.
     """
     import pandas as pd

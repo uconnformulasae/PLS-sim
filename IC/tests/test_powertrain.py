@@ -80,7 +80,7 @@ def test_diff_bias_limits():
 
 def test_diff_scalar_split_holds_the_lock_limit():
     """Time-domain split: once the inside tire saturates, the outside wheel gets no more than the plate pack can
-    hold (torque bias ratio), so the axle delivers less than asked; below saturation it matches the vectorised split."""
+    hold (torque bias ratio), so the axle delivers less than asked; below saturation it matches the vectorized split."""
     _, p = _car()
     d, r = fp.Differential(p), 0.2
     Fi, Fo, dT = d.split_scalar(3000.0, 300.0, 1600.0, 200.0, 1200.0, 0.08, r)

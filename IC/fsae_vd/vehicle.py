@@ -1,8 +1,8 @@
 """Quasi-steady-state four-wheel vehicle model.
 
-For any (v, ax, ay) the model computes, vectorised over arrays:
+For any (v, ax, ay) the model computes, vectorized over arrays:
   aerodynamic loads and drag; longitudinal load transfer; lateral load transfer
-  split into geometric (roll centres), elastic (roll-stiffness distribution) and
+  split into geometric (roll centers), elastic (roll-stiffness distribution) and
   unsprung parts; body roll; heave and pitch with anti-dive/lift/squat; camber
   of every wheel from static camber, roll, FVSA camber gain and steer (caster,
   KPI, Ackermann); tire grip per wheel with load sensitivity and camber;
@@ -140,7 +140,7 @@ class Vehicle:
             tf, tr = np.radians(self.toe_f), np.radians(self.toe_r)
             self.toe_drag_coef = cpl * (self.ff * tf ** 2 + (1 - self.ff) * tr ** 2)   # x total normal load
         elif abs(self.toe_f) > 1e-3 or abs(self.toe_r) > 1e-3:
-            self.warnings.append("toe: cornering stiffness unknown - toe scrub drag not modelled")
+            self.warnings.append("toe: cornering stiffness unknown - toe scrub drag not modeled")
         if c.tires.model != "mf61" and c.tires.k_gamma is not None and c.tires.k_gamma > 0.05:
             self.warnings.append(f"tires.k_gamma = {c.tires.k_gamma} per deg^2 removes {100 * c.tires.k_gamma:.0f}% of "
                                  "grip per degree^2 from the optimum camber - check the units (typical 0.002-0.02)")
@@ -181,7 +181,7 @@ class Vehicle:
                 kd = A.calib_CdA / float(st["aero"]["D"][0] / st["aero"]["q"][0]) if A.calib_CdA else 1.0
                 self.aero_model.scale(kl, kd)
                 # the measured balance at the measured speed, where the car has dropped and (with the CFD attitude
-                # map) the balance has moved: re-place the solved part's centre of pressure there
+                # map) the balance has moved: re-place the solved part's center of pressure there
                 dx = 0.0
                 if bal is not None:
                     F = float(st["aero"]["F"][0])
@@ -417,7 +417,7 @@ class Vehicle:
 
     def stability(self, st):
         """Stability of the car at a solved state, from the tires' cornering stiffness at their loads and camber: the aero
-        load and its balance shift (e.g. the centre of pressure jumping forward as the nose dives under braking) move
+        load and its balance shift (e.g. the center of pressure jumping forward as the nose dives under braking) move
         load between the axles and so their stiffness. Stability margin (b C_r - a C_f) / (L (C_f + C_r)): + = the
         neutral steer point behind the CG (stable, understeer). Understeer gradient m g (b / C_f - a / C_r) / L [rad
         per g]. Linear (small-slip) measures: at the friction limit they compare setups rather than predict a spin.

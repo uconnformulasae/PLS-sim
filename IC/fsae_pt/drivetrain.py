@@ -63,7 +63,7 @@ class Differential:
         return self.preload() + self.locking_coef(coast) * np.abs(np.asarray(t_in, float))
 
     def split(self, D, cap_i, cap_o, fz_i, fz_o, kappa_t, r):
-        """Drive force split for total rear drive D [N] (vectorised).
+        """Drive force split for total rear drive D [N] (vectorized).
 
         cap_*: peak longitudinal force of the inside/outside tire; kappa_t = track * |path curvature|
         (relative wheel-speed difference in the turn). Returns (F_inside, F_outside, feasible).
@@ -320,7 +320,7 @@ class Drivetrain:
 
     # ------------------------------------------------------------ shifting
     def optimal_shift_rpm(self, m, resist=lambda v: 0.0, coolant_temp=None):
-        """Upshift rpm per gear that maximises acceleration (crossing of the
+        """Upshift rpm per gear that maximizes acceleration (crossing of the
         acceleration curves incl. rotating inertia), capped at the rev limit."""
         rl = self.pt.engine.rev_limit
         out = []
@@ -345,9 +345,9 @@ class Drivetrain:
     def chain_tension(self, T_countershaft):
         return np.asarray(T_countershaft, float) / self.sprocket_pitch_radius(self.pt.final_drive.front_sprocket)
 
-    def chain_links(self, centre=None):
+    def chain_links(self, center=None):
         f = self.pt.final_drive
-        C = centre or f.centre_distance
+        C = center or f.center_distance
         p, z1, z2 = f.chain_pitch, f.front_sprocket, f.rear_sprocket
         n = 2 * C / p + (z1 + z2) / 2 + ((z2 - z1) / (2 * np.pi)) ** 2 * p / C
         return float(n)

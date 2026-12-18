@@ -138,7 +138,7 @@ display(pd.concat({n: AC.component_loads(r, S[n].turn)[["F", "F_ci", "D", "D_ci"
                    for n, r in results.items()}, names=["state"]).round(4))
 """)
 md("""
-**Per-run checks.** `max |div u|` is the continuity residual (should be ~1e-12 or less); `+/-` are 95 % statistical half-widths from batch means of the time history. The component loads are in lap-sim terms (coefficients = force / q): F downforce, D drag, F_front front-axle share incl. the drag moment, Fy side force toward the turn centre.
+**Per-run checks.** `max |div u|` is the continuity residual (should be ~1e-12 or less); `+/-` are 95 % statistical half-widths from batch means of the time history. The component loads are in lap-sim terms (coefficients = force / q): F downforce, D drag, F_front front-axle share incl. the drag moment, Fy side force toward the turn center.
 """)
 
 md("""
@@ -167,7 +167,7 @@ tr = AC.trust(fit, cfg); tr.to_csv(OUT / "cfd_trust.csv")
 display(tr[~tr.trusted])
 """)
 md("""
-* `ClA`, `CdA`, `x`, `z` are the CFD level, centre of pressure (from the front axle, + forward) and drag-line height; the baseline column shows the binder split *before* the coast-down scaling.
+* `ClA`, `CdA`, `x`, `z` are the CFD level, center of pressure (from the front axle, + forward) and drag-line height; the baseline column shows the binder split *before* the coast-down scaling.
 * `dClA_dh` [m²/m, + = more downforce lower], `dClA_dalpha` [m²/deg nose-down] are on top of the front wing's ground-effect curve; `yaw_loss_10deg` / `yaw_drag_10deg` are fractions at 10° local flow angle; `side_area` is CyA [m²/rad].
 * `induced_drag` is fitted from the drag change that comes with the downforce change in heave and pitch (kept at the baseline when the downforce barely moves).
 * **Resolved is not enough.** The second table lists sensitivities that are statistically resolved but not usable at this grid (`AC.trust`): a wing whose CFD downforce is far from the baseline is in a different flow state (the rear-wing flaps stall at quick / coarse), and the front wing's ride-height response needs the gap under it resolved by >= 4 cells. These keep their baseline value in `sensitivities` mode; they become usable at medium / fine grids.

@@ -263,7 +263,7 @@ md("## 7. Driveline — stage losses, differential, loads, wheel slip, transient
 code(r"""
 save(pp.stage_losses(veh, gear=2), "driveline_stage_losses")
 save(pp.lap_energy(lr_ax, veh), "driveline_lap_energy")
-save(pp.diff_behaviour(lr_ax, veh), "diff_behaviour_autocross")
+save(pp.diff_behavior(lr_ax, veh), "diff_behavior_autocross")
 save(pp.diff_lock_curves(ptc), "diff_lock_curves")
 save(pp.component_loads(lr_ax, veh), "component_loads_autocross")
 save(pp.wheel_slip(lr_ax), "wheel_slip_autocross")
@@ -379,7 +379,7 @@ for a, e in zip(ax, ("acceleration", "autocross", "endurance")):
     a.legend(fontsize=8)
 fig.tight_layout(); save(fig, "shift_rpm_study")
 """)
-md("### Driver strategy: lowest gear used after the launch\nThe optimiser drops to 1st in slow corners; the 2026 drivers held 2nd. Same car, both strategies:")
+md("### Driver strategy: lowest gear used after the launch\nThe optimizer drops to 1st in slow corners; the 2026 drivers held 2nd. Same car, both strategies:")
 code(r"""
 strat = sweep.study(cfg, ptc, {"pt.gearbox.lowest_running_gear": [1, 2]}, tracks)
 display(strat.round(3))
@@ -432,7 +432,7 @@ space = {"pt.final_drive.rear_sprocket": list(ptc.final_drive.rear_sprocket_opti
          "pt.differential.preload": [10, 20, 30, 45],
          "pt.differential.drive_ramp_deg": [30, 45, 60],
          "pt.gearbox.shift_rpm": [11500, 12500, None]}
-best = sweep.optimise_setup(cfg, ptc, tracks, space, events=("acceleration", "skidpad", "autocross"))
+best = sweep.optimize_setup(cfg, ptc, tracks, space, events=("acceleration", "skidpad", "autocross"))
 display(best.head(10).round(3))
 b = best.iloc[0]
 best_pt = ptc.copy()

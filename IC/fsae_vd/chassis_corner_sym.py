@@ -1,7 +1,7 @@
 """Corner-level multibody chassis as smooth CasADi equations (step 2 of the multibody lap simulation).
 
 ``chassis_sym.ChassisModel`` (step 1) is the lumped-axle transient model: axle springs and roll
-stiffnesses, fixed roll centres, linear camber gain and a fixed-relaxation lateral slip. This model
+stiffnesses, fixed roll centers, linear camber gain and a fixed-relaxation lateral slip. This model
 resolves each corner, so the load transfer comes out of the suspension instead of being imposed:
 
 Sprung mass ``ms`` (heave z + down, pitch theta + nose down, roll phi + right side down), about its
@@ -13,11 +13,11 @@ Per corner (fl, fr, rl, rr):
                      spring force at the wheel  (F_pre + k_spring (L0 - L(t))) * MR(t)
                      damper force  c(t_dot) MR(t)^2 t_dot  (bump / rebound blended smoothly)
                      anti-roll bar  K_arb / track^2 * (t_left - t_right)
-                     L(t), MR(t) = -dL/dt, camber(t), toe(t) and roll-centre height(t) are cubic
+                     L(t), MR(t) = -dL/dt, camber(t), toe(t) and roll-center height(t) are cubic
                      fits to the hardpoint linkage solution (``KinematicMaps``; falls back to the
                      config summary values when there is no hardpoint file)
     link forces      lateral: the tire's lateral force minus the unsprung inertia, acting at the
-                     roll-centre height, plus the jacking force -F_y h_rc(t) / y_i;
+                     roll-center height, plus the jacking force -F_y h_rc(t) / y_i;
                      longitudinal: anti-dive / anti-lift / anti-squat jacking (blended on
                      drive / brake torque), equal in total to ``Chassis``'s axle anti forces
     tire vertical    F_z(tire deflection) fitted to the measured load-deflection table
@@ -37,7 +37,7 @@ speed, adds the driveline's reflected inertia to the rear wheels and gives the p
 the fuel or the accumulator (``energy_rate``). Algebraic z: ax, ay (only the small unsprung-inertia
 terms need them). States x: see ``X_NAMES``.
 
-Not modelled (yet): tire temperature (fixed grip factor and pressure at ``tire_temp_C``), track
+Not modeled (yet): tire temperature (fixed grip factor and pressure at ``tire_temp_C``), track
 change / scrub velocity, compliance steer, anti variation with travel, Ackermann, DRS, crosswind,
 road bumps, crests and dips (the road is a plane tilted by the local grade and banking); gear shifts
 (continuous best gear), diff locking torque.
@@ -122,7 +122,7 @@ def _poly(c, t):
 # =========================================================================== kinematic maps
 class KinematicMaps:
     """Cubic fits versus wheel travel t [m, + bump, relative to static ride] for one axle:
-    camber change [deg, + top outboard], toe [deg, + toe-in], roll-centre height [m] and damper
+    camber change [deg, + top outboard], toe [deg, + toe-in], roll-center height [m] and damper
     length [m] (motion ratio = -dL/dt). Built from ``vehicle.AxleModel`` so the hardpoint linkage
     solution (or the config summary values) is used exactly as in the quasi-steady model."""
 
@@ -283,8 +283,8 @@ class CornerChassisModel:
                                    lean, util, vxw, vyw, ...) plus s_dot, downforce, drag and the
                                    powertrain channels (omega_axle, T_drive, T_drive_max/min, P_source)
         h_path(x, u, z, kappa)  -> [T_drive - T_max, T_min - T_drive]  (<= 0 when within the powertrain)
-        energy_rate(x, u, z, kappa) -> (P_source [W], dE/ds [J/m]) fuel or accumulator energy per metre
-    ``kappa`` is the centreline curvature [1/m, + left]. These are on a flat road with grip 1; each
+        energy_rate(x, u, z, kappa) -> (P_source [W], dE/ds [J/m]) fuel or accumulator energy per meter
+    ``kappa`` is the centerline curvature [1/m, + left]. These are on a flat road with grip 1; each
     has a ``<name>_road(x, u, z, kappa, road)`` twin with ``road`` = (grade dz/ds, bank [rad, + left
     edge lower], surface grip multiplier) at the current s (``chassis_sym.road_gravity``)."""
 
@@ -299,7 +299,7 @@ class CornerChassisModel:
         ``powertrain``: a ``powertrain_sym.PowertrainSym``, "auto" (built from the vehicle type:
         fsae_vd simple powertrain, fsae_pt IC car or fsae_ev EV) or None (no drive limit, no
         driveline inertia). ``saturate_drive``: the dynamics use the drive torque smoothly clipped
-        to [T_min, T_max] (a forward simulation can never exceed the powertrain); an optimiser may
+        to [T_min, T_max] (a forward simulation can never exceed the powertrain); an optimizer may
         instead set False and impose ``h_path(...) <= 0`` as a constraint.
 
         ``driveline``: "rigid" (the halfshafts are rigid: each rear wheel carries half the reflected driveline

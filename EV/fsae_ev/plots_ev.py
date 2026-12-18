@@ -1,7 +1,7 @@
 """EV figures. Every function returns a matplotlib Figure.
 
-Same conventions as fsae_pt.plots_pt: categorical colours in fixed order, one-hue ramps for
-magnitudes, one y-scale per axes (two measures are two panels), what-limits-the-car colours
+Same conventions as fsae_pt.plots_pt: categorical colors in fixed order, one-hue ramps for
+magnitudes, one y-scale per axes (two measures are two panels), what-limits-the-car colors
 shared between the trace band and the track map.
 """
 from __future__ import annotations
@@ -28,7 +28,7 @@ def _banner(fig, note):
 
 
 def _limit_band(ax, lr, frac=0.045):
-    """Thin strip along the bottom of an axes, coloured by what limits the car."""
+    """Thin strip along the bottom of an axes, colored by what limits the car."""
     y0, y1 = ax.get_ylim()
     h = (y1 - y0) * frac
     idx = np.array([LIMITS.index(c) if c in LIMITS else len(LIMITS) - 1 for c in lr.limit])
@@ -138,7 +138,7 @@ def lap_trace(lr, title=None, note=None):
 
 
 def track_maps(lr, note=None):
-    """Track coloured by what limits the car, by speed and by accumulator power."""
+    """Track colored by what limits the car, by speed and by accumulator power."""
     if lr.track.x is None:
         return None
     x, y = lr.track.x, lr.track.y

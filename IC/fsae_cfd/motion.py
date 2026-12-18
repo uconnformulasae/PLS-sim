@@ -2,7 +2,7 @@
 
 The flow is solved in the car's frame. For straight running that frame is inertial and the
 air simply streams past. In a steady corner the frame rotates with the car at the yaw rate
-Omega = V / R about the turn centre, so the solver adds Coriolis and centrifugal forces and
+Omega = V / R about the turn center, so the solver adds Coriolis and centrifugal forces and
 the far-field air velocity varies across the box (w = wind - V_frame(x), with V_frame(x) the
 velocity of a car-fixed point at x). The ground moves under the car at -V_frame(x), and each
 wheel spins so its contact patch has zero velocity relative to the road.
@@ -10,7 +10,7 @@ wheel spins so its contact patch has zero velocity relative to the road.
 Car axes: x rearward, y to the driver's right, z up; origin at the front axle on the ground.
 Sign conventions (ISO 8855 meanings):
     sideslip_deg  beta > 0: the CG velocity points to the left of the nose
-    corner_radius R > 0: left turn (yaw rate > 0, turn centre on the driver's left)
+    corner_radius R > 0: left turn (yaw rate > 0, turn center on the driver's left)
     wind_from_deg 0 = head wind, 90 = wind from the driver's right
 """
 from __future__ import annotations
@@ -40,14 +40,14 @@ class Atmosphere:
     def temperature_k(self):
         return self.temperature_c + 273.15
 
-    def vapour_pressure(self):
+    def vapor_pressure(self):
         T = self.temperature_c
         p_sat = 611.21 * np.exp((18.678 - T / 234.5) * (T / (257.14 + T)))   # Buck (1996)
         return self.relative_humidity * p_sat
 
     @property
     def density(self):
-        pv = self.vapour_pressure()
+        pv = self.vapor_pressure()
         return (self.pressure_pa - pv) / (R_DRY * self.temperature_k) + pv / (R_VAP * self.temperature_k)
 
     @property
@@ -118,8 +118,8 @@ class VehicleMotion:
     def ground_velocity(self, P):
         return -self.frame_velocity(P)
 
-    def rotation_centre(self):
-        """Turn centre (x, y) in car axes (None when straight)."""
+    def rotation_center(self):
+        """Turn center (x, y) in car axes (None when straight)."""
         om = self.yaw_rate
         if om == 0:
             return None
@@ -157,11 +157,11 @@ class VehicleMotion:
         sl, sr = self.steer_angles()
         return Attitude(self.dz_front, self.dz_rear, self.roll_deg, sl, sr)
 
-    def wheel_spin(self, centre, axis, radius):
+    def wheel_spin(self, center, axis, radius):
         """Spin vector of a rolling wheel (car frame): contact patch moves with the ground."""
-        centre = np.asarray(centre, float)
+        center = np.asarray(center, float)
         a = np.asarray(axis, float) / np.linalg.norm(axis)
-        contact = centre - np.array([0.0, 0.0, radius])
+        contact = center - np.array([0.0, 0.0, radius])
         vg = self.ground_velocity(contact)
         heading = np.cross(a, [0.0, 0.0, 1.0])           # rearward direction of the wheel plane
         om = -np.dot(vg, heading) / radius

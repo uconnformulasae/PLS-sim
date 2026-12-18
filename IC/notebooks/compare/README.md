@@ -7,7 +7,7 @@ different A-arm layouts, four spring sets or five aero packages, side by side ag
 |---|---|---|
 | `00_all_subsystems` | every value below in one panel, to mix changes across subsystems; additivity check | all of them |
 | `01_mass_cg` | Mass, CG, wheelbase and track | mass, CG, handling numbers, roll over the lap |
-| `02_suspension_geometry_a_arms` | Suspension geometry: A-arms, hard points, upright | roll centre, camber gain, bump steer, KPI, caster, scrub, trail, anti, motion ratio; curves over travel; drawing of the best vs as built; link loads; checks |
+| `02_suspension_geometry_a_arms` | Suspension geometry: A-arms, hard points, upright | roll center, camber gain, bump steer, KPI, caster, scrub, trail, anti, motion ratio; curves over travel; drawing of the best vs as built; link loads; checks |
 | `03_rods_rockers` | Pull / push rods and rockers | motion ratio and wheel rate over travel, damper travel, rod / damper forces; checks |
 | `04_springs_dampers_arb` | Springs, dampers, anti-roll bars, anti geometry | wheel / ride rates, ride frequency, roll stiffness and split, roll gradient, understeer gradient |
 | `05_suspension_tubes_materials` | Suspension tubes, materials, upright mass | link and unsprung masses, peak link forces, checks |
@@ -46,7 +46,7 @@ Results of each run go to `results/compare_*/<date_time>/`.
 `fsae_compare/lap_effect.csv` (made by `python tools/audit_lap_effect.py`, ~40 min) records, for every value of both
 configs, whether a 10 % nudge on the car as built changed any event time or score. The panels mark the ones that did not
 with ⚠: dampers, brake hardware, tire temperature and carcass values, steering hardware, values the hard-point files
-override (the rocker, motion ratio, roll centre and anti values in the config), and cooling (until the coolant passes the
+override (the rocker, motion ratio, roll center and anti values in the config), and cooling (until the coolant passes the
 derate temperature). Re-run the audit when the model changes.
 
 ## Regenerating

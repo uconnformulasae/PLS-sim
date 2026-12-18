@@ -13,7 +13,7 @@ flat-road GGV with every tire force scaled by f: lateral limit f ay_max(v), long
 f a_GGV(v, ay_tire / f) (resistance taken out before scaling). The power limit is not scaled
 (it is taken from the powertrain separately), and gravity is added to whichever branch limits.
 The road is a plane tilted by the local grade and banking: crests and dips, and the different
-load transfer on a slope, are not modelled; ``state`` (loads, roll, pitch) is evaluated at the
+load transfer on a slope, are not modeled; ``state`` (loads, roll, pitch) is evaluated at the
 tire accelerations with the flat-road weight. A flat track with grip 1 takes the original path
 unchanged.
 """
@@ -61,7 +61,7 @@ class LapResult:
         for k, n in (("aero_front", "aero_front_N"), ("aero_rear", "aero_rear_N"), ("drag", "drag_N"), ("beta_deg", "beta_deg")):
             if k in st:
                 d[n] = np.broadcast_to(np.asarray(st[k], float), np.shape(self.s))
-        # aero balance, its shift from the static attitude (braking pitch, heave), lateral centre of pressure,
+        # aero balance, its shift from the static attitude (braking pitch, heave), lateral center of pressure,
         # and the stability the tires give at their loads (fsae_vd.vehicle.state)
         for k, n, f in (("aero_balance", "aero_balance_pct", 100.0), ("aero_balance_shift", "aero_balance_shift_pts", 100.0),
                         ("aero_cop_y", "aero_cop_y_mm", 1e3), ("stability_margin", "stability_margin_pct", 100.0),
@@ -315,7 +315,7 @@ def run_events(cfg: CarConfig, tracks: dict | None = None, ggv: GGV | None = Non
             times[e] = first.time + (n - 1) * fly.time
             laps[e] = fly
             laps["endurance_energy_J"] = first.energy_J + (n - 1) * fly.energy_J
-            notes.append(f"endurance: {n} laps of {tr.length:.0f} m (driver change not modelled)")
+            notes.append(f"endurance: {n} laps of {tr.length:.0f} m (driver change not modeled)")
     pts = {}
     for e, t in times.items():
         tmin = getattr(ev, f"tmin_{'accel' if e == 'acceleration' else e}")

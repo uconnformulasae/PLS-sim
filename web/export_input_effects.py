@@ -3,7 +3,7 @@
 
 Every config field is editable on the website, but the lap model does not read all of them. This tool changes each
 input of each car, one at a time, runs the car through the website's own bridge (bridge/lapsim_web.py, the same code
-the browser runs) and records what moved. The site greys out or hides inputs by what it finds.
+the browser runs) and records what moved. The site grays out or hides inputs by what it finds.
 
     python export_input_effects.py                    # both cars, writes ../../PLS/assets/data/input_effects.json
     python export_input_effects.py --car ic --jobs 4  # one car, four processes

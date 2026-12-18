@@ -205,7 +205,7 @@ class TireStructure:
         e_break = s_mag * 2 * a * lam                             # adhesion deflection grows from the leading edge
         nx = np.where(s_mag > 1e-12, np.abs(sx) / np.maximum(s_mag, 1e-12), 1.0)
         ny = np.where(s_mag > 1e-12, np.abs(sy) / np.maximum(s_mag, 1e-12), 0.0)
-        # sliding zone: friction limit mu q(xi) / c, q parabolic with peak 3Fz/(4a) at the centre
+        # sliding zone: friction limit mu q(xi) / c, q parabolic with peak 3Fz/(4a) at the center
         xi_s = 2 * a * lam
         xi_pk = np.maximum(xi_s, a)                               # max of the parabola inside the slide zone
         q = 3 * fz / (4 * a) * (1 - ((a - xi_pk) / a) ** 2)
@@ -222,7 +222,7 @@ class TireStructure:
         sx = kappa / (1 + kappa)
         sy = math.tan(float(np.clip(alpha, -1.3, 1.3))) / (1 + kappa)
         x = np.linspace(a, -a, n)                                 # leading edge first
-        xi = a - x                                                # distance travelled in the patch
+        xi = a - x                                                # distance traveled in the patch
         cpx, cpy = Ck / (2 * a * a), Ca / (2 * a * a)
         ex, ey = sx * xi, sy * xi                                 # adhesion: deflection grows linearly (sign = force sign)
         q = 3 * fz / (4 * a) * np.clip(1 - (x / a) ** 2, 0, None)
@@ -300,8 +300,8 @@ V_CAMBER = 1.0   # m/s: camber thrust builds up with rolling (none at standstill
 class SteadyForces:
     """Combined-slip forces of the configured steady tire model at a slip state (fast scalar path).
 
-    simple tire ('pacejka_simple'): normalised-slip similarity method. Each direction has its own
-    stiffness (C_alpha, C_kappa) and peak (mu_y Fz, mu_x Fz); the combined normalised slip runs
+    simple tire ('pacejka_simple'): normalized-slip similarity method. Each direction has its own
+    stiffness (C_alpha, C_kappa) and peak (mu_y Fz, mu_x Fz); the combined normalized slip runs
     through one Magic-Formula shape, so the force never exceeds the friction ellipse and pure
     lateral slip gives exactly tire.Tire.fy. Past the peak the force falls smoothly to
     sliding_friction_ratio of the peak (locked-wheel friction).
@@ -449,7 +449,7 @@ class CornerTire:
     def rates(self, ux, uy, w, vx, vy, fz, lean_deg, T_drive, T_brake, ideal_abs=False, ideal_tc=True):
         """Time derivatives (du_x, du_y, dw) and the corner outputs for the current state.
 
-        vx, vy: wheel-centre velocity in the wheel frame [m/s]; lean_deg: top of the wheel toward
+        vx, vy: wheel-center velocity in the wheel frame [m/s]; lean_deg: top of the wheel toward
         +y [deg] (turned into turn-relative camber from the force direction). ideal_abs / ideal_tc
         cap brake / drive torque just below what the tire can carry (driver modulation)."""
         p = self.p
@@ -576,7 +576,7 @@ def lap_tire_channels(veh, lap, n_laps=1, thermal=True) -> pd.DataFrame:
         else:
             Ck = c.tire_dynamics.slip_stiffness_per_load * fz
             Ca = c.tires.cornering_stiffness_per_load * fz
-        # brush inverse: utilisation u -> combined theoretical slip
+        # brush inverse: utilization u -> combined theoretical slip
         fxn, fyn = Fx / np.maximum(Dx, 1.0), Fy / np.maximum(Dy, 1.0)
         u = np.clip(np.hypot(fxn, fyn), 0.0, 0.999)
         psi = 1.0 - (1.0 - u) ** (1 / 3)
@@ -673,7 +673,7 @@ def _series(src, name):
 
 
 def _pressure_source(pressure, cfg, p_max, ramp, t_apply):
-    """Normalise the pressure input to a function t -> (p_front, p_rear) [Pa]."""
+    """Normalize the pressure input to a function t -> (p_front, p_rear) [Pa]."""
     br = cfg.brakes
 
     def rear_of(pf):

@@ -39,7 +39,7 @@ PENALTY_GROUPS = ("wheels", "suspension")
 class DomainSpec:
     upstream: float = 6.0       # m ahead of the car's front
     downstream: float = 12.0    # m behind the car's tail
-    half_width: float = 5.0     # m to each side of the centreline
+    half_width: float = 5.0     # m to each side of the centerline
     height: float = 5.0         # m
     wake_length: float = 2.0    # m of wake behind the tail kept at 1.5 h
     ratio: float = 1.10         # cell growth rate away from the refined region
@@ -144,7 +144,7 @@ class CarCase:
         for i, p in enumerate(parts):
             wd = self.geom.wheels.get(p.name)
             if wd is not None and self.rotating_wheels and wd["rotating"]:
-                spins[i] = (wd["centre"], m.wheel_spin(wd["centre"], wd["axis"], wd["radius"]))
+                spins[i] = (wd["center"], m.wheel_spin(wd["center"], wd["axis"], wd["radius"]))
         self.wheel_spins = {names[i]: s[1] for i, s in spins.items()}
 
         def velocity_fn(P, L):
@@ -191,10 +191,10 @@ class CarCase:
             bc.set("ylo", "symmetry")
         bc.set("zlo", "wall", gv)
         self.bc = bc
-        rc = m.rotation_centre()
+        rc = m.rotation_center()
         self.solver = Solver(self.grid, self.atm.kinematic_viscosity, bc, rho=self.atm.density,
                              limiter=self.limiter, sgs="vreman", ib=self.ib, porous=self.porous,
-                             omega=m.yaw_rate, rot_centre=(rc[0], rc[1]) if rc is not None else (0.0, 0.0),
+                             omega=m.yaw_rate, rot_center=(rc[0], rc[1]) if rc is not None else (0.0, 0.0),
                              moment_ref=(0.0, 0.0, 0.0))
         self.solver.initialize(fs)
         self.timings["build_s"] = time.perf_counter() - t0

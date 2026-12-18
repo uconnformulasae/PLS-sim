@@ -9,7 +9,7 @@
                         (F = m_eq a + drag + rolling, back through the driveline)
 * ``fit_engine``        VE table + indicated efficiency fitted to torque AND MAP
 * ``fit_thermal``       cooling parameters fitted to the logged coolant trace
-* ``fuel_check``        logged vs modelled fuel use
+* ``fuel_check``        logged vs modeled fuel use
 * ``logged_lap``        speed / rpm / gear / throttle vs distance for comparison plots
 """
 from __future__ import annotations
@@ -197,7 +197,7 @@ def identify_gearing(logs: dict, pt: PTConfig, tire_radius: float):
     """Gear-channel offset, overall ratio per gear, implied front sprocket and rolling radius.
 
     For every steady sample rpm / v = overall_ratio * 60 / (2 pi r_eff). The ratio steps between
-    neighbouring logged gears don't depend on r_eff or the sprockets, so they identify which
+    neighboring logged gears don't depend on r_eff or the sprockets, so they identify which
     real gear each logged number is (offset). The overall ratios then give the final drive
     * (r / r_eff); with the rear sprocket known the front sprocket is the nearest integer."""
     rows = []
@@ -458,7 +458,7 @@ def fit_engine(pt: PTConfig, pts: pd.DataFrame, w_map=1.0, smooth=0.6, prior_w=0
     pt.engine.fmep_a, pt.engine.fmep_b, pt.engine.fmep_c = fa * r.x[nv + 2], fb * r.x[nv + 2], fc * r.x[nv + 2]
     pt.engine.fuel_scale = 1.0
     e = Engine(pt)
-    # injector flow correction: logged fuel flow (S8 l/s) vs modelled at the same WOT rpm
+    # injector flow correction: logged fuel flow (S8 l/s) vs modeled at the same WOT rpm
     if fuel_from_log and pts["fuel_rate_lps"].notna().sum() > 50:
         ff = pts.dropna(subset=["fuel_rate_lps"])
         model_f = e.wot(ff["rpm"].to_numpy())["m_fuel"] / pt.engine.fuel_scale
@@ -506,7 +506,7 @@ def calibrate_driveline_to_hub(pt: PTConfig, tire_radius, gear=4):
 
 
 def track_torque_factor(pts: pd.DataFrame, veh, rpm_min=8000):
-    """Logged crank torque (from F = m_eq a + R with the configured drag) / modelled WOT torque at
+    """Logged crank torque (from F = m_eq a + R with the configured drag) / modeled WOT torque at
     the track ambient: how much of the dyno engine the car delivered on track. Robust median."""
     d = pts[pts["rpm"] > rpm_min]
     model = veh.engine.torque_wot(d["rpm"].to_numpy()) / max(veh.ptc.engine.torque_scale, 1e-9)

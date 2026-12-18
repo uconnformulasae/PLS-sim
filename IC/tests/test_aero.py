@@ -68,7 +68,7 @@ def test_attitude_sensitivities(cfg, veh):
     assert g[0] < g[1] and g[2] < g[1]
 
 
-def test_constant_model_matches_old_behaviour(cfg):
+def test_constant_model_matches_old_behavior(cfg):
     c = cfg.copy()
     c.aero.model = "constant"
     c.aero.CdA = 1.2

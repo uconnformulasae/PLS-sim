@@ -13,7 +13,7 @@ the config's ``cad`` block is
        tube   hollow round tube -> closed cylinder on its axis
        shell  open bodywork skin (nose cone, body panel) -> closed solid: its outline at stations
               along the car, each closed across the open side
-  3. mirrored about the car centreline where the export is one half (``mirror``).
+  3. mirrored about the car centerline where the export is one half (``mirror``).
 
 Fasteners, spars, inserts and bungs inside the skins are simply not listed.
 """
@@ -135,7 +135,7 @@ def _resample(p, n):
 def solid_from_skin(mesh: M.TriMesh, axis: int = 1, name=None, n_stations: int = 7, n_pts: int = 240,
                     tol: float = 2e-4):
     """Closed solid from a hollow wing skin whose span runs along ``axis``: the outer section,
-    extruded when it is the same along the span (within ``tol`` metres), otherwise lofted through
+    extruded when it is the same along the span (within ``tol`` meters), otherwise lofted through
     ``n_stations`` sections. Ends trimmed obliquely (to a canted endplate) are squared off at the
     skin's full span. Returns (mesh, section polygon at mid-span in the other two axes)."""
     name = name or mesh.name
@@ -293,7 +293,7 @@ def solid_from_shell(mesh: M.TriMesh, axis: int = 0, name=None, n_stations: int 
     if len(rings) < 2:
         raise ValueError(f"CAD shell '{name or mesh.name}': fewer than two usable sections along axis {axis}")
 
-    def tip(ring, x_end):                    # the skin's own end, on the end section's centre
+    def tip(ring, x_end):                    # the skin's own end, on the end section's center
         c = ring.mean(axis=0)
         c[axis] = x_end
         return c
@@ -336,7 +336,7 @@ def load_assembly(spec: dict, folder):
         m.vertices = m.vertices @ R.T
         raw[p["name"]] = m
     t = anchor_shift(raw, spec.get("anchor"))
-    if spec.get("origin") is not None:                   # CAD modelled in the car's own datum: place its origin
+    if spec.get("origin") is not None:                   # CAD modeled in the car's own datum: place its origin
         t = t + np.asarray(spec["origin"], float)
     group = spec["group"]
     mirror = spec.get("mirror", False)

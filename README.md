@@ -50,7 +50,7 @@ The repository is public, so these stay on the team's machines (same folder name
 
 | folder | what |
 |---|---|
-| `IC/data/ttc/` | raw TTC Round 8 data (the TTC licence forbids redistribution). Only the fitted tire files are committed: `ct17_43075_LC0_rim8_mf61.tir` (8 in rim, baseline), `ct17_43075_LC0_rim7_mf61.tir` (7 in rim, same fit bounds) and `ct17_43075_LC0_mf61.tir` (original 7 in rim fit). |
+| `IC/data/ttc/` | raw TTC Round 8 data (the TTC license forbids redistribution). Only the fitted tire files are committed: `ct17_43075_LC0_rim8_mf61.tir` (8 in rim, baseline), `ct17_43075_LC0_rim7_mf61.tir` (7 in rim, same fit bounds) and `ct17_43075_LC0_mf61.tir` (original 7 in rim fit). |
 | `IC/data/logs/` | AiM `.xrk` logs (Michigan 2026 in the folder, older CT16 logs in `other/`) |
 | `IC/data/cad/` | SolidWorks parts and the wing STLs (see `IC/data/cad/README.md`) |
 | `*/results/` | output of every notebook and tool run |

@@ -431,7 +431,7 @@ def add_uniform_force(r, g):
 # ============================================================================ immersed boundary
 @njit(parallel=True, cache=True)
 def ib_cells(u, v, w, idx, chi, us, acc, weight):
-    """Implicit penalisation u <- u + chi (u_s - u); acc += weight * (velocity change)."""
+    """Implicit penalization u <- u + chi (u_s - u); acc += weight * (velocity change)."""
     n = idx.shape[0]
     for m in prange(n):
         I = idx[m, 0] + 2
@@ -506,7 +506,7 @@ def wall_model(u, v, w, idx, nrm, dist, area, us, chi, base, frac, yprobe, nu, d
     """Wall-stress model on the immersed surface: in the first fluid layer, a tangential
     sink tau_w / rho per unit area (area = surface area per cell volume). u_tau comes from
     Spalding's law applied to the velocity at a probe one normal spacing further out (wall
-    distance yprobe), which the penalisation does not damp. Applied after the convective
+    distance yprobe), which the penalization does not damp. Applied after the convective
     update; limited so it can never reverse the tangential velocity."""
     n = idx.shape[0]
     for m in prange(n):
@@ -881,7 +881,7 @@ def base_ghosts_scalar(q, base):
 
 @njit(parallel=True, cache=True)
 def ib_cells_slip(u, v, w, idx, chi, us, nrm, acc, weight):
-    """Penalisation for wall-modelled flow: fully solid cells (chi = 1) take the body velocity;
+    """Penalization for wall-modeled flow: fully solid cells (chi = 1) take the body velocity;
     cells straddling the surface only lose the wall-normal relative velocity (no penetration),
     their tangential velocity is left to the wall-stress model."""
     n = idx.shape[0]

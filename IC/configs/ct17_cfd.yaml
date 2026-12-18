@@ -1,7 +1,7 @@
 # =====================================================================
 #  UConn FSAE CT17 (CT-17IC) - full-car CFD geometry and reference data
 #  Car axes: x rearward from the front axle, y to the driver's right, z up from the ground.
-#  SI units (metres, degrees where named _deg). Source tags as in ct17_baseline.yaml:
+#  SI units (meters, degrees where named _deg). Source tags as in ct17_baseline.yaml:
 #    B<n> design binder page, AB<n> aero binder slide, PT<n> powertrain binder,
 #    RENDER scaled from the AB8 side-view render, PHOTO read from the 2026 team photos (front and
 #    front-3/4 views of car 61; scaled from the 16 in tires), CAD from the SolidWorks STL exports in
@@ -57,7 +57,7 @@ sidepods:                     # PHOTO: one sidepod, on the driver's LEFT (radiat
   - name: sidepod_l           #   (engine, intake and exhaust exposed behind the cockpit). Size ASSUMED
     side: left                #   (front view: inlet top ~0.47 m, ~0.25 m wide behind the front-wing cascade)
     x: [0.35, 1.15]
-    y_centre: -0.435
+    y_center: -0.435
     half_width: 0.150
     z: [0.105, 0.470]
     duct: true                # open front and rear; radiator inside
@@ -70,9 +70,9 @@ radiator:                     # PT: Mishimoto MMPS-YXR700-08, core 0.30 x 0.25 m
   k_loss: 10.0                # ASSUMED loss coefficient on core face velocity -> duct ratio ~0.30 (cooling.duct_ratio)
 
 driver:                       # ASSUMED 95th-percentile template seated position; helmet kept under the CAD main hoop (top 1.106 at x 0.94)
-  helmet_centre: [0.80, 0.0, 0.920]
+  helmet_center: [0.80, 0.0, 0.920]
   helmet_radius: 0.135
-  torso_centre: [0.86, 0.0, 0.70]
+  torso_center: [0.86, 0.0, 0.70]
   torso_radii: [0.14, 0.21, 0.22]
 
 roll_hoop:                    # fallback only: with frame.enabled the hoops are the CAD tubes below
@@ -86,7 +86,7 @@ frame:                        # A13-17IC Spaceframe: every tube as a closed cyli
   enabled: true               #   tube list: python tools/frame.py tubes "data/cad/A13-17IC Spaceframe.SLDPRT"
   tubes: ../data/frame/ct17_spaceframe_tubes.csv
   axes: ["-z", "-x", "+y"]    # CAD: x across, y up, z forward
-  origin: [0.0, 0.0, 0.0]     # CAD origin = front axle centre on the ground: the 18 chassis pickups of the suspension
+  origin: [0.0, 0.0, 0.0]     # CAD origin = front axle center on the ground: the 18 chassis pickups of the suspension
   group: frame                #   hard points (data/hardpoints) lie 6-49 mm from a tube with no shift (python tools/frame.py register)
   replaces_roll_hoop: true
 
@@ -98,7 +98,7 @@ front_wing:                   # THREE elements on the car: F1 + F2 + F3 (TEAM, 2
   span: 1.3840                # CAD: 54.5 in between the outer endplates (= the front tires' outer faces)
   ground_clearance: 0.1154    # main plane lowest point: MEASURED 3.75 in to the wing's lowest edge + 20.1 mm (CAD)
   main_le_x: -0.895           # ASSUMED; FSAE limit 700 mm ahead of the front tires (-0.903 m)
-  sections:                   # PHOTO spanwise layout, each side (y from the centreline):
+  sections:                   # PHOTO spanwise layout, each side (y from the centerline):
     - {y: [0.0, 0.17], elements: 1}       # under the nose: main plane only
     - {y: [0.17, 0.50], elements: 3}      # nose to the front tires' inner faces: F1 + F2 + F3
     - {y: [0.50, 0.6604], elements: 2}    # ahead of the front tires: main plane + first flap, kept low
@@ -136,14 +136,14 @@ cad:                          # SolidWorks assemblies saved as STL (one file per
   enabled: true
   folder: "../data/cad/Aerodynamic Elements"
   assemblies:
-    - group: front_wing       # A61-17IC: the driver's-right half, mirrored about the centreline
+    - group: front_wing       # A61-17IC: the driver's-right half, mirrored about the centerline
       replaces: front_wing
       prefix: "A61-17IC Front Wing Assembly - "
       scale: 0.001
       axes: ["-z", "-x", "+y"]            # car x, y, z from the assembly's axes (span x, up y, forward z)
       anchor:
         x: [min, -0.895]                  # ASSUMED foremost point (rule limit 700 mm ahead of the front tires = -0.903) - MEASURE
-        y: [min, 0.0, front_wing_el0]     # main plane's inboard end on the centreline
+        y: [min, 0.0, front_wing_el0]     # main plane's inboard end on the centerline
         z: [min, 0.09525]                 # MEASURED 3.75 in ground clearance, taken at the wing's lowest edge (endplates)
       mirror: all
       parts:                              # skin = hollow carbon skin, made solid from its outer section
@@ -180,7 +180,7 @@ cad:                          # SolidWorks assemblies saved as STL (one file per
       prefix: ""              #   An open skin: closed across its open side at stations along the car (kind: shell).
       scale: 0.001            #   STL written from the .SLDPRT: python tools/sw_read.py "data/cad/633-01-17IC Nood.SLDPRT" --stl "data/cad/Aerodynamic Elements"
       axes: ["-z", "-x", "+y"]
-      origin: [0.0, 0.0, 0.0]             # same CAD datum as the spaceframe (front axle centre on the ground): tip at x = -0.997,
+      origin: [0.0, 0.0, 0.0]             # same CAD datum as the spaceframe (front axle center on the ground): tip at x = -0.997,
       parts:                              #   lower edge 99 mm above the ground, wrapping the front bulkhead at x = -0.583
         - {name: nose, file: "633-01-17IC Nood", kind: shell}
 

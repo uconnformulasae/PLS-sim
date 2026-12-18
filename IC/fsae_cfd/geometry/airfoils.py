@@ -47,7 +47,7 @@ def naca4(code: str, n: int = 80, closed_te: bool = True) -> np.ndarray:
 
 def read_dat(path, n: int | None = 120) -> np.ndarray:
     """Selig (TE -> upper -> LE -> lower -> TE) or Lednicer (counts line, upper LE->TE then
-    lower LE->TE) coordinate file, normalised to unit chord, LE at the origin."""
+    lower LE->TE) coordinate file, normalized to unit chord, LE at the origin."""
     lines = [ln.split() for ln in Path(path).read_text().splitlines()[1:] if ln.strip()]
     vals = []
     for ln in lines:
@@ -120,14 +120,14 @@ def leading_edge(poly_xz):
     return p[np.argmax(np.linalg.norm(p - p[0], axis=1))]
 
 
-def build_wing(elements, span, y_centre=0.0, name="wing", base_dir=None, n=80):
+def build_wing(elements, span, y_center=0.0, name="wing", base_dir=None, n=80):
     """Multi-element wing. elements: list of dicts with
         section, chord, angle_deg, and either le: [x, z] (absolute) or gap/overlap (m) relative
         to the previous element's trailing edge (flap leading edge = TE + (-overlap, +gap)).
     Returns (list of meshes, list of placed (x, z) polygons)."""
     meshes, polys = [], []
     prev = None
-    y0, y1 = y_centre - 0.5 * span, y_centre + 0.5 * span
+    y0, y1 = y_center - 0.5 * span, y_center + 0.5 * span
     for i, e in enumerate(elements):
         sec = section(e["section"], n, base_dir)
         if "le" in e:

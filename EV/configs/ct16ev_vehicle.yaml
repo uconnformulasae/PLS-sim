@@ -1,0 +1,52 @@
+# =====================================================================
+#  UConn FSAE CT-16 EV (FSAE Michigan 2025, UConn's first EV at competition)
+#  OVERLAY on the CT-17 EV (ct17ev_vehicle.yaml): every value NOT listed here is inherited, so the car runs on the CT-17's
+#  CG and weight split, springs/dampers/ARBs, aero loads, brakes and tire grip until those are known.
+#  Source: "A0-CT16EV Full Car Model(1).SLDASM" (frame-design assembly: spaceframe, accumulator structure, suspension sketch part), read with IC/tools/sw_read.py (2026-12-17).
+#  Tags: CAD15 = measured from the CAD below    TECH = weighed at tech    COMP = that competition's results
+#        ASSUMED = inferred, CHECK it.  Values listed here without a tag in `confirmed` count as placeholders.
+#  The assembly holds the A10-16EV spaceframe (3891 cm^3 of tube = 30.5 kg as 4130) and CT16AccumulatorStructure
+#  (439 x 219 x 432 mm, 2327 cm^3 = 6.3 kg as aluminum, ASSUMED). Its suspension part is named "2-01-15IC Suspension
+#  Geometry starting for frame design": the frame was laid out on the CT-15 corners, so those are used here (ASSUMED).
+# =====================================================================
+name: CT16EV_as_built
+base: ct17ev_vehicle.yaml
+
+confirmed: [mass.mass_no_driver]
+
+mass:
+  mass_no_driver: 220 kg            # TECH: FSAE Michigan 2025
+geometry:
+  wheelbase: 61 in                  # ASSUMED: the CT-15 corners (CT-15 IC drawing)
+  track_front: 47 in                # ASSUMED
+  track_rear: 46 in                 # ASSUMED
+front:                              # ASSUMED: the CT-15 corners the CT-16 EV frame was designed around
+  hardpoints: {UBJ: [0.472, 0.309], LBJ: [0.53, 0.106], UI: [0.2585, 0.31], LI: [0.2625, 0.1365], CP: [0.583, 0.0]}
+                                    # CT-15: front view, m, left side, height above the ground (tire bottom = CAD zero);
+                                    #   UI/LI = mean of the front and rear legs' rod ends
+  hardpoint_file: null              # no OptimumK export: the front-view points above drive the kinematics
+  use_hardpoint_motion_ratio: false # rocker/pull-rod points not taken: motion_ratio is the CT-17 value
+  use_hardpoint_anti: false         # front view only: anti-dive is the CT-17 value
+  roll_center_height: 97.0 mm       # CT-15: from the hardpoints (CT-17 3.2 in = 81 mm)
+  fvsa_length: 1907 mm              # CT-15
+  kpi_deg: 15.9 deg                 # CT-15: ball joints 106 / 309 mm up, 530 / 472 mm out
+  caster_deg: 4.2 deg               # CT-15: upper ball joint 15 mm behind the lower
+  scrub_radius: 22.7 mm             # CT-15
+  mechanical_trail: 22.3 mm         # CT-15
+rear:
+  hardpoints: {UBJ: [0.459, 0.309], LBJ: [0.518, 0.106], UI: [0.246, 0.299], LI: [0.239, 0.12], CP: [0.57, 0.0]}
+                                    # CT-15: as the front
+  hardpoint_file: null
+  use_hardpoint_motion_ratio: false
+  use_hardpoint_anti: false
+  roll_center_height: 55.8 mm       # CT-15 (CT-17 2.3 in = 58 mm)
+  fvsa_length: 2171 mm              # CT-15
+  kpi_deg: 16.2 deg                 # CT-15
+  caster_deg: 4.2 deg               # CT-15
+steering:
+  steering_arm: 83.0 mm             # CT-15: front tie-rod outer joint to the king-pin axis (rear steer)
+events:
+  tmin_accel: 3.821 s                # COMP: FSAE Michigan 2025 EV, best time of the class
+  tmin_skidpad: 4.933 s
+  tmin_autocross: 45.734 s
+  tmin_endurance: 1369.936 s

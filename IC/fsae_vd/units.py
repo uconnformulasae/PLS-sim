@@ -15,7 +15,7 @@ LBF = 4.4482216152605  # N
 LBM = 0.45359237       # kg
 INCH = 0.0254          # m
 
-# factor to SI for each recognised unit token
+# factor to SI for each recognized unit token
 _FACTORS = {
     # length
     "m": 1.0, "mm": 1e-3, "cm": 1e-2, "km": 1e3, "in": INCH, "ft": 0.3048, "mi": 1609.344,

@@ -1,11 +1,11 @@
 """Cartesian grid, optionally stretched along every axis.
 
-Cell-centred unknowns live on padded arrays with NG = 2 ghost layers per side, so an
+Cell-centered unknowns live on padded arrays with NG = 2 ghost layers per side, so an
 interior cell (i, j, k) is element [i + 2, j + 2, k + 2]. Face arrays hold interior and
 boundary faces: U has shape (nx + 1, ny, nz) and U[f] is the face at x = xf[f] between
 interior cells f - 1 and f.
 
-The direct pressure solver diagonalises x and y exactly (cosine transform when uniform,
+The direct pressure solver diagonalizes x and y exactly (cosine transform when uniform,
 dense eigenvectors when stretched) and solves z tridiagonally, so all three axes may be
 stretched: fine cells around the car, coarse cells out to a far boundary.
 """
@@ -60,8 +60,8 @@ def stretched_faces(lo: float, hi: float, d_max: float, bands=(), ratio: float =
     return z
 
 
-def padded_centres(f: np.ndarray) -> np.ndarray:
-    """Cell centres with two ghost centres per side, mirrored across the boundary faces."""
+def padded_centers(f: np.ndarray) -> np.ndarray:
+    """Cell centers with two ghost centers per side, mirrored across the boundary faces."""
     c = 0.5 * (f[1:] + f[:-1])
     n = len(c)
     cp = np.empty(n + 2 * NG)
@@ -100,9 +100,9 @@ class Grid:
         self.dzs = np.diff(self.zf)
         self.dx = float(self.dxs.min())      # smallest spacings (scalar summaries)
         self.dy = float(self.dys.min())
-        self.xcp = padded_centres(self.xf)
-        self.ycp = padded_centres(self.yf)
-        self.zcp = padded_centres(self.zf)
+        self.xcp = padded_centers(self.xf)
+        self.ycp = padded_centers(self.yf)
+        self.zcp = padded_centers(self.zf)
 
     # ------------------------------------------------------------------ constructors
     @classmethod
@@ -136,7 +136,7 @@ class Grid:
         return self.dxs[:, None, None] * self.dys[None, :, None] * self.dzs[None, None, :]
 
     def mesh(self):
-        """Cell-centre coordinate arrays, each (nx, ny, nz)."""
+        """Cell-center coordinate arrays, each (nx, ny, nz)."""
         return np.meshgrid(self.xc, self.yc, self.zc, indexing="ij")
 
     def zeros(self, padded=True):

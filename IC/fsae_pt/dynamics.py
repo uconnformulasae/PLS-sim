@@ -113,7 +113,7 @@ class DrivelineModel:
         w_e, w_a, thL, thR, wL, wR, v = x
         return self.k * thL + self.c * (w_a - wL), self.k * thR + self.c * (w_a - wR)
 
-    # ------------------------------------------------------------ manoeuvres
+    # ------------------------------------------------------------ maneuvers
     def launch_and_shifts(self, t_end=5.0, shift_rpm=None, launch_rpm=None, dt_out=0.002,
                           traction_control=True, tc_target_slip=0.10, tc_gain=2.0):
         """Standing-start launch at launch_rpm and full-throttle upshifts.

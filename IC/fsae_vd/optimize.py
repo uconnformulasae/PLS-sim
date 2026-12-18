@@ -1,4 +1,4 @@
-"""Sensitivity analysis, setup optimisation and recommendations."""
+"""Sensitivity analysis, setup optimization and recommendations."""
 from __future__ import annotations
 
 import dataclasses as dc
@@ -120,19 +120,19 @@ def sensitivity(cfg: CarConfig, params: list[Param], tracks=None, events=None):
     return base, pd.DataFrame(rows)
 
 
-def optimise(cfg: CarConfig, params: list[Param], tracks=None, events=None, maxiter=25, popsize=8,
+def optimize(cfg: CarConfig, params: list[Param], tracks=None, events=None, maxiter=25, popsize=8,
              seed=0, min_clearance=0.005, penalty=50.0, workers=1, freq_bounds=(None, None),
-             penalise_wheel_lift=False, min_arb_sf=1.5):
+             penalize_wheel_lift=False, min_arb_sf=1.5):
     """Global search (differential evolution) over the chosen parameters.
 
     Discrete parameters use integer indices (scipy 'integrality'). Setups that
-    bottom out (clearance < min_clearance) or lift a wheel are penalised; a setup whose
+    bottom out (clearance < min_clearance) or lift a wheel are penalized; a setup whose
     stability margin anywhere on a lap falls below stability_limit (the car as built less
     sim.max_stability_loss, or sim.min_stability_margin) is rejected.
 
     ARB cross sections (front/rear.arb_od, arb_wall, arb_blade_width / _thickness) can be parameters: an
     impossible section (wall past the radius) is rejected, and a bar whose safety factor at
-    arb_design_roll_deg is under min_arb_sf is penalised (arb_penalty), so the search trades stiffness
+    arb_design_roll_deg is under min_arb_sf is penalized (arb_penalty), so the search trades stiffness
     against the stress the thinner / smaller section must carry."""
     events = events or ("acceleration", "skidpad", "autocross", "endurance")
     base = evaluate(cfg, tracks, events)
@@ -159,7 +159,7 @@ def optimise(cfg: CarConfig, params: list[Param], tracks=None, events=None, maxi
         for k in ("clearance_front", "clearance_rear"):
             if np.isfinite(ev[k]) and ev[k] < min_clearance:
                 pen += penalty * (min_clearance - ev[k]) / min_clearance
-        pen += penalty if (penalise_wheel_lift and ev["wheel_lift"]) else 0.0
+        pen += penalty if (penalize_wheel_lift and ev["wheel_lift"]) else 0.0
         veh = ev["result"].vehicle
         pen += arb_penalty(veh, min_arb_sf, penalty)
         for R in (veh.Rf, veh.Rr):          # optional ride-frequency window (Hz)
@@ -230,8 +230,8 @@ def recommend(opt: dict, params: list[Param], robust: pd.DataFrame | None = None
         rows.append({"parameter": p.name(), "baseline": to_unit(b, u) if u and b is not None else b,
                      "recommended": to_unit(n, u) if u else n, "unit": u or "SI / -"})
     table = pd.DataFrame(rows)
-    ev = pd.DataFrame({"baseline_s": opt["base"]["times"], "optimised_s": opt["best"]["times"]})
-    ev["delta_s"] = ev["optimised_s"] - ev["baseline_s"]
+    ev = pd.DataFrame({"baseline_s": opt["base"]["times"], "optimized_s": opt["best"]["times"]})
+    ev["delta_s"] = ev["optimized_s"] - ev["baseline_s"]
     gain = opt["best"]["score"] - opt["base"]["score"]
     verdict = []
     if opt.get("reverted_no_effect"):

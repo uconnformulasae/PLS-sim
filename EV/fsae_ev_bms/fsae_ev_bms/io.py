@@ -152,7 +152,7 @@ def _conv(x, unit, override=None):
         return x - 273.15
     f = _UNIT.get(u)
     if f is None:
-        raise ValueError(f"unrecognised unit '{unit}'")
+        raise ValueError(f"unrecognized unit '{unit}'")
     return x * f
 
 
@@ -201,7 +201,7 @@ def sensor_positions(cfg, n_sensors):
 def sensors_to_groups(temp_sensors, sensor_cells, ns):
     """First estimate of every group's temperature: linear in group index between the
     sensors (nearest sensor beyond the ends; averaged where two sensors share a group).
-    The thermal estimator replaces this with modelled core temperatures."""
+    The thermal estimator replaces this with modeled core temperatures."""
     T = np.asarray(temp_sensors, float)
     pos = np.asarray(sensor_cells, float)
     out = np.empty((T.shape[0], ns))

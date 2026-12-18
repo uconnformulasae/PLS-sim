@@ -15,8 +15,8 @@
   `fsae_lapsim/IC` is the only lap sim. Golden laps and CI are still to do.
 * **B4 done - 6-DOF sprung body:** `fsae_mbd/` (new package). Full Newton-Euler with a quaternion attitude and the
   gyroscopic terms (`rigid_body.py`), assembled for the whole car by Kane's method in minimal coordinates (`kane.py`).
-* **B5 started - suspension from the hard points:** each wheel centre moves on a path fixed in the body built from the
-  hard-point kinematic maps; roll-centre jacking and anti-dive / lift / squat come out of the path slopes instead of
+* **B5 started - suspension from the hard points:** each wheel center moves on a path fixed in the body built from the
+  hard-point kinematic maps; roll-center jacking and anti-dive / lift / squat come out of the path slopes instead of
   being imposed. Next: the full A-arm / rocker linkage with joint reaction forces.
 * **B6 started - force elements:** springs with preload along the damper-length curve, bump stops, dampers from a dyno
   force-velocity CSV or bump / rebound coefficients, ARB as a torsion element (`forces.py`).
@@ -29,15 +29,15 @@
 ## What is needed to make it robust / ideal
 Ordered by how much each changes the answer or the confidence in it.
 
-1. **Real track boundaries.** The track is a centre line with one half width. On slaloms the corridor is much wider than the
-   cones allow, so the optimal line straightens them (the 2026 autocross: 33.9 s full width vs 43.5 s centre line vs 50.3 s
+1. **Real track boundaries.** The track is a center line with one half width. On slaloms the corridor is much wider than the
+   cones allow, so the optimal line straightens them (the 2026 autocross: 33.9 s full width vs 43.5 s center line vs 50.3 s
    logged; the drivers covered 808 m against the file's 702 m). Needed: left / right boundaries as functions of distance,
    from the cone map (survey or drawing) or from the envelope of logged GPS lines. `ocp.py` only needs n_min(s), n_max(s).
 2. **Measured car data instead of assumptions.** Yaw / roll / pitch inertias are estimated; tire slip stiffness, carcass
    stiffness, tire damping and wheel inertias are ASSUMED; dampers are damping ratios, not force-velocity curves; brake
    torque is a fit with r^2 0.58. Each feeds the transients that are the reason to run a multibody model. Swing test the
    inertias, use the damper dyno curves (data/dampers), fit the MF 6.1 tire (longitudinal and combined slip) from the TTC data.
-3. **Parameters as optimiser inputs.** The car's numbers are compiled into the optimiser, so a setup change rebuilds it and
+3. **Parameters as optimizer inputs.** The car's numbers are compiled into the optimizer, so a setup change rebuilds it and
    warm starts across setups were measured to be slower than fresh trims. Making them CasADi parameters removes the rebuild,
    makes sweeps fast, and gives the exact sensitivity of lap time to every setup value (the multipliers) for free.
 4. **Faster, more certain convergence.** HSL linear solvers (MA57 / MA97) instead of MUMPS (typically 3-10x), code generation
@@ -47,7 +47,7 @@ Ordered by how much each changes the answer or the confidence in it.
    and coarsen on straights. Today a uniform mesh is either too coarse at the launch (0.1 s replay gap on acceleration) or
    expensive everywhere.
 6. **A better checker driver.** The replay uses a simple path / speed / slip feedback; it follows skidpad, acceleration and
-   centre-line laps, but not the aggressive slalom transients of the full-width optimum. An MPC or LQR tracking driver on the
+   center-line laps, but not the aggressive slalom transients of the full-width optimum. An MPC or LQR tracking driver on the
    same model would turn "the replay could not follow" into a real pass / fail.
 7. **Driver realism.** Steering rate and angle are bounded, but not the steering acceleration, reaction time or preview; the
    optimum uses yaw reversals a driver would not. Add steer rate as a state with a bounded acceleration, and calibrate the
@@ -66,7 +66,7 @@ Each step ends with a model that runs in the panel, is graded, and is checked ag
 
 **A. Foundation**
 1. Single code tree, CI, golden laps (see 10 above).
-2. Parametric optimiser + HSL solver + code generation (3, 4).
+2. Parametric optimizer + HSL solver + code generation (3, 4).
 3. Track boundaries from cone maps and logged lines (1); adaptive mesh (5).
 
 **B. Body and suspension**
@@ -106,6 +106,6 @@ Each step ends with a model that runs in the panel, is graded, and is checked ag
 
 **G. Validation and use**
 16. Channel-by-channel correlation with the logs; sensor models (IMU position, GPS lag).
-17. Uncertainty bands (Monte Carlo on the ASSUMED values), sensitivities from the parametric optimiser, setup optimisation
+17. Uncertainty bands (Monte Carlo on the ASSUMED values), sensitivities from the parametric optimizer, setup optimization
     over the multibody laps.
 18. Performance: run sweeps and Monte Carlo on the UConn HPC in parallel; keep the panel for single runs.

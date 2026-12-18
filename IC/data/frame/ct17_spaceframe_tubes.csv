@@ -1,4 +1,4 @@
-# A13-17IC Spaceframe.SLDPRT, part axes (x across, y up, z forward; origin front axle centre on the ground), metres
+# A13-17IC Spaceframe.SLDPRT, part axes (x across, y up, z forward; origin front axle center on the ground), meters
 x0,y0,z0,x1,y1,z1,od,wall,shape,bend,member
 0.197967,0.310406,-1.402148,0.124653,0.979988,-0.924521,0.025400,0.001651,round,0,-1
 -0.197966,0.310405,-1.402147,-0.124653,0.979987,-0.924521,0.025399,0.001651,round,0,-1

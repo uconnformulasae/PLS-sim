@@ -170,7 +170,7 @@ def sweep_fw_clearance(cfg, ptc=None, tracks=None, clearances_mm=(25, 35, 45, 51
         fw["cfd_downforce"] = fw["cfd_downforce"] * g
         fw["ground_clearance"] = h
         # whole-car calibration follows the wing (the coast-down was at the design height);
-        # the body centre of pressure stays where the baseline put it
+        # the body center of pressure stays where the baseline put it
         tot0 = sum(x["cfd_downforce"] for x in c.aero.components.values())
         tot1 = sum(x["cfd_downforce"] for x in c2.aero.components.values())
         c2.aero.calib_ClA = c.aero.calib_ClA * tot1 / tot0

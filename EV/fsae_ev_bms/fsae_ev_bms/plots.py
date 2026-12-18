@@ -1,7 +1,7 @@
 """Accumulator figures. Every function returns a matplotlib Figure.
 
 Categorical slots in fixed order,
-a one-hue ramp for magnitudes, red/blue diverging with a grey midpoint for
+a one-hue ramp for magnitudes, red/blue diverging with a gray midpoint for
 signed deviations, one y-scale per axes (two measures = two panels).
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ plt.rcParams.update({"figure.dpi": 110, "axes.grid": True, "grid.alpha": 0.35, "
                      "axes.labelcolor": INK, "xtick.color": INK2, "ytick.color": INK2, "lines.linewidth": 2.0,
                      "legend.frameon": False, "axes.titleweight": "bold", "axes.titlesize": 11})
 
-GREY = "#8a8985"
+GRAY = "#8a8985"
 CRIT = "#e34948"
 
 
@@ -29,13 +29,13 @@ def overview(res, title=None):
     """Current, pack voltage, SOC (+/- 2 sigma, weakest/strongest cell), power."""
     t = res.t
     fig, ax = plt.subplots(4, 1, figsize=(14, 11), sharex=True, gridspec_kw={"hspace": 0.32})
-    ax[0].plot(t, res.i_meas, color=GREY, lw=0.8, label="logged" if res.data.current_source == "sensor" else "model")
+    ax[0].plot(t, res.i_meas, color=GRAY, lw=0.8, label="logged" if res.data.current_source == "sensor" else "model")
     ax[0].plot(t, res.i_est, color=CAT[0], lw=1.3, label=f"offset-corrected ({res.metrics['current_offset_a']:+.2f} A)")
     ax[0].axhline(0, color=INK2, lw=0.6)
     ax[0].set(title="Pack current (+ = discharge)", ylabel="A")
     ax[0].legend(loc="upper right", ncol=2)
     ns = res.cfg.pack.series
-    ax[1].plot(t, res.v_pack, color=GREY, lw=0.8, label="measured")
+    ax[1].plot(t, res.v_pack, color=GRAY, lw=0.8, label="measured")
     vm = np.nansum(res.v_model, axis=1) if res.mode == "cells" else res.v_model[:, 0] * ns
     if res.mode == "pack":
         vm = vm - res.i_est * res.cfg.pack.interconnect_resistance
@@ -105,7 +105,7 @@ def cells(res):
 
 
 def diagnostics(res):
-    """Is the filter consistent? Normalised innovations (should be white, unit variance)."""
+    """Is the filter consistent? Normalized innovations (should be white, unit variance)."""
     z = res.innov / np.sqrt(res.S)
     acc = res.accepted
     fig, ax = plt.subplots(2, 2, figsize=(14, 8), gridspec_kw={"hspace": 0.4, "wspace": 0.22})
@@ -118,7 +118,7 @@ def diagnostics(res):
         ax[0, 0].legend(loc="upper right")
     for k in (-3, 3):
         ax[0, 0].axhline(k, color=INK2, lw=0.8, ls="--")
-    ax[0, 0].set(title="Normalised innovation e / sqrt(S)", xlabel="time [s]", ylim=(-8, 8))
+    ax[0, 0].set(title="Normalized innovation e / sqrt(S)", xlabel="time [s]", ylim=(-8, 8))
     v = zz[np.isfinite(zz)]
     x = np.linspace(-5, 5, 200)
     ax[0, 1].hist(np.clip(v, -5, 5), bins=80, density=True, color=CAT[0], alpha=0.6)
@@ -132,7 +132,7 @@ def diagnostics(res):
     ac = np.array([np.sum(col[: len(col) - L] * col[L:]) for L in lags]) / np.sum(col * col)
     ax[1, 0].bar(lags, ac, color=CAT[1], width=1.0)
     ax[1, 0].axhspan(-2 / np.sqrt(len(col)), 2 / np.sqrt(len(col)), color=GRID, alpha=0.6)
-    ax[1, 0].set(title="Autocorrelation (white = inside the grey band)", xlabel="lag [samples]")
+    ax[1, 0].set(title="Autocorrelation (white = inside the gray band)", xlabel="lag [samples]")
     _band(ax[1, 1], res.t, res.bias, res.bias_std, CAT[3])
     ax[1, 1].plot(res.t, res.bias, color=CAT[3], lw=1.5)
     ax[1, 1].set(title="Current-sensor offset (smoothed, 2 sigma band)", xlabel="time [s]", ylabel="A")
@@ -163,7 +163,7 @@ def power(evr):
     cfg, pw = evr.cfg, evr.power
     lim = cfg.limits.max_power / 1e3
     fig, ax = plt.subplots(3, 1, figsize=(14, 10), sharex=True, gridspec_kw={"hspace": 0.32})
-    ax[0].plot(pw["t"], pw["power"] / 1e3, color=GREY, lw=0.7, label="instantaneous")
+    ax[0].plot(pw["t"], pw["power"] / 1e3, color=GRAY, lw=0.7, label="instantaneous")
     ax[0].plot(pw["t"], pw["power_avg"] / 1e3, color=CAT[0], lw=1.4,
                label=f"{1e3 * cfg.limits.power_avg_window:.0f} ms average")
     ax[0].axhline(lim, color=CRIT, lw=1.2, ls="--", label=f"limit {lim:.0f} kW")
@@ -203,7 +203,7 @@ def thermal(evr):
     _band(a1, th.t, th.core[:, j], th.core_std[:, j], CAT[1], label="2 sigma")
     a1.plot(th.t, th.core[:, j], color=CAT[1], lw=1.6, label=f"core, cell {j + 1}")
     a1.plot(th.t, th.surface[:, j], color=CAT[3], lw=1.2, label="can")
-    a1.plot(th.t, th.ambient, color=GREY, lw=1.0, label="air / coolant (estimated)")
+    a1.plot(th.t, th.ambient, color=GRAY, lw=1.0, label="air / coolant (estimated)")
     a1.axhline(cfg.limits.cell_t_max, color=CRIT, lw=1, ls="--")
     a1.set(title="Hottest cell", xlabel="time [s]", ylabel="degC")
     a1.legend(loc="upper left", ncol=2)

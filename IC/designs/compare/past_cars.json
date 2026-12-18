@@ -16,5 +16,36 @@
    "vd.front.mechanical_trail": 0.0082,
    "vd.steering.steering_arm": 0.0817
   }
+ },
+ {
+  "name": "CT-16 IC as built (FSAE 2025)",
+  "note": "configs/ct16_baseline.yaml: only the tech weight is known (the CAD file is the frame-design assembly). Everything else is the CT-17's.",
+  "changes": {
+   "vd.mass.mass_no_driver": 221.4
+  }
+ },
+ {
+  "name": "CT-15 IC as built (FSAE 2024)",
+  "note": "configs/ct15_baseline.yaml: tech weight, 11/30 final drive and the CT-15 front steering axis from its full-car CAD. Everything else is the CT-17's.",
+  "changes": {
+   "vd.mass.mass_no_driver": 223.6,
+   "pt.final_drive.front_sprocket": 11,
+   "pt.final_drive.rear_sprocket": 30,
+   "vd.front.kpi_deg": 15.9,
+   "vd.front.caster_deg": 4.2,
+   "vd.front.scrub_radius": 0.0227,
+   "vd.front.mechanical_trail": 0.0223,
+   "vd.steering.steering_arm": 0.083
+  }
+ },
+ {
+  "name": "CT-14 IC as built (FSAE 2023)",
+  "note": "configs/ct14_baseline.yaml: tech weight and the wheelbase/tracks placed in the CT-14 drawing. Everything else is the CT-17's.",
+  "changes": {
+   "vd.mass.mass_no_driver": 218.6,
+   "vd.geometry.wheelbase": 1.5494,
+   "vd.geometry.track_front": 1.1668,
+   "vd.geometry.track_rear": 1.1404
+  }
  }
 ]

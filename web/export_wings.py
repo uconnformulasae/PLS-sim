@@ -10,7 +10,7 @@ Run it natively (it needs fsae_cfd, so numba, and the STL files in IC/data/cad/A
               from the trailing edge round the leading edge and back (cosine-spaced)
     unit      the same section on its own: chord = 1 along x, upright (suction side up), Selig order
     chord, angle_deg (chord line above horizontal, trailing edge up), thickness and camber [% chord]
-    y         where along the span the element exists [m from the centre line]
+    y         where along the span the element exists [m from the center line]
 
 and the span zones: which elements are stacked together between which endplates. The website's airfoil and
 wing-stack models read this file; without it they fall back to the NACA stand-ins in configs/ct17_cfd.yaml.
@@ -120,7 +120,7 @@ def main():
     from fsae_cfd import build_car
     car = build_car(str(IC / "configs" / "ct17_cfd.yaml"))
     parts = {p.name: p for p in car.parts}
-    out = {"_about": "Wing sections cut from the wing CAD by web/export_wings.py. Car axes: x rearward from the front axle, z up, y from the centre line.",
+    out = {"_about": "Wing sections cut from the wing CAD by web/export_wings.py. Car axes: x rearward from the front axle, z up, y from the center line.",
            "elements": [], "endplates": {}, "zones": {}}
     for wing, names in ENDPLATES.items():
         out["endplates"][wing] = [round(float(np.mean([parts[n].mesh.vertices[:, 1].min(), parts[n].mesh.vertices[:, 1].max()])), 4) for n in names if n in parts]

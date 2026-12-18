@@ -156,7 +156,7 @@ class Pack:
         return self.npar * self.lim.i_chg_peak * self.temp_derate(temp)
 
     def current(self, p, e, r):
-        """Pack current for terminal power p with source voltage e behind resistance r (vectorised).
+        """Pack current for terminal power p with source voltage e behind resistance r (vectorized).
         Returns (I, feasible)."""
         p = np.asarray(p, float)
         disc = e * e - 4 * r * p

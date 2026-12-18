@@ -91,7 +91,7 @@ class Filter:
     initial_soc_std: Optional[float] = None  # None -> from voltage noise / OCV slope + hysteresis
     estimate_bias: bool = True           # current-sensor offset as a state
     estimate_r0: bool = True             # per-cell R0 multiplier as a state (ageing / temperature error)
-    soc_walk: float = 1e-6               # 1/sqrt(s), unmodelled SOC drift (self-discharge, gain error)
+    soc_walk: float = 1e-6               # 1/sqrt(s), unmodeled SOC drift (self-discharge, gain error)
     v_rc_walk: float = 2e-4              # V/sqrt(s), RC-voltage model error
     hyst_walk: float = 5e-3              # 1/sqrt(s)
     r0_walk: float = 2e-3                # 1/sqrt(s) on the R0 multiplier

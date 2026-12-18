@@ -11,7 +11,7 @@ Chain
 3. **Loads in lap-sim terms** (`component_loads`): the CFD part groups are summed into the lap
    sim's three components (front_wing, rear_wing, body = everything else) and converted to its
    turn-relative conventions, each with a 95 % statistical confidence half-width.
-4. **Fit** (`fit_components`): ClA, CdA, centre of pressure, ride-height and pitch sensitivity,
+4. **Fit** (`fit_components`): ClA, CdA, center of pressure, ride-height and pitch sensitivity,
    yaw loss, yaw drag rise, side-force slope and induced-drag share per component, with the
    uncertainty carried through; a sensitivity is "resolved" when the CFD change exceeds its own
    confidence interval.
@@ -19,7 +19,7 @@ Chain
      * ``"sensitivities"`` (default at quick / coarse grids): keep the coast-down-calibrated
        downforce, drag and balance; replace the ASSUMED sensitivities (pitch, ride height, yaw,
        side force) with the CFD ones where the CFD resolves them;
-     * ``"calibrated"``: CFD component split, centres of pressure and sensitivities; totals
+     * ``"calibrated"``: CFD component split, centers of pressure and sensitivities; totals
        scaled to the coast-down ClA / CdA;
      * ``"absolute"``: everything from CFD (for medium / fine grids or CAD geometry).
 6. **Check** (`check_states`, `compare_model`): the fitted model is compared with CFD at states the
@@ -36,7 +36,7 @@ corner radius + = left turn; moments about the front-axle ground point.
 
 Lap sim (``fsae_vd``): turn-relative. ``zf, zr`` body drop at the axles (+ = lower), ``phi`` + =
 leaning to the outside, ``beta`` + = velocity into the turn, ``kappa`` > 0; side force + toward the
-turn centre; yaw moment about the CG + into the turn; x from the front axle + forward.
+turn center; yaw moment about the CG + into the turn; x from the front axle + forward.
 
 For a turn with sign s (+1 left, -1 right):
     dz_front = -zf, dz_rear = -zr, roll_deg = s phi, sideslip_deg = s beta, R = s / kappa
@@ -216,7 +216,7 @@ def preflight(states, resolution="quick", config=CFD_CONFIG, cache=CACHE, car_le
                                     open_columns=("open_columns", "sum"))
     ok = bool(parts["closed"].all() and (parts["volume_m3"] > 0).all() and (parts["open_columns"].fillna(0) <= 3).all())
     log(case.grid.summary())
-    log(f"built and voxelised in {time.perf_counter() - t0:.0f} s; frontal area {geom.frontal_area():.3f} m^2 "
+    log(f"built and voxelized in {time.perf_counter() - t0:.0f} s; frontal area {geom.frontal_area():.3f} m^2 "
         f"(reference {geom.reference['area']:.3f})")
     log(by.round(4).to_string())
     todo = int((~st["cached"]).sum())
@@ -274,8 +274,8 @@ def component_loads(res, turn: int = 1) -> pd.DataFrame:
     as coefficients (force / q) with 95 % confidence half-widths (``*_ci``).
 
     Columns: F (downforce), D (drag), F_front / F_rear (axle loads incl. the drag moment), Fy (side
-    force toward the turn centre), Mz (about the CG, + into the turn), Mroll (about the ground
-    centreline, + loads the outside wheels), Mpitch (= M_y about the front-axle ground point)."""
+    force toward the turn center), Mz (about the CG, + into the turn), Mroll (about the ground
+    centerline, + loads the outside wheels), Mpitch (= M_y about the front-axle ground point)."""
     L = res.loads
     meta = res.meta
     xcg = float(meta["reference"]["cg"][0])
@@ -391,7 +391,7 @@ def fit_components(results: dict, states: dict, wheelbase=None, a=None, config=C
         F0, D0 = B.loc[c, "F"], B.loc[c, "D"]
         eF0, eD0 = B.loc[c, "F_ci"], B.loc[c, "D_ci"]
         z = zl[c]
-        # centre of pressure: M_y = z D + x_cfd F  ->  x (lap, + forward) = -(M_y - z D) / F
+        # center of pressure: M_y = z D + x_cfd F  ->  x (lap, + forward) = -(M_y - z D) / F
         x_cfd = (B.loc[c, "Mpitch"] - z * D0) / F0 if abs(F0) > 1e-6 else np.nan
         x = -x_cfd
         ex = abs(B.loc[c, "Mpitch_ci"] / F0) + abs(x_cfd) * abs(eF0 / F0) if abs(F0) > 1e-6 else np.nan

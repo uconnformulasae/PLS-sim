@@ -37,7 +37,7 @@ GAPS = [
      "estimator accuracy not verified (synthetic packs removed); cell values ASSUMED"),
     ("EV accumulator", "Any logged run of the EV pack (cell voltages, current, temperatures)",
      "ev_bms notebook stops until a log exists; estimator accuracy not verified"),
-    ("EV accumulator", "Cell characterisation (OCV C/20, HPPC) of the chosen cell", "all cell values ASSUMED"),
+    ("EV accumulator", "Cell characterization (OCV C/20, HPPC) of the chosen cell", "all cell values ASSUMED"),
 ]
 
 

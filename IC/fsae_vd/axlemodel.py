@@ -1,6 +1,6 @@
 """One interface for an axle's kinematics, built either from the CT17 hardpoint
 files (3-D linkage solution) or, if no file is given, from the summary values in
-the config (roll-centre height + FVSA, linear camber gain)."""
+the config (roll-center height + FVSA, linear camber gain)."""
 from __future__ import annotations
 
 import functools
@@ -23,11 +23,11 @@ REACH = 0.075         # furthest static wheel position a pull-rod change may set
 
 
 @functools.lru_cache(maxsize=256)
-def _analyse(path, front, d_rod, d_tie, h, L, bias, lo=-TRAVEL, hi=TRAVEL):
+def _analyze(path, front, d_rod, d_tie, h, L, bias, lo=-TRAVEL, hi=TRAVEL):
     c = hp.Corner(_load(path), front)
     travel = np.linspace(lo, hi, int(round((hi - lo) / 0.003)) + 1)          # 3 mm steps (31 points for +-45 mm)
-    k = hp.analyse_corner(c, travel, h, L, bias, d_rod=d_rod, d_tie=d_tie)
-    base = hp.analyse_corner(c, np.array([0.0]), None, None, None) if (d_rod or d_tie) else k
+    k = hp.analyze_corner(c, travel, h, L, bias, d_rod=d_rod, d_tie=d_tie)
+    base = hp.analyze_corner(c, np.array([0.0]), None, None, None) if (d_rod or d_tie) else k
     return c, k, base.static["damper_length_static"]
 
 
@@ -37,7 +37,7 @@ def _static_travel(path, front, d_rod, d_tie, L0):
     changed by d_rod. Sweeps +-REACH and takes the crossing nearest design ride height; None if there is none."""
     c = hp.Corner(_load(path), front)
     z = np.linspace(-REACH, REACH, 51)
-    k = hp.analyse_corner(c, z, None, None, None, d_rod=d_rod, d_tie=d_tie)
+    k = hp.analyze_corner(c, z, None, None, None, d_rod=d_rod, d_tie=d_tie)
     g = np.asarray(k.damper_len) - L0
     cross = [i for i in range(len(z) - 1) if g[i] == 0 or g[i] * g[i + 1] < 0]
     if not cross:
@@ -71,7 +71,7 @@ class AxleModel:
             d_tie = round(adj.tie_rod_front if self.front else adj.tie_rod_rear, 7)
             args = (str(ax.hardpoint_file), self.front, d_rod, d_tie, cfg.mass.cg_height,
                     cfg.geometry.wheelbase, cfg.brakes.front_bias or 0.6)
-            c, k, L0 = _analyse(*args)
+            c, k, L0 = _analyze(*args)
             # static wheel position: same spring length (load) as the baseline pull rod
             self.z_static = 0.0
             if d_rod:
@@ -84,10 +84,10 @@ class AxleModel:
                         raise ValueError(
                             f"{which} pull-rod change of {d_rod * 1e3:+.1f} mm moves the wheel more than "
                             f"{REACH * 1e3:.0f} mm from design ride height, past what the linkage reaches. "
-                            f"The value is in metres: 2 mm is 0.002.")
+                            f"The value is in meters: 2 mm is 0.002.")
                     self.z_static = z
                     lo, hi = min(-TRAVEL, np.floor((z - TRAVEL) * 1e3) / 1e3), max(TRAVEL, np.ceil((z + TRAVEL) * 1e3) / 1e3)
-                    c, k, L0 = _analyse(*args, lo, hi)          # table wide enough for +-45 mm about static
+                    c, k, L0 = _analyze(*args, lo, hi)          # table wide enough for +-45 mm about static
                     self.notes.append(f"{which}: pull rod {d_rod * 1e3:+.1f} mm sets the wheel "
                                       f"{z * 1e3:+.1f} mm from design ride height")
             self.corner, self.k = c, k
@@ -110,7 +110,7 @@ class AxleModel:
             if not ax.use_hardpoint_rc and ax.roll_center_height is not None:
                 off = ax.roll_center_height - float(np.interp(0.0, k.travel, k.rc_height))
                 self._rc = lambda z: np.interp(z, k.travel, k.rc_height) + off
-                self.notes.append(f"{which}: roll-centre curve shifted to the configured static height")
+                self.notes.append(f"{which}: roll-center curve shifted to the configured static height")
             else:
                 self._rc = lambda z: np.interp(z, k.travel, k.rc_height)
         else:

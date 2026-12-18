@@ -17,15 +17,15 @@ def test_straight_freestream_and_wheel_spin():
     om = m.wheel_spin((0, 0.6, 0.2), (0, 1, 0), 0.2)
     # top of a rolling wheel moves forward (-x) at V relative to the axle
     assert np.cross(om, [0, 0, 0.2])[0] == pytest.approx(-20.0)
-    assert m.yaw_rate == 0 and m.rotation_centre() is None
+    assert m.yaw_rate == 0 and m.rotation_center() is None
 
 
 def test_left_corner_kinematics():
     m = VehicleMotion(speed=12.0, corner_radius=9.125)
     assert m.yaw_rate == pytest.approx(12 / 9.125)
-    c = m.rotation_centre()
-    assert c[1] == pytest.approx(m.cg[1] - 9.125)          # turn centre on the driver's left (-y)
-    # the turn centre is stationary in the inertial frame
+    c = m.rotation_center()
+    assert c[1] == pytest.approx(m.cg[1] - 9.125)          # turn center on the driver's left (-y)
+    # the turn center is stationary in the inertial frame
     assert np.allclose(m.frame_velocity(c), 0, atol=1e-12)
     sl, sr = m.steer_angles()
     assert sl > sr > 0                                      # left (inner) wheel steers more

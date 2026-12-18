@@ -21,7 +21,7 @@ Rotor temperature (one lumped mass per rotor; Biot number ~0.01 for a 5 mm steel
     fit_rotor_cooling(t, P, v, T_meas, rotor)  h0, h1 from logged rotor IR temperatures
     rotor_temps_from_log(df, veh)            run it on a tools/brake_analysis frame
     rotor_heat_check(df, veh)                logged rotor temperatures vs the model: how much of the
-                                             modelled heat each axle's rotors really took -> the
+                                             modeled heat each axle's rotors really took -> the
                                              front / rear brake split seen by the rotors
     rotor_temps_from_sim(result_df, cfg)     run it on tire_dynamic.simulate_braking output
     repeated_stops(veh, v_hi, v_lo, n)       rotor temperature over n identical stops (fade check)
@@ -39,8 +39,8 @@ from .units import G0
 SIGMA = 5.670374419e-8
 _trapz = getattr(np, "trapezoid", None) or np.trapz      # numpy 1.x / 2.x
 # density [kg/m^3], specific heat [J/(kg K)] of common rotor materials
-ROTOR_MATERIALS = {"steel": (7850.0, 470.0), "stainless_410": (7740.0, 460.0), "grey_iron": (7200.0, 500.0),
-                   "titanium_6al4v": (4430.0, 560.0), "aluminium_mmc": (2800.0, 880.0)}
+ROTOR_MATERIALS = {"steel": (7850.0, 470.0), "stainless_410": (7740.0, 460.0), "gray_iron": (7200.0, 500.0),
+                   "titanium_6al4v": (4430.0, 560.0), "aluminum_mmc": (2800.0, 880.0)}
 
 
 # ============================================================================ hardware
@@ -223,7 +223,7 @@ def rotor_temperature(t, power, v, rotor: Rotor, T0=None, T_air=25.0):
     for i in range(1, t.size):
         dt = t[i] - t[i - 1]
         Tk = T[i - 1] + 273.15
-        hr = rotor.emissivity * SIGMA * (Tk * Tk + Ta * Ta) * (Tk + Ta)       # linearised radiation
+        hr = rotor.emissivity * SIGMA * (Tk * Tk + Ta * Ta) * (Tk + Ta)       # linearized radiation
         G = (rotor.h(0.5 * (v[i] + v[i - 1])) + hr) * rotor.area
         q = rotor.heat_fraction * 0.5 * (power[i] + power[i - 1])
         T[i] = (T[i - 1] + dt / C * (q + G * T_air)) / (1.0 + dt * G / C)
@@ -284,8 +284,8 @@ def measured_rotor_temps(df):
 
 def rotor_heat_check(df, veh, T_air=25.0):
     """Logged rotor temperatures against the model. For each axle with a rotor IR sensor, the one
-    number fitted is ``heat_scale``: the factor on the modelled friction power that makes the model
-    follow the measurement (cooling as in the config). 1.0 = the rotor heats as modelled; front
+    number fitted is ``heat_scale``: the factor on the modeled friction power that makes the model
+    follow the measurement (cooling as in the config). 1.0 = the rotor heats as modeled; front
     below and rear above 1 means the brakes are more rearward than brakes.front_bias says (or the
     rotor on that axle is lighter than brakes.rotor_mass_*). With both axles measured,
     ``front_share_from_heat`` is the front brake share the rotor heat implies.
@@ -322,9 +322,9 @@ def rotor_heat_check(df, veh, T_air=25.0):
         model[f"T_{axle}_scaled_C"] = full
         e = float(_trapz(P[axle], t))
         out[axle] = {"heat_scale": float(res.x), "rms_scaled_C": float(math.sqrt(res.fun)),
-                     "rms_as_modelled_C": float(np.sqrt(np.mean((as_is - T[i0:])[ok[i0:]] ** 2))),
+                     "rms_as_modeled_C": float(np.sqrt(np.mean((as_is - T[i0:])[ok[i0:]] ** 2))),
                      "peak_meas_C": float(np.nanmax(T)), "peak_model_C": float(np.max(as_is)),
-                     "energy_modelled_kJ": e / 1e3}
+                     "energy_modeled_kJ": e / 1e3}
         heat[axle] = res.x * e
     if len(heat) == 2:
         out["front_share_from_heat"] = float(heat["front"] / (heat["front"] + heat["rear"]))

@@ -47,7 +47,7 @@ engine:
   derate_start_temp: 105          # ASSUMED  degC coolant temperature where the ECU starts pulling timing
   derate_per_degC: 0.008          # ASSUMED  torque fraction lost per degC above that
   overrun_fuel_cut: true          # ASSUMED  Syvecs overrun fuel cut active
-  fuel_scale: 1.0                 # fit      logged injector flow / modelled fuel flow (fit_engine)
+  fuel_scale: 1.0                 # fit      logged injector flow / modeled fuel flow (fit_engine)
   # simplified wave-tuning what-if: changing a length moves the VE peak in rpm
   intake_runner_length: 4.11 in   # PT19  (CT-17, -2.312 in vs CT-15)
   exhaust_primary_length: 0.38 m  # ASSUMED  titanium equal-length 4-2-1 (PT24-29); length not stated
@@ -102,7 +102,7 @@ final_drive:
   chain_pitch: 15.875 mm
   chain_mass_per_m: 0.85          # ASSUMED  kg/m (520 O-ring)
   chain_artic_coef: 0.205         # ASSUMED  loss = coef*(1/z_front + 1/z_rear)  -> ~97.5 % at 11/32
-  centre_distance: 0.42 m         # ASSUMED  countershaft to diff axis
+  center_distance: 0.42 m         # ASSUMED  countershaft to diff axis
   sprocket_inertia: 0.010         # ASSUMED  kg m^2 rear sprocket + diff carrier (at axle)
 
 differential:

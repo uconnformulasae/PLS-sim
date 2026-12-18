@@ -1,4 +1,4 @@
-"""Open, plot and analyse braking in an AiM .xrk / .xrz log.
+"""Open, plot and analyze braking in an AiM .xrk / .xrz log.
 
 What it does
   1. Loads every channel with libxrk and prints a channel summary (name, rate, units, range).
@@ -69,7 +69,7 @@ CHANNELS = {
 HOLD = {"gear"}                       # step channels: hold last value, don't interpolate
 TEMP_RE = re.compile(r"^(LF|RF|LR|RR)_BRKTempCH\d+$")   # rotor IR temperature channels
 
-# colours (validated default categorical palette, fixed order)
+# colors (validated default categorical palette, fixed order)
 C_BLUE, C_ORANGE, C_AQUA, C_YELLOW, C_MAGENTA = "#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4"
 C_INK, C_INK2, C_GRID = "#0b0b0b", "#52514e", "#e4e3df"
 
@@ -501,7 +501,7 @@ def plot_rotor_thermal(chk, title, path):
     for ax, a in zip(axs[1:], axles):
         r = chk[a]
         ax.plot(m["t"], m[f"T_{a}_meas_C"], color=C_INK, lw=1.6, label="measured (mean of the IR channels)")
-        ax.plot(m["t"], m[f"T_{a}_model_C"], color=C_BLUE, lw=1.2, label=f"model as configured (rms {r['rms_as_modelled_C']:.0f} C)")
+        ax.plot(m["t"], m[f"T_{a}_model_C"], color=C_BLUE, lw=1.2, label=f"model as configured (rms {r['rms_as_modeled_C']:.0f} C)")
         ax.plot(m["t"], m[f"T_{a}_scaled_C"], color=C_ORANGE, lw=1.2, ls="--",
                 label=f"model with {r['heat_scale']:.2f} x the heat (rms {r['rms_scaled_C']:.1f} C)")
         ax.set_ylabel(f"{a} rotor [°C]")
@@ -550,7 +550,7 @@ def rotor_thermal(df, ev, cfg_path, title, out):
             r = chk[a]
             row[f"heat_scale_{a}"] = r["heat_scale"]
             print(f"  {a} rotor measured peak {r['peak_meas_C']:.0f} C, model {r['peak_model_C']:.0f} C; "
-                  f"the measurement fits with {r['heat_scale']:.2f} x the modelled heat (rms {r['rms_scaled_C']:.1f} C)")
+                  f"the measurement fits with {r['heat_scale']:.2f} x the modeled heat (rms {r['rms_scaled_C']:.1f} C)")
     if "front_share_from_heat" in chk:
         row["front_share_from_heat_pct"] = 100 * chk["front_share_from_heat"]
         print(f"  front brake share: {100 * chk['front_share_from_heat']:.0f} % by rotor heat (equal rotors front and rear "
@@ -580,7 +580,7 @@ def main(argv=None):
 
     rows = []
     for path in a.xrk:
-        df, ev, fit, row = analyse(path, a)
+        df, ev, fit, row = analyze(path, a)
         rows.append(row)
         if not a.show:
             plt.close("all")
@@ -597,7 +597,7 @@ def main(argv=None):
         plt.show()
 
 
-def analyse(path, a):
+def analyze(path, a):
     """Run the full analysis on one file. Returns (frame, events, fit, summary row)."""
     log, info = load_xrk(path)
     a_out = a.out / path.stem if (a.out and len(a.xrk) > 1) else a.out

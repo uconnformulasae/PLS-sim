@@ -5,7 +5,7 @@
     d v_j/dt = -v_j / tau_j + i / C_j                                    (R_j C_j = tau_j)
     d h/dt   = -|eta i gamma / Q| (h + sign(i))
 
-Discretisation is exact for a current that varies linearly between samples
+Discretization is exact for a current that varies linearly between samples
 (first-order hold), not the usual zero-order hold. With the 10-100 Hz current
 of a race car ZOH alone puts a lag of half a sample into every RC state and a
 trapezoid-vs-rectangle error into the charge count; FOH removes both:

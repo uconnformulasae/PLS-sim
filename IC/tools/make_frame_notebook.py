@@ -13,7 +13,7 @@ md(r"""
 # CT-17IC — spaceframe and the lap
 **The frame alone: its tubes read from the CAD, its mass and stiffness from a beam model, and what both do to the four events.**
 
-Chain: *`A13-17IC Spaceframe.SLDPRT` → tube centrelines, sizes and walls (`fsae_frame/tubes.py`) → checked against the suspension hard points → mass, CG, inertia → beam finite-element model twisted between the axles (`fsae_frame/model.py`) → the frame's torsional stiffness and mass put into the lap simulation (`fsae_frame/lapsim.py`, `fsae_vd`) → which tubes to change.*
+Chain: *`A13-17IC Spaceframe.SLDPRT` → tube centerlines, sizes and walls (`fsae_frame/tubes.py`) → checked against the suspension hard points → mass, CG, inertia → beam finite-element model twisted between the axles (`fsae_frame/model.py`) → the frame's torsional stiffness and mass put into the lap simulation (`fsae_frame/lapsim.py`, `fsae_vd`) → which tubes to change.*
 
 | piece | file |
 |---|---|
@@ -53,14 +53,14 @@ C_BLUE, C_ORANGE, C_AQUA, C_INK2 = "#2a78d6", "#eb6834", "#1baf7a", "#52514e"
 
 md("""
 ## 1. Tubes from the CAD
-The SolidWorks part stores the mesh it draws on screen, one patch per CAD face with surface normals. A point on a tube's outer surface moved inward along its normal by the tube radius lands on the centreline, for straight tubes and bends alike; the coaxial bore gives the wall. Square tubes are found from their four corner fillets. `tools/frame.py tubes <part>` writes the list to `data/frame/`.
+The SolidWorks part stores the mesh it draws on screen, one patch per CAD face with surface normals. A point on a tube's outer surface moved inward along its normal by the tube radius lands on the centerline, for straight tubes and bends alike; the coaxial bore gives the wall. Square tubes are found from their four corner fillets. `tools/frame.py tubes <part>` writes the list to `data/frame/`.
 """)
 code(r"""
 if FRAME_CAD.exists():
     from sw_read import SwFile
     mesh = next(iter(SwFile(FRAME_CAD).meshes().values()))
     cad_tubes = FF.extract_tubes(mesh)
-    FF.save_tubes(cad_tubes, TUBE_LIST, note=f"{FRAME_CAD.name}, part axes (x across, y up, z forward; origin front axle centre on the ground), metres")
+    FF.save_tubes(cad_tubes, TUBE_LIST, note=f"{FRAME_CAD.name}, part axes (x across, y up, z forward; origin front axle center on the ground), meters")
     cad_mass = 7850 * mesh.volume()
     print(f"read {FRAME_CAD.name}: {len(mesh.faces)} CAD faces -> {len(cad_tubes)} tube pieces; CAD solid volume {1e6 * mesh.volume():.0f} cm^3 = {cad_mass:.1f} kg as steel")
 else:
@@ -77,12 +77,12 @@ save(FP.frame_views(tubes, title="CT-17IC spaceframe: tubes by size (line width 
 
 md("""
 ## 2. Does the frame sit where the suspension expects it?
-The chassis-side suspension points come from the OptimumK hard-point exports (`data/hardpoints/`), measured from the front axle centre on the ground. If the frame CAD uses the same datum, every pickup lies a tab's length from a tube with no shift at all. That is the check that lets the frame (and the nose, drawn in the same CAD datum) be placed in the CFD model without a tape measure.
+The chassis-side suspension points come from the OptimumK hard-point exports (`data/hardpoints/`), measured from the front axle center on the ground. If the frame CAD uses the same datum, every pickup lies a tab's length from a tube with no shift at all. That is the check that lets the frame (and the nose, drawn in the same CAD datum) be placed in the CFD model without a tape measure.
 """)
 code(r"""
 pickups = FF.load_pickups(*HARDPOINTS)
 reg = FF.register(tubes, pickups)
-print(f"{len(pickups)} pickups; distance to the nearest tube centreline with no shift: rms {1e3 * reg['rms_no_shift']:.1f} mm, "
+print(f"{len(pickups)} pickups; distance to the nearest tube centerline with no shift: rms {1e3 * reg['rms_no_shift']:.1f} mm, "
       f"largest {1e3 * max(reg['distance'].values()):.1f} mm")
 print(f"best shift of the hard points: {1e3 * reg['shift_x']:+.1f} mm fore-aft, {1e3 * reg['shift_z']:+.1f} mm vertical "
       f"(rms then {1e3 * reg['rms_best']:.1f} mm) -> the two share one datum")
@@ -91,7 +91,7 @@ save(FP.frame_views(tubes, pickups=pickups, title="Suspension chassis pickups on
 """)
 
 md("""
-## 3. Mass, centre of gravity, inertia
+## 3. Mass, center of gravity, inertia
 Tubes only (thin rods of their real section). Pieces overlap a little where they meet, so the sum runs a few percent above the CAD solid; welds, tabs and brackets add back about as much on a real frame.
 """)
 code(r"""
@@ -254,7 +254,7 @@ display(save_table(var[["mass_kg", "stiffness_Nm_per_deg", "stiffness_per_kg", "
 
 md("""
 ## 8. Read this before using the numbers
-* **Bare frame.** The engine bolted between its mounts, the floor and firewall panels all add torsional stiffness that is not modelled; a real twist test usually reads higher than a bare beam model in the engine bay and lower at the joints (welds and tabs are not rigid). One measured twist test on the frame calibrates the number.
+* **Bare frame.** The engine bolted between its mounts, the floor and firewall panels all add torsional stiffness that is not modeled; a real twist test usually reads higher than a bare beam model in the engine bay and lower at the joints (welds and tabs are not rigid). One measured twist test on the frame calibrates the number.
 * **Where the load goes in.** The twist is applied at the A-arm pickups. The spring and bar loads actually enter at the rocker and damper mounts; a test through those points can read lower.
 * **Lap-time effect is steady-state.** The lap simulation sees the frame through the load-transfer split only. What a soft frame costs in transient response and in how predictably the car answers a set-up change is not in the lap time; the *roll authority* figure is the better guide to that.
 * **Mass is tubes only.** No welds, tabs, brackets, mounts or paint.

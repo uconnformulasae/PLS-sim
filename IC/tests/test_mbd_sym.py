@@ -1,8 +1,8 @@
-"""Full-car multibody model in the optimiser (roadmap F09, ``fsae_mbd.car_sym.MBChassisModel``).
+"""Full-car multibody model in the optimizer (roadmap F09, ``fsae_mbd.car_sym.MBChassisModel``).
 
 Checked against the numpy time-domain car (``fsae_mbd.MultibodyCar``, the reference: the same mechanics,
 so the same accelerations from the same state), against the previous step (the 31-state corner model),
-and in the optimiser (steady-state trim, minimum-time skidpad)."""
+and in the optimizer (steady-state trim, minimum-time skidpad)."""
 from pathlib import Path
 
 import numpy as np

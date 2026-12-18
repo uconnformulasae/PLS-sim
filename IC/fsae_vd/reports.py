@@ -112,7 +112,7 @@ def design_report(veh):
     for nm, A, R, t in (("front", veh.Af, veh.Rf, veh.tf), ("rear", veh.Ar, veh.Rr, veh.tr)):
         s = A.summary()
         rows[nm] = {
-            "kinematics source": s["source"], "roll-centre height [in]": s["rc_static_in"],
+            "kinematics source": s["source"], "roll-center height [in]": s["rc_static_in"],
             "front-view swing arm [in]": s["fvsa_in"], "static camber [deg]": s["static_camber_deg"],
             "camber gain [deg/in bump]": float(A.dcamber(0.0254) - A.dcamber(0.0)),
             "KPI [deg]": s["kpi_deg"], "caster [deg]": s["caster_deg"],

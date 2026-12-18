@@ -4,17 +4,17 @@ The upright (with hub and wheel) is held by six links: the four legs of the two 
 and the pull / push rod. Six links, six equilibrium equations: for any force at the tire the link
 forces follow from statics alone, with no stiffness needed.
 
-    T = link_forces(corner, pose, F_patch, F_centre)        # N, + = tension
+    T = link_forces(corner, pose, F_patch, F_center)        # N, + = tension
 
 ``F_patch`` acts at the contact patch (cornering force, vertical load, braking: outboard brakes are
-reacted by the upright). ``F_centre`` acts at the wheel centre (drive force: the torque goes down the
+reacted by the upright). ``F_center`` acts at the wheel center (drive force: the torque goes down the
 half-shaft, not into the upright). Left-corner axes: x forward, y outboard, z up.
 
 When the rod's outboard end is on an A-arm instead of the upright, that arm also bends; the rod
 force and what the upright sees stay exact, and the two leg forces of that arm are its in-plane
 (axial) share only.
 
-Lap loads are quasi-static: no kerbs, bumps or impacts. ``LOAD_FACTOR`` in the notebooks scales
+Lap loads are quasi-static: no curbs, bumps or impacts. ``LOAD_FACTOR`` in the notebooks scales
 them for a design margin.
 """
 from __future__ import annotations
@@ -26,7 +26,7 @@ from fsae_vd.hardpoints import _rot_about_point
 from .design import LINKS, MATERIALS, tube_area, tube_inertia
 
 LINK_NAMES = list(LINKS)
-CHANNELS = ("brake Fx at the patch", "Fy", "Fz", "drive Fx at the wheel centre")
+CHANNELS = ("brake Fx at the patch", "Fy", "Fz", "drive Fx at the wheel center")
 
 
 def _link_geometry(corner, pose):
@@ -52,13 +52,13 @@ def _link_geometry(corner, pose):
     return out
 
 
-def link_forces(corner, pose, F_patch=(0.0, 0.0, 0.0), F_centre=(0.0, 0.0, 0.0)):
+def link_forces(corner, pose, F_patch=(0.0, 0.0, 0.0), F_center=(0.0, 0.0, 0.0)):
     """Axial force in each link [N], + = tension, for forces on the wheel at the contact patch and
-    at the wheel centre. Also 'damper' = force along the damper (+ = compressing it)."""
+    at the wheel center. Also 'damper' = force along the damper (+ = compressing it)."""
     A = np.zeros((6, 6))
     for j, (p, d) in enumerate(_link_geometry(corner, pose)):
         A[:3, j], A[3:, j] = d, np.cross(p, d)
-    Fp, Fc = np.asarray(F_patch, float), np.asarray(F_centre, float)
+    Fp, Fc = np.asarray(F_patch, float), np.asarray(F_center, float)
     b = -np.r_[Fp + Fc, np.cross(pose.cp, Fp) + np.cross(pose.wc, Fc)]
     T = np.linalg.solve(A, b)
     out = dict(zip(LINK_NAMES, T))

@@ -1,10 +1,10 @@
 """Suspension and steering kinematics (front view, side view, steering).
 
 Two ways to describe each axle's front-view geometry:
-  * hardpoints given  -> instant centre, roll centre, swing-arm length and the
-    camber / roll-centre curves over wheel travel are solved from the linkage;
-  * otherwise         -> roll-centre height + FVSA length are used directly
-    (the white-paper values), which fixes the instant centre.
+  * hardpoints given  -> instant center, roll center, swing-arm length and the
+    camber / roll-center curves over wheel travel are solved from the linkage;
+  * otherwise         -> roll-center height + FVSA length are used directly
+    (the white-paper values), which fixes the instant center.
 """
 from __future__ import annotations
 
@@ -14,9 +14,9 @@ from .config import Axle, MissingDataError
 
 
 # ------------------------------------------------------------ front view
-def instant_centre_from_rc(rc_height, fvsa, half_track):
-    """IC position (y from car centreline, + toward the far side; z) for the left
-    wheel, on the line contact-patch -> roll centre, a horizontal distance fvsa
+def instant_center_from_rc(rc_height, fvsa, half_track):
+    """IC position (y from car centerline, + toward the far side; z) for the left
+    wheel, on the line contact-patch -> roll center, a horizontal distance fvsa
     inboard of the patch."""
     y = -half_track + fvsa
     z = fvsa * rc_height / half_track
@@ -35,12 +35,12 @@ def _intersect(p1, p2, p3, p4):
 
 
 def front_view_from_hardpoints(hp: dict, half_track: float):
-    """Instant centre, roll-centre height and FVSA from front-view hardpoints.
+    """Instant center, roll-center height and FVSA from front-view hardpoints.
 
     hp: {'UBJ','LBJ','UI','LI'} as [y, z] with y measured from the car
-    centreline, positive outboard on the left side; optional 'CP' (contact patch).
+    centerline, positive outboard on the left side; optional 'CP' (contact patch).
     """
-    # convert to a frame with y positive toward the car centreline from the left wheel
+    # convert to a frame with y positive toward the car centerline from the left wheel
     P = {k: np.array([-v[0], v[1]], float) for k, v in hp.items()}
     cp = P.get("CP", np.array([-half_track, 0.0]))
     ic = _intersect(P["UBJ"], P["UI"], P["LBJ"], P["LI"])
@@ -62,7 +62,7 @@ def _circle_intersection(c0, r0, c1, r1, pick_near):
 
 def sweep_hardpoints(hp: dict, half_track: float, travel=np.linspace(-0.0254, 0.0254, 21)):
     """Solve the front-view four-bar over wheel travel (+ = bump).
-    Returns travel, camber change [deg], roll-centre height, track change."""
+    Returns travel, camber change [deg], roll-center height, track change."""
     P = {k: np.array([-v[0], v[1]], float) for k, v in hp.items()}
     cp0 = P.get("CP", np.array([-half_track, 0.0]))
     LI, UI, LBJ0, UBJ0 = P["LI"], P["UI"], P["LBJ"], P["UBJ"]
@@ -100,12 +100,12 @@ def axle_front_view(ax: Axle, half_track: float):
         return {"rc_height": r["rc_height"], "fvsa": r["fvsa"], "ic": r["ic"], "source": "hardpoints"}
     if ax.roll_center_height is None or ax.fvsa_length is None:
         raise MissingDataError("axle needs roll_center_height and fvsa_length, or hardpoints")
-    ic = instant_centre_from_rc(ax.roll_center_height, ax.fvsa_length, half_track)
+    ic = instant_center_from_rc(ax.roll_center_height, ax.fvsa_length, half_track)
     return {"rc_height": ax.roll_center_height, "fvsa": ax.fvsa_length, "ic": ic, "source": "rc+fvsa"}
 
 
 def camber_gain_per_m(fvsa):
-    """Camber change relative to the body per metre of bump [rad/m] (negative in bump)."""
+    """Camber change relative to the body per meter of bump [rad/m] (negative in bump)."""
     return -1.0 / fvsa
 
 

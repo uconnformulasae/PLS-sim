@@ -229,8 +229,8 @@ def design_tube(ax, rot_per_travel: float, Lb: float, track: float, target_Nm_de
     """Lightest tube whose roll stiffness is within ``tol`` of (or above, when ``tol`` is None) the target, with a
     safety factor of at least ``min_sf`` at the design roll.
 
-    continuous: ((od_lo, od_hi), (wall_lo, wall_hi)) in metres searches a continuous OD x wall range instead of
-    ``sizes_in`` (minimise mass subject to the stiffness and stress constraints)."""
+    continuous: ((od_lo, od_hi), (wall_lo, wall_hi)) in meters searches a continuous OD x wall range instead of
+    ``sizes_in`` (minimize mass subject to the stiffness and stress constraints)."""
     if continuous is None:
         df = tube_table(ax, rot_per_travel, Lb, track, sizes_in, roll_deg)
         k = df["roll_stiffness_Nm_deg"]

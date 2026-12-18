@@ -1,4 +1,4 @@
-"""Trackside-adjustment optimisation for the CT17.
+"""Trackside-adjustment optimization for the CT17.
 
 Builds the set of settings the car can physically reach (from
 ``cfg.adjustability``), searches it separately for each Michigan event, and
@@ -39,7 +39,7 @@ class Feature:
 
 
 def build_space(cfg: CarConfig):
-    """Features that can be optimised now, and the ones left out (with the reason)."""
+    """Features that can be optimized now, and the ones left out (with the reason)."""
     a = cfg.adjustability
     feats, skipped = [], []
     if a.spring_rates:
@@ -170,7 +170,7 @@ def _event_time(cfg, event, tracks, min_clearance):
     return t * (1 + pen), ev
 
 
-def optimise_event(cfg: CarConfig, event: str, feats=None, tracks=None, max_exhaustive=600, restarts=4,
+def optimize_event(cfg: CarConfig, event: str, feats=None, tracks=None, max_exhaustive=600, restarts=4,
                    seed=0, min_clearance=0.005):
     """Best reachable setup for one event. Returns dict with baseline/best time,
     settings table and the EventResults of the best setup."""
@@ -238,14 +238,14 @@ def optimise_event(cfg: CarConfig, event: str, feats=None, tracks=None, max_exha
             "evaluations": len(cache)}
 
 
-def optimise_all_events(cfg: CarConfig, tracks=None, events=EVENTS, **kw):
+def optimize_all_events(cfg: CarConfig, tracks=None, events=EVENTS, **kw):
     feats, skipped = build_space(cfg)
     out, rows = {}, []
     for e in events:
         if e in ("autocross", "endurance") and not ((tracks or {}).get(e) or getattr(cfg.events, f"{e}_track")):
             rows.append({"event": e, "status": "no track supplied"})
             continue
-        r = optimise_event(cfg, e, feats, tracks, **kw)
+        r = optimize_event(cfg, e, feats, tracks, **kw)
         out[e] = r
         rows.append({"event": e, "baseline_s": r["baseline_time"], "adapted_s": r["best_time"],
                      "gain_s": r["baseline_time"] - r["best_time"],
@@ -256,4 +256,4 @@ def optimise_all_events(cfg: CarConfig, tracks=None, events=EVENTS, **kw):
     settings = pd.concat({e: r["settings"].set_index("adjustment")["best"] for e, r in out.items()}, axis=1) \
         if out else pd.DataFrame()
     return {"summary": summary, "settings_by_event": settings, "per_event": out,
-            "features": feats, "not_optimised": pd.DataFrame(skipped, columns=["feature", "reason"])}
+            "features": feats, "not_optimized": pd.DataFrame(skipped, columns=["feature", "reason"])}

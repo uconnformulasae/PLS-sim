@@ -330,7 +330,7 @@ def estimate_delay(d: BatteryData, cfg, n_grid=121):
     -R0 * (change of current); only R0 acts that fast. For each candidate delay
     tau the current is read at (t_v - tau) - exactly, by interpolating the 100 Hz
     current, not the 10 Hz voltage - and the correlation of the two differences
-    is computed; the peak is refined by a parabola through its neighbours.
+    is computed; the peak is refined by a parabola through its neighbors.
     Returns dict(delay_s, r, r0_group_ohm) or None if the data has no steps.
     """
     c = cfg.clean

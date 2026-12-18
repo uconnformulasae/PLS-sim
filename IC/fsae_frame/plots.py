@@ -5,7 +5,7 @@ import numpy as np
 
 VIEWS = (("side", 0, 2, "x rearward [m]", "z up [m]"), ("top", 0, 1, "x rearward [m]", "y right [m]"),
          ("front", 1, 2, "y right [m]", "z up [m]"))
-SIZE_COLOURS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#7a5cc7", "#52514e"]
+SIZE_COLORS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#7a5cc7", "#52514e"]
 
 
 def _style(ax):
@@ -17,8 +17,8 @@ def _style(ax):
 
 
 def frame_views(tubes, values=None, label="", cmap="viridis", pickups=None, title=None, vmax=None, displaced=None):
-    """Side / top / front views. ``values`` (one per tube) colours the tubes on a scale; without it
-    they are coloured by size. ``displaced``: (model, u, scale) draws the deformed model on top."""
+    """Side / top / front views. ``values`` (one per tube) colors the tubes on a scale; without it
+    they are colored by size. ``displaced``: (model, u, scale) draws the deformed model on top."""
     import matplotlib.pyplot as plt
     import matplotlib
     from matplotlib import cm, colors
@@ -31,7 +31,7 @@ def frame_views(tubes, values=None, label="", cmap="viridis", pickups=None, titl
         order = np.argsort(np.nan_to_num(v))
     else:
         keys = sorted({(t.shape, round(t.od / 0.0254, 2), round(t.wall / 0.0254, 3)) for t in tubes})
-        cmap_k = {k: SIZE_COLOURS[i % len(SIZE_COLOURS)] for i, k in enumerate(keys)}
+        cmap_k = {k: SIZE_COLORS[i % len(SIZE_COLORS)] for i, k in enumerate(keys)}
         col = [cmap_k[(t.shape, round(t.od / 0.0254, 2), round(t.wall / 0.0254, 3))] for t in tubes]
         order = range(len(tubes))
     for ax, (name, i, j, xl, yl) in zip(axs, VIEWS):

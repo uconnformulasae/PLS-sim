@@ -1,4 +1,4 @@
-"""Battery-estimator checks: exact discretisation identities, CAN decoding, configs and the CT17 logs."""
+"""Battery-estimator checks: exact discretization identities, CAN decoding, configs and the CT17 logs."""
 from pathlib import Path
 
 import numpy as np

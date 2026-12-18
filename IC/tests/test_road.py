@@ -1,4 +1,4 @@
-"""Road grade, banking and surface grip in the chassis models, the optimiser and the replay."""
+"""Road grade, banking and surface grip in the chassis models, the optimizer and the replay."""
 from pathlib import Path
 
 import numpy as np
@@ -103,7 +103,7 @@ def test_road_at_defaults():
     assert np.allclose(r, [[0.03, 0.03], [0.02, 0.02], [0.9, 0.9]])
 
 
-# ------------------------------------------------------------------ optimiser
+# ------------------------------------------------------------------ optimizer
 @pytest.fixture(scope="module")
 def skidpad(veh, axle):
     tr = circle(veh.cfg.events.skidpad_radius, 0.25)

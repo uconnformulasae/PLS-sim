@@ -173,7 +173,7 @@ def test_overrides_and_wheel(D, cfg, tmp_path):
 
 
 def test_save_and_load(D, tmp_path):
-    D.move("front", "UPRI_UppPnt", dz=4).set_member("rear", "rod", od="0.625 in", wall="0.035 in", material="6061-T6 aluminium")
+    D.move("front", "UPRI_UppPnt", dz=4).set_member("rear", "rod", od="0.625 in", wall="0.035 in", material="6061-T6 aluminum")
     D.set("rear.spring_rate", "275 lbf/in").set_rod("rear", rod_type="pull")
     D.save("try one", root=tmp_path)
     assert SU.list_designs(tmp_path) == ["try_one"]

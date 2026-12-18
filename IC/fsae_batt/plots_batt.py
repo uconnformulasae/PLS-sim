@@ -1,7 +1,7 @@
 """Battery figures. Every function returns a matplotlib Figure.
 
 Same visual system as ``fsae_pt.plots_pt``: categorical slots in fixed order,
-a one-hue ramp for magnitudes, red/blue diverging with a grey midpoint for
+a one-hue ramp for magnitudes, red/blue diverging with a gray midpoint for
 signed deviations, one y-scale per axes (two measures = two panels).
 """
 from __future__ import annotations
@@ -12,7 +12,7 @@ from matplotlib.colors import TwoSlopeNorm
 
 from fsae_pt.plots_pt import CAT, INK, INK2, GRID  # noqa: F401  (also applies the shared rcParams)
 
-GREY = "#8a8985"
+GRAY = "#8a8985"
 CRIT = "#e34948"
 
 
@@ -24,13 +24,13 @@ def overview(res, title=None):
     """Current, pack voltage, SOC (+/- 2 sigma, weakest/strongest cell), power."""
     t = res.t
     fig, ax = plt.subplots(4, 1, figsize=(14, 11), sharex=True, gridspec_kw={"hspace": 0.32})
-    ax[0].plot(t, res.i_meas, color=GREY, lw=0.8, label="logged" if res.data.current_source == "sensor" else "model")
+    ax[0].plot(t, res.i_meas, color=GRAY, lw=0.8, label="logged" if res.data.current_source == "sensor" else "model")
     ax[0].plot(t, res.i_est, color=CAT[0], lw=1.3, label=f"offset-corrected ({res.metrics['current_offset_a']:+.2f} A)")
     ax[0].axhline(0, color=INK2, lw=0.6)
     ax[0].set(title="Pack current (+ = discharge)", ylabel="A")
     ax[0].legend(loc="upper right", ncol=2)
     ns = res.cfg.pack.series
-    ax[1].plot(t, res.v_pack, color=GREY, lw=0.8, label="measured")
+    ax[1].plot(t, res.v_pack, color=GRAY, lw=0.8, label="measured")
     vm = np.nansum(res.v_model, axis=1) if res.mode == "cells" else res.v_model[:, 0] * ns
     if res.mode == "pack":
         vm = vm - res.i_est * res.cfg.pack.interconnect_resistance
@@ -100,7 +100,7 @@ def cells(res):
 
 
 def diagnostics(res):
-    """Is the filter consistent? Normalised innovations (should be white, unit variance)."""
+    """Is the filter consistent? Normalized innovations (should be white, unit variance)."""
     z = res.innov / np.sqrt(res.S)
     acc = res.accepted
     fig, ax = plt.subplots(2, 2, figsize=(14, 8), gridspec_kw={"hspace": 0.4, "wspace": 0.22})
@@ -113,7 +113,7 @@ def diagnostics(res):
         ax[0, 0].legend(loc="upper right")
     for k in (-3, 3):
         ax[0, 0].axhline(k, color=INK2, lw=0.8, ls="--")
-    ax[0, 0].set(title="Normalised innovation e / sqrt(S)", xlabel="time [s]", ylim=(-8, 8))
+    ax[0, 0].set(title="Normalized innovation e / sqrt(S)", xlabel="time [s]", ylim=(-8, 8))
     v = zz[np.isfinite(zz)]
     x = np.linspace(-5, 5, 200)
     ax[0, 1].hist(np.clip(v, -5, 5), bins=80, density=True, color=CAT[0], alpha=0.6)
@@ -127,7 +127,7 @@ def diagnostics(res):
     ac = np.array([np.sum(col[: len(col) - L] * col[L:]) for L in lags]) / np.sum(col * col)
     ax[1, 0].bar(lags, ac, color=CAT[1], width=1.0)
     ax[1, 0].axhspan(-2 / np.sqrt(len(col)), 2 / np.sqrt(len(col)), color=GRID, alpha=0.6)
-    ax[1, 0].set(title="Autocorrelation (white = inside the grey band)", xlabel="lag [samples]")
+    ax[1, 0].set(title="Autocorrelation (white = inside the gray band)", xlabel="lag [samples]")
     _band(ax[1, 1], res.t, res.bias, res.bias_std, CAT[3])
     ax[1, 1].plot(res.t, res.bias, color=CAT[3], lw=1.5)
     ax[1, 1].set(title="Current-sensor offset (smoothed, 2 sigma band)", xlabel="time [s]", ylabel="A")

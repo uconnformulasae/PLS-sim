@@ -98,7 +98,7 @@ class Filter:
     initial_soc_std: Optional[float] = None  # None -> from voltage noise / OCV slope + hysteresis
     estimate_bias: bool = True           # current-sensor offset as a state
     estimate_r0: bool = True             # per-cell R0 multiplier as a state (ageing / temperature error)
-    soc_walk: float = 1e-6               # 1/sqrt(s), unmodelled SOC drift (self-discharge, gain error)
+    soc_walk: float = 1e-6               # 1/sqrt(s), unmodeled SOC drift (self-discharge, gain error)
     v_rc_walk: float = 2e-4              # V/sqrt(s), RC-voltage model error
     hyst_walk: float = 5e-3              # 1/sqrt(s)
     r0_walk: float = 2e-3                # 1/sqrt(s) on the R0 multiplier
@@ -140,14 +140,14 @@ class Channels:
 
 @dc.dataclass
 class Thermal:
-    """Two-node (core, surface) thermal model per group, coupled to neighbours and to the coolant/air."""
+    """Two-node (core, surface) thermal model per group, coupled to neighbors and to the coolant/air."""
     ambient: float = 25.0                # degC, air / coolant temperature
     cell_mass: float = 0.068             # kg per physical cell (21700)
     cell_cp: float = 1000.0              # J/(kg K)
     core_fraction: float = 0.5           # share of the heat capacity in the core node
     r_core_surface: float = 2.0          # K/W per physical cell, core -> can (radial conduction)
     r_surface_ambient: float = 15.0      # K/W per physical cell, can -> air / cold plate
-    neighbour_conductance: float = 0.05  # W/K between adjacent groups (busbars, potting)
+    neighbor_conductance: float = 0.05  # W/K between adjacent groups (busbars, potting)
     sensor_cells: Optional[list] = None  # 1-based group each temperature sensor sits on; None = spread evenly
     sensor_noise: float = 0.5            # K, 1-sigma per thermistor sample
     model_walk: float = 0.1              # K/sqrt(s), thermal-model error (covers ~20 % parameter error)

@@ -36,10 +36,10 @@ tires:
                                     # Refit: vehicle_dynamics notebook, identification.fit_mf61_full
   tire_radius: 8 in                 # B22 (16.0 in OD)
   width: 7.5 in                     # B10
-  rim_name: BRAID Sturace FSAE      # spin-forged one-piece aluminium, 8-slot face (team, 2026-12-16)
+  rim_name: BRAID Sturace FSAE      # spin-forged one-piece aluminum, 8-slot face (team, 2026-12-16)
   rim_diameter: 10 in               # bead seat; the tire is a 16.0 x 7.5-10
   rim_width: 8.0 in                 # the TTC fit above is the 8 in rim run, so the tire model matches this wheel
-  rim_offset: 23 mm                 # ET23: hub face 23 mm outboard of the rim's centre plane
+  rim_offset: 23 mm                 # ET23: hub face 23 mm outboard of the rim's center plane
   rim_mass: 5.9 lb                  # BRAID's figure for 10x8.0 ET23 (2.68 kg)
   tire_spin_inertia: 0.133          # kg*m^2, binder (Hoosier 16.0x7.5-10, no rim)
   hub_rotor_inertia_front: 0.0103   # kg*m^2, ASSUMED: hub, bearings, rotor, nuts (the old 0.18 corner total less tire and rim)
@@ -58,8 +58,8 @@ tires:
                                     # 2026 run, 5.092 s (driver 2 run 2: R 5.057 / L 5.126; the others 5.215, 5.142, 5.138
                                     # R/L means; ocp.calibrate_lambda_skidpad from the speed-plan start: 0.585 -> 5.094 s,
                                     # 2026-12-16). GPS check: ~1.29 g on every circle. Was 0.593, fitted to 5.159 s on the
-                                    # 9.125 m centre line - 5.159 s is the 2026 TARGET (binder p.4), not a logged time;
-                                    # 0.608 on the centre line with 5.092 s.
+                                    # 9.125 m center line - 5.159 s is the 2026 TARGET (binder p.4), not a logged time;
+                                    # 0.608 on the center line with 5.092 s.
                                     # Stored, not refitted by build_car (pass build_car(skidpad_time=...) to refit with
                                     # the corner model). The quasi-steady sim runs on this value too.
                                     # 8 in rim tire; the 7 in rim tire needed 0.525 against 5.159 s (not redone)
@@ -104,7 +104,7 @@ front:
   arb_torsion_length: 19.96 in      # B43
   arb_od: 12.7 mm                   # B43
   arb_id: 11.278 mm                 # B43
-  arb_wall: 0.028 in                # (OD - ID)/2: 1/2 x 0.028 tube; wins over arb_id (optimiser varies OD x wall)
+  arb_wall: 0.028 in                # (OD - ID)/2: 1/2 x 0.028 tube; wins over arb_id (optimizer varies OD x wall)
   arb_blade_width: null             # MISSING - with thickness, adds blade bending in series with the tube
   arb_blade_thickness: null         # MISSING (null = blades treated as rigid)
   arb_motion_ratio: null            # MISSING (blade-tip travel per wheel travel)
@@ -118,9 +118,9 @@ front:
   scrub_radius: 35.3 mm             # B67, N = 1.53 in
   mechanical_trail: 14.3 mm         # B67
   svsa_length: 100 in               # B19, B22
-  hardpoints: null                  # MISSING. Format (left corner, front view, metres):
+  hardpoints: null                  # MISSING. Format (left corner, front view, meters):
                                     #  {UBJ: [y, z], LBJ: [y, z], UI: [y, z], LI: [y, z]}
-                                    #  y = lateral from car centreline (+ outboard), z = height
+                                    #  y = lateral from car centerline (+ outboard), z = height
   ride_height: 2.75 in              # B49 AutoX (ground to front bulkhead)
   hardpoint_file: ../data/hardpoints/CT17_front.csv   # OptimumK export, CT17 front
   use_hardpoint_rc: true            # hardpoints give 3.50 in; notes give 3.2 in -> see README
@@ -145,11 +145,11 @@ rear:
   damper_static_length: 7.34 in     # B22
   damping_ratio_bump: 0.90          # B67
   damping_ratio_rebound: 0.80       # B67
-  arb_blade_length: 4.230 in        # CAD, Rear Blade (unit added: without it 4.23 read as metres)
+  arb_blade_length: 4.230 in        # CAD, Rear Blade (unit added: without it 4.23 read as meters)
   arb_torsion_length: 18.46 in      # B43
   arb_od: 12.7 mm
   arb_id: 11.278 mm
-  arb_wall: 0.028 in                # (OD - ID)/2: 1/2 x 0.028 tube; wins over arb_id (optimiser varies OD x wall)
+  arb_wall: 0.028 in                # (OD - ID)/2: 1/2 x 0.028 tube; wins over arb_id (optimizer varies OD x wall)
   arb_blade_width: null             # MISSING - with thickness, adds blade bending in series with the tube
   arb_blade_thickness: null         # MISSING (null = blades treated as rigid)
   arb_motion_ratio: null            # MISSING
@@ -191,7 +191,7 @@ aero:
   calib_ClA: 1.987 m^2              # AB38 coast-down, wings on: CL 1.81 x 1.098 m^2  (3D CFD AB33: 1.844 -> 2.02)
   calib_CdA: 1.208 m^2              # AB38 coast-down: CD 1.10 x 1.098 m^2            (3D CFD AB33: 1.142 -> 1.25)
   calib_speed: 45 mph               # AB36-38 coast-down speed
-  calib_front_fraction: null        # centre of pressure of the downforce alone; null -> solved from the axle-load split
+  calib_front_fraction: null        # center of pressure of the downforce alone; null -> solved from the axle-load split
                                     # (was 0.562: AB8 34.29 in ahead of the rear axle / 61 in = 62.16 / 111 lbf)
   calib_front_axle_share: 0.534     # MEASURED (team, 2026-11): 53.4 % of the aero load on the front axle
   ClA_front: null                   # only used with model: constant
@@ -211,7 +211,7 @@ aero:
     front_wing:                     # 4 elements FX76mp120 / GOE-448 / Ah7476 x2 (AB44)
       cfd_downforce: 42.7 lbf       # AB22 3D full-car CFD split (FL = 42.7 + 56.864 - 17.1)
       cfd_drag: 10.3 lbf            # AB22 (FD = 39.32 + 10.3 + 17.231)
-      x_from_front_axle: 23 in      # RENDER: centre of pressure ahead of the front axle
+      x_from_front_axle: 23 in      # RENDER: center of pressure ahead of the front axle
       z: 4.5 in                     # RENDER: height of the drag line
       span: 54.5 in                 # CAD (A61-17IC): between the outer endplates = the front tires' outer faces
       chord: 350 mm                 # AB44 main element
@@ -275,7 +275,7 @@ brakes:
   rear_pressure_offset: 0.84 bar
   # Front corner hardware, measured from Rotor_Corner_Assembly.SLDASM (tools/brake_corner.py):
   # 542-01-17IC rotor, 542-03-16IC pads, "Brake Calipers New", 6 floating buttons.
-  rotor_radius_front: 82.2 mm       # CAD effective radius = caliper piston axis (pad area centre is at 80.0 mm)
+  rotor_radius_front: 82.2 mm       # CAD effective radius = caliper piston axis (pad area center is at 80.0 mm)
   rotor_outer_radius_front: 97.12 mm  # CAD, 194.2 mm OD; pads sweep r = 64.5-95.3 mm
   rotor_thickness_front: 4.75 mm    # CAD
   rotor_mass_front: 0.641           # kg: CAD volume 81.7 cm^3 x 7850 kg/m^3 - material ASSUMED steel, WEIGH one
@@ -329,7 +329,7 @@ events:
   skidpad_driven_radius: 8.77 m     # LOG: circle fits to the GPS of the 2026 Michigan skidpad runs (2541, 2542):
                                     #   right circle 8.18-8.64 m, left 8.97-9.25 m (mean of the sides; a lateral GPS
                                     #   antenna offset would cancel in it). Lap periods from the fits 5.13-5.25 s match
-                                    #   the timed laps. The grip is calibrated on this circle, not the rules centre line
+                                    #   the timed laps. The grip is calibrated on this circle, not the rules center line
   autocross_track: null             # .csv or a logged run
   endurance_track: null
   endurance_distance: 22 km         # FSAE rules
@@ -347,7 +347,7 @@ adjust:                             # current trackside settings, relative to th
   pull_rod_rear: 0 mm
   wing_setting: null                # name in aero.settings once ClA/CdA per setting are known
 
-adjustability:                      # what the car can be set to (null = not recorded -> not optimised)
+adjustability:                      # what the car can be set to (null = not recorded -> not optimized)
   spring_rates: [150 lbf/in, 200 lbf/in, 250 lbf/in, 300 lbf/in, 350 lbf/in, 400 lbf/in]   # notes (unit CHECK)
   arb_blades: [1.755 in, 2.42 in, 3.14 in]   # B43-45
   arb_can_disconnect: false         # not recorded

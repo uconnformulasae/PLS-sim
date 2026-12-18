@@ -10,14 +10,14 @@ each run it writes <website>/assets/data/cfd/<state>_parts.json:
 
     parts    per part: group, mean force [N] (pressure + friction, car axes: x rearward, y right, z up), the friction
              part of it, mean moment about the front-axle ground point [N m], the front and rear axle loads it causes,
-             and a centre of pressure on its line of action (below)
+             and a center of pressure on its line of action (below)
     window   the averaging window (the run's own, as its summary uses)
 
 and IC/data/aero/cfd_attitude_loads.csv: each run's attitude (drop at each axle, sideslip, roll) and the loads on the
 lap simulation's three aero components (front wing, rear wing, body = the rest), which fsae_vd.aero fits its
 ride-height and pitch map to (aero.attitude_map).
 
-The centre of pressure: the line of action (M = r x F) is cut by a plane through the part. The part's geometry is
+The center of pressure: the line of action (M = r x F) is cut by a plane through the part. The part's geometry is
 not in the run, so the plane comes from where its group sits on the website's surface mesh (base.json, already
 exported): the horizontal plane at the group's height for a part that mostly lifts, the plane across the flow for
 one that mostly drags (at its axle for wheels and suspension links). Each point is kept inside the group's box.

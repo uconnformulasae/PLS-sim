@@ -4,13 +4,13 @@ A ``Track`` is a reference line (distance ``s``, curvature ``kappa``, optionally
 per station and all optional:
 
     w_left, w_right   m from the reference line to the left / right edge of the drivable corridor
-                      (cones, kerbs, paint). The reference line need not be the middle.
+                      (cones, curbs, paint). The reference line need not be the middle.
     z                 elevation [m]; ``grade`` = dz/ds (+ uphill)
     bank              road roll angle [rad], + when the left edge is lower (banked for a left turn,
                       the same sense as + kappa)
     grip              surface friction multiplier (1.0 = the surface the tires were calibrated on)
 
-Sources: ``from_csv`` (centre line with any of those columns), ``from_boundaries`` (two edge / cone
+Sources: ``from_csv`` (center line with any of those columns), ``from_boundaries`` (two edge / cone
 lines), ``boundaries_from_lines`` (envelope of driven GPS lines on an existing track),
 ``Track.with_width`` / ``with_surface`` (constants or arrays), ``from_processed_log`` (a logged run).
 See configs/tracks/README.md for the file format.
@@ -105,7 +105,7 @@ class Track:
         return np.interp(s, self.s, v, period=self._period)
 
     def n_limits(self, s, clearance=0.0, half_width=None):
-        """Allowed lateral offset of the car's centre, (n_min, n_max) at ``s`` [m, + left]: the
+        """Allowed lateral offset of the car's center, (n_min, n_max) at ``s`` [m, + left]: the
         corridor less ``clearance`` (half the car's width + a cone margin) on each side. Without
         boundaries ``half_width`` is used on both sides. Where the corridor is narrower than the
         car the two limits meet on its middle."""
@@ -178,7 +178,7 @@ def _is_closed(x, y, closed=None, gap=5.0):
 
 
 def from_xy(x, y, ds=0.5, pos_sigma=0.05, name="track", closed=None, **station) -> Track:
-    """Track from centre-line or racing-line points. ``pos_sigma`` is the position
+    """Track from center-line or racing-line points. ``pos_sigma`` is the position
     uncertainty of the points (e.g. 0.05 m for a survey/CAD line, ~0.5 m for GPS).
     ``station``: w_left, w_right, z, bank, grip - a number or one value per input point.
     ``closed``: None = closed when the ends are within 5 m of each other."""
@@ -257,7 +257,7 @@ def from_boundaries(left, right, ds=0.5, pos_sigma=0.05, name="track", closed=No
         closed = bool(np.hypot(*(left[0] - left[-1])) < 5.0 and np.hypot(*(right[0] - right[-1])) < 5.0)
     L, R = _densify(left, 0.1, closed), _densify(right, 0.1, closed)
     tl, tr_ = cKDTree(L), cKDTree(R)
-    # first guess: mid points at equal fractions of each edge's length, then recentre on the nearest points
+    # first guess: mid points at equal fractions of each edge's length, then recenter on the nearest points
     m = max(L.shape[0], R.shape[0])
     u = np.linspace(0.0, 1.0, m)
     c = 0.5 * (np.c_[np.interp(u, np.linspace(0, 1, L.shape[0]), L[:, 0]), np.interp(u, np.linspace(0, 1, L.shape[0]), L[:, 1])]
@@ -284,7 +284,7 @@ def from_boundaries(left, right, ds=0.5, pos_sigma=0.05, name="track", closed=No
 
 def boundaries_from_lines(track: Track, lines, car_half_width=0.0, extra=0.0, min_half_width=0.0) -> Track:
     """Boundaries from driven lines: ``lines`` is a list of (x, y) arrays (logged GPS laps in the
-    track's coordinates). At every station the corridor is the envelope of the car's centre over
+    track's coordinates). At every station the corridor is the envelope of the car's center over
     all lines, widened by ``car_half_width`` (the car itself was inside the cones) and ``extra``.
     A stand-in for a cone map: it only shows where the drivers went, so it needs several laps and
     is no wider than they used."""

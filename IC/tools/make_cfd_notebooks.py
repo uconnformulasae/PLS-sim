@@ -62,7 +62,7 @@ instead of a queue.
 
 **What the model is** (details in `README.md`): incompressible Navier-Stokes, finite volume on a
 stretched Cartesian grid; Vreman LES eddy viscosity; hybrid immersed boundary (sharp wall-function
-interface on wings and body, exact-volume-fraction penalisation on the wheels and tubes); exact direct
+interface on wings and body, exact-volume-fraction penalization on the wheels and tubes); exact direct
 pressure solve; moving ground, rotating wheels, radiator as a porous core; cornering through Coriolis
 and centrifugal terms.
 
@@ -250,9 +250,9 @@ n.md("## 8. Flow field")
 n.code("""
 fig, axs = plt.subplots(3, 1, figsize=(13, 11))
 lim = ((-1.2, 3.8), (0.0, 1.5))
-post.plot_slice(res, "speed", "y", 0.0, ax=axs[0], lim=lim, title="time-averaged speed, centreline")
-post.plot_slice(res, "cp", "y", 0.0, ax=axs[1], lim=lim, title="pressure coefficient, centreline")
-post.plot_slice(res, "cp0", "y", 0.0, ax=axs[2], lim=lim, title="total-pressure coefficient (losses), centreline")
+post.plot_slice(res, "speed", "y", 0.0, ax=axs[0], lim=lim, title="time-averaged speed, centerline")
+post.plot_slice(res, "cp", "y", 0.0, ax=axs[1], lim=lim, title="pressure coefficient, centerline")
+post.plot_slice(res, "cp0", "y", 0.0, ax=axs[2], lim=lim, title="total-pressure coefficient (losses), centerline")
 plt.tight_layout(); plt.show()
 """)
 n.code("""
@@ -412,16 +412,16 @@ v.code("""
 d = by["Lid-driven cavity Re 100"].details
 fig, axs = plt.subplots(1, 2, figsize=(12, 4))
 axs[0].plot(d["u"], d["y"], "o", label="fsae_cfd"); axs[0].plot(d["u_ref"], d["y"], "k+", ms=10, label="Ghia et al. 1982")
-axs[0].set(xlabel="u", ylabel="y", title="u on the vertical centreline"); axs[0].legend()
+axs[0].set(xlabel="u", ylabel="y", title="u on the vertical centerline"); axs[0].legend()
 axs[1].plot(d["x"], d["v"], "o"); axs[1].plot(d["x"], d["v_ref"], "k+", ms=10)
-axs[1].set(xlabel="x", ylabel="v", title="v on the horizontal centreline")
+axs[1].set(xlabel="x", ylabel="v", title="v on the horizontal centerline")
 plt.tight_layout(); plt.show()
 """)
 v.code("""
 fig, axs = plt.subplots(1, 2, figsize=(13, 3.8))
 d = by["Cylinder Re 40: wake length"].details
 axs[0].plot(d["x"], d["u"]); axs[0].axhline(0, color="k", lw=0.6)
-axs[0].set(xlabel="x / D", ylabel="u / U", title="Re 40: centreline velocity behind the cylinder")
+axs[0].set(xlabel="x / D", ylabel="u / U", title="Re 40: centerline velocity behind the cylinder")
 d = by["Cylinder Re 100: mean drag"].details
 axs[1].plot(d["t"], d["cl"]); axs[1].set(xlabel="t U / D", ylabel="Cl", title="Re 100: lift (vortex shedding)")
 plt.tight_layout(); plt.show()

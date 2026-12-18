@@ -74,7 +74,7 @@ def kinematics_table(veh) -> pd.DataFrame:
     rows = {}
     for nm, A, R in (("front", veh.Af, veh.Rf), ("rear", veh.Ar, veh.Rr)):
         s, k = A.summary(), (A.k.static if A.k is not None else {})
-        d = {"roll-centre height [mm]": 1e3 * float(A.rc(0.0)),
+        d = {"roll-center height [mm]": 1e3 * float(A.rc(0.0)),
              "front-view swing arm [mm]": 1e3 * A.fvsa,
              "static camber [deg]": float(s["static_camber_deg"]), "static toe [deg]": float(s["static_toe_deg"]),
              "camber gain [deg per 25 mm bump]": float(A.dcamber(0.025) - A.dcamber(0.0)),
@@ -172,7 +172,7 @@ def check(design, veh, res=None) -> list:
                    abs(p.wc[2] - (c.wc0[2] + z)), abs(np.linalg.norm(p.rod_pnt - p.pp_upr) - c.rod_len0)]
             if max(err) > 1e-5:
                 out.append(f"{which}: the linkage does not close at {1e3 * z:+.0f} mm wheel travel (error {1e3 * max(err):.2f} mm): "
-                           "a link is too short for that travel, or the rocker goes over centre")
+                           "a link is too short for that travel, or the rocker goes over center")
                 break
         if A.mr_d is not None and A.mr_d <= 0:
             out.append(f"{which}: the damper gets LONGER in bump ({A.mr_d:.2f} mm of damper per mm of wheel): check the rocker arms and damper mount")
@@ -188,7 +188,7 @@ def check(design, veh, res=None) -> list:
             out.append(f"{which}: bump steer {25 * k['bump_steer_deg_per_mm']:+.2f} deg per 25 mm of travel - check the tie rod's points")
         rc = 1e3 * float(A.rc(0.0))
         if not -25 < rc < 150:
-            out.append(f"{which}: roll centre at {rc:.0f} mm is outside -25..150 mm")
+            out.append(f"{which}: roll center at {rc:.0f} mm is outside -25..150 mm")
         cax = getattr(veh.cfg, which)
         lap = res.laps.get("autocross") if res is not None else None
         if lap is not None and cax.damper_stroke_available:
@@ -205,7 +205,7 @@ def check(design, veh, res=None) -> list:
 
 
 def frame_check(design, tubes_car, limit=0.06) -> pd.DataFrame:
-    """Distance from every frame-side point to the nearest frame tube centreline [mm]. A pickup
+    """Distance from every frame-side point to the nearest frame tube centerline [mm]. A pickup
     further than a tab's reach from any tube has nothing to bolt to. tubes_car: fsae_frame tubes in
     car axes (fsae_frame.to_car(load_tubes(...)))."""
     A = np.array([t.p0 for t in tubes_car])
@@ -262,7 +262,7 @@ def sweep(design, car, change, values, label="value", events=EVENTS) -> pd.DataF
             r = run(d, car, events)
             row.update({k: x for k, x in r.metrics.items() if isinstance(x, (int, float, np.floating))})
             for ax in ("front", "rear"):
-                for k in ("roll-centre height [mm]", "camber gain [deg per 25 mm bump]", "motion ratio wheel/damper",
+                for k in ("roll-center height [mm]", "camber gain [deg per 25 mm bump]", "motion ratio wheel/damper",
                           "ride frequency [Hz]"):
                     row[f"{ax} {k}"] = r.kin.loc[k, ax]
             row["checks"] = "; ".join(r.checks)

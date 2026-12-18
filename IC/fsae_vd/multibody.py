@@ -2,7 +2,7 @@
 
 The quasi-steady lap simulation (lapsim / fsae_pt) assumes every point is a
 steady state. This model drives the same car (suspension rates, anti
-geometry, roll centres, tires, aero, powertrain limit) around the same track
+geometry, roll centers, tires, aero, powertrain limit) around the same track
 in the time domain, so the attitude lags, overshoots and the aero changes it
 causes are visible.
 
@@ -15,7 +15,7 @@ Degrees of freedom (ISO 8855: x forward, y left, z up)
 
 Wheel loads: static + suspension (spring + damper, heave/pitch/roll) + anti
 jacking (anti-dive / lift / squat) + geometric transfer through the roll
-centres + unsprung inertia. Tire forces: the vehicle's tire model (peak mu with
+centers + unsprung inertia. Tire forces: the vehicle's tire model (peak mu with
 load and camber, Magic-Formula lateral curve), friction ellipse for combined
 slip. Aero: ``AeroModel`` at the instantaneous ride heights, roll, body slip,
 yaw rate and (optional) crosswind; downforce pitching moment and drag moment
@@ -100,7 +100,7 @@ class Chassis:
         self.rcf0, self.rcr0 = float(veh.Af.rc(0.0)), float(veh.Ar.rc(0.0))
         self.h_ra = self.rcf0 + (self.rcr0 - self.rcf0) * self.a / self.L
         self.anti = veh.anti
-        # camber: static + linear gain per metre of wheel travel
+        # camber: static + linear gain per meter of wheel travel
         self.cf0, self.cr0 = veh.cam0
         d = 0.005
         self.gcf = float(veh.Af.dcamber(d) - veh.Af.dcamber(-d)) / (2 * d)
@@ -489,7 +489,7 @@ class Chassis:
             if closed:
                 s_q = s_q % sq_end
             # adaptive grip margin: back off while an axle is saturated or the car runs wide
-            util_prev = max(util_last)          # lateral (pure-slip) utilisation of the front / rear axle
+            util_prev = max(util_last)          # lateral (pure-slip) utilization of the front / rear axle
             if util_prev > 0.995 or abs(e_y) > self.e_backoff:
                 g_scale = max(g_scale - self.back_off * dt, 0.80)
             else:

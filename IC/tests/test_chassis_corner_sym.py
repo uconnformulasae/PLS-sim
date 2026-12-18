@@ -133,7 +133,7 @@ def test_static_equilibrium(model, veh):
 
 
 def test_ride_frequencies(model, veh):
-    """Undamped modes of the linearised model: heave near the configured ride frequency, wheel hop
+    """Undamped modes of the linearized model: heave near the configured ride frequency, wheel hop
     near sqrt((wheel rate + tire rate) / unsprung mass)."""
     x0 = model.static_state(10.0)
     u0 = [0.0, 0.0, 0.0]

@@ -1,0 +1,27 @@
+# =====================================================================
+#  UConn FSAE CT-14 IC (FSAE 2023, car 124) - as built, for comparison
+#  OVERLAY on the CT-17 (ct17_baseline.yaml): every value NOT listed here is inherited, so the car runs on the CT-17's
+#  CG and weight split, springs/dampers/ARBs, aero loads, brakes and tire grip until those are known.
+#  Source: "A0 CT14 Full Car Model.SLDDRW" (the drawing keeps the assembly's 1100 component placements, not their shapes), read with IC/tools/sw_read.py (2026-12-17).
+#  Tags: CAD15 = measured from the CAD below    TECH = weighed at tech    COMP = that competition's results
+#        ASSUMED = inferred, CHECK it.  Values listed here without a tag in `confirmed` count as placeholders.
+#  Only positions could be read: wheels, uprights, sprockets. Same tire and wheel as the CT-17 (211-13-14 Hoosier 7.5,
+#  211-14-14 Braid Sturace Wheel). Suspension geometry and sprocket teeth are not in the drawing: CT-17 values.
+#  Tracks are the tire center planes in the CAD; the CT-15 IC drawing quotes 23 mm more than its CAD planes.
+# =====================================================================
+name: CT14IC_as_built
+base: ct17_baseline.yaml
+
+confirmed: [mass.mass_no_driver, geometry.wheelbase]
+
+mass:
+  mass_no_driver: 218.6 kg          # TECH: FSAE 2023
+geometry:
+  wheelbase: 1549.4 mm              # CAD14: front to rear upright/tire centers (61.0 in)
+  track_front: 1166.8 mm            # CAD14: 2 x 583.4 mm tire center plane (45.9 in) - see the note above
+  track_rear: 1140.4 mm             # CAD14: 2 x 570.2 mm (44.9 in)
+events:
+  tmin_accel: 4.174 s                # COMP: FSAE 2023 IC, best time of the class
+  tmin_skidpad: 4.908 s
+  tmin_autocross: 45.886 s
+  tmin_endurance: 1360.978 s

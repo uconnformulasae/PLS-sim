@@ -48,7 +48,7 @@ The notebooks need an `autocross` and an `endurance` file. Every other event is 
 
 ## Track file format
 
-A track is a `.csv` with columns `x_m, y_m` (the centre-line in metres). It may also have `s_m`,
+A track is a `.csv` with columns `x_m, y_m` (the center-line in meters). It may also have `s_m`,
 `curvature_1pm` and similar columns, which is what the files in `ic_tracks2026` contain. A file with a `lap`
 column is split into one track per lap (the skidpad right and left). A file with an `event` column is split
 into one track per event.
@@ -57,32 +57,32 @@ Optional columns, one value per row (`fsae_vd/track.py`):
 
 | Column | Meaning |
 |---|---|
-| `w_left_m`, `w_right_m` | distance from the line to the left / right edge of the corridor (cones). Or `width_m` (total) or `half_width_m`. The multibody optimiser stays inside these instead of its constant half width. |
+| `w_left_m`, `w_right_m` | distance from the line to the left / right edge of the corridor (cones). Or `width_m` (total) or `half_width_m`. The multibody optimizer stays inside these instead of its constant half width. |
 | `z_m` | elevation. Or `grade` (dz/ds; `grade_pct` for percent). |
 | `bank_rad` or `bank_deg` | banking, + when the left edge is lower (banked for a left turn). |
 | `grip` | surface friction multiplier (1.0 = the surface the tires were calibrated on). |
 
-**Cone corridors of the 2026 events** (what the multibody optimiser's racing line is held in):
+**Cone corridors of the 2026 events** (what the multibody optimizer's racing line is held in):
 
 | Event | Corridor | From |
 |---|---|---|
 | acceleration | 4.9 m | FSAE rules, course at least 4.9 m between the edge cones (`mb_study.ACCEL_HALF_WIDTH`) |
 | skidpad | 3.0 m lane | FSAE rules, 15.25 m inner / 21.25 m outer circles (`mb_study.SKIDPAD_HALF_WIDTH`) |
-| autocross | 2.6 m (up to 4 m), per station | the logged Michigan runs (`tools/track_from_logs.py`): the driven line +- 0.5 m for the car's centre, wider where the drivers' lines differed |
+| autocross | 2.6 m (up to 4 m), per station | the logged Michigan runs (`tools/track_from_logs.py`): the driven line +- 0.5 m for the car's center, wider where the drivers' lines differed |
 | endurance | 4.5 m | FSAE rules minimum track width (`w_left_m`, `w_right_m` = 2.25 m); the logged endurance GPS has too many dropouts to measure it |
 
-`autocross_2026.csv` is the course as set out, rebuilt from the logged runs: the centre line is the fastest run
+`autocross_2026.csv` is the course as set out, rebuilt from the logged runs: the center line is the fastest run
 (Jack, 41.5 s launch to finish), cut at the finish line (where every driver is flat out and then starts the stop -
-the logs run on ~100 m past it to rest). The map-digitised line it replaces was about the right length but sat
+the logs run on ~100 m past it to rest). The map-digitized line it replaces was about the right length but sat
 4-6 m (up to 40 m) off the course that was driven, and had lost the slalom. Its curvature follows the gyro (yaw
 rate / speed) of that run, slalom included, and the quasi-steady lap on it is 41.2 s with the logged speed trace
 reproduced to ~1 m/s. The corridor: once each run's slowly wandering GPS bias is removed, the four runs agree to
-0.3 m (median), so the logs show the drivers' line, not where the cones were; the car's centre gets +- 0.5 m about
+0.3 m (median), so the logs show the drivers' line, not where the cones were; the car's center gets +- 0.5 m about
 it (more where the lines differed), and is held to the line through the slalom (565-640 m), where the runs' 10 Hz
 weaves are out of phase. The real cones were wider in places: a cone survey (`from_boundaries(left_cones,
 right_cones)`) would replace this with the true corridor.
 
-A file with the two edges instead of a centre line (`xl_m, yl_m, xr_m, yr_m`, in driving order) is also read.
+A file with the two edges instead of a center line (`xl_m, yl_m, xr_m, yr_m`, in driving order) is also read.
 The same from code:
 
 ```python
@@ -93,9 +93,9 @@ tr = tr.with_surface(grip=0.92)                                          # numbe
 tr.to_csv("data/tracks/testday/autocross_testday.csv")
 ```
 
-The multibody optimiser and its replay check use elevation, banking and grip: gravity along and across
+The multibody optimizer and its replay check use elevation, banking and grip: gravity along and across
 the road, less load on the tires, scaled tire friction (the result's notes list the ranges used). The road
-is treated as a plane tilted by the local grade and banking, so crests and dips are not modelled.
+is treated as a plane tilted by the local grade and banking, so crests and dips are not modeled.
 
 The quasi-steady lap simulations (`fsae_vd.solve`, `fsae_pt.solve_pt`, and so every notebook and the
 multibody warm start) use them too: the tire envelope is scaled by grip and by the share of the weight

@@ -14,7 +14,7 @@ streamlines. For each run it writes <website>/assets/data/cfd/<state>.json:
     cp           pressure coefficient at each vertex x 100 (sampled one cell off the surface)
     lines        streamlines of the mean flow: points [mm], speed / free-stream x 100, time along the line [ms]
     summary      loads with confidence intervals; group table; run set-up
-    parts        every part's mean load from the solver (force, moment, axle loads, centroid, centre of pressure)
+    parts        every part's mean load from the solver (force, moment, axle loads, centroid, center of pressure)
                  and its block of faces
 
 The car's surface mesh is in these files: publishing the site publishes it.
@@ -96,7 +96,7 @@ def streamlines(res, n_y=15, n_z=9, ds=0.035, n_steps=190):
 def part_table(res, parts):
     """Every part's mean aero load from the solver itself (pressure + friction, time-averaged over the run's
     averaging window): force, moment about the front-axle ground point, the axle loads it causes, where it sits
-    and the centre of pressure on its line of action. ``parts``: (part, first face, number of faces) in the
+    and the center of pressure on its line of action. ``parts``: (part, first face, number of faces) in the
     order of the exported face list."""
     from fsae_cfd.forces import axle_loads
     L = res.loads
@@ -112,7 +112,7 @@ def part_table(res, parts):
         c = (tri.mean(1) * area[:, None]).sum(0) / max(area.sum(), 1e-12)
         lo, hi = v.min(0), v.max(0)
         fr, rr = axle_loads(F[None], M[None], wb)
-        # centre of pressure: where the line of action (M = r x F) crosses the part's mid-plane across the
+        # center of pressure: where the line of action (M = r x F) crosses the part's mid-plane across the
         # biggest force component (the horizontal plane at its centroid for a lifting part, the vertical one
         # across the flow for a drag part)
         cop = None

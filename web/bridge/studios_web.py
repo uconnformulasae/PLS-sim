@@ -249,7 +249,7 @@ def brake_studio(car="ic", overrides=None):
 
 # --------------------------------------------------------------------------- chassis
 def chassis_studio(car="ic", overrides=None):
-    """Mass, centre of gravity and corner weights, the wheel loads through lateral and longitudinal acceleration (the
+    """Mass, center of gravity and corner weights, the wheel loads through lateral and longitudinal acceleration (the
     lap model's own load transfer: roll, pitch, anti geometry, aero), the frame's torsional stiffness against the
     suspension's roll stiffness, and the grip limit the mass and CG give."""
     car, objs, cfg, veh = _setup(car, overrides)
@@ -282,7 +282,7 @@ def chassis_studio(car="ic", overrides=None):
     except Exception as e:  # noqa: BLE001
         out["suspension"] = {"error": f"{type(e).__name__}: {e}"}
     try:
-        fr = W.frame_eval((overrides or {}).get("geom:frame"), cfg)
+        fr = W.frame_eval((overrides or {}).get("geom:frame"), cfg, car)
         out["frame"] = {k: fr.get(k) for k in ("mass", "k_per_deg", "cg", "count", "length", "use_stiffness", "stiffness_error", "sizes")}
     except Exception as e:  # noqa: BLE001
         out["frame"] = {"error": f"{type(e).__name__}: {e}"}
@@ -507,7 +507,7 @@ def aero_studio(car="ic", overrides=None, angles=None):
     """The aero map and every load behind it. The lap's component model (fsae_vd.aero, calibrated to the coast-down
     and then changed by the studio's settings) on a grid of front and rear drop from the ride height the aero data
     was taken at, against sideslip and roll, and the ride height the car settles at with speed; the model at the
-    four CFD states (for the CFD comparison on the page); each part of the model (downforce, drag, side force, centre
+    four CFD states (for the CFD comparison on the page); each part of the model (downforce, drag, side force, center
     of pressure, ground clearance) and the wing sections from the panel method at ``angles``."""
     car, objs, cfg, veh = _setup(car, overrides)
     am = veh.aero_model

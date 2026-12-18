@@ -1,5 +1,5 @@
 """The coupled aero: the CFD attitude map (fsae_vd.aero.fit_attitude_map), its clamping, the aero <-> ride height loop
-converging to its tolerance, the lateral centre of pressure, and the stability measures the optimizer limits."""
+converging to its tolerance, the lateral center of pressure, and the stability measures the optimizer limits."""
 from pathlib import Path
 
 import numpy as np
@@ -25,7 +25,7 @@ def _share(e):
 
 
 def test_map_reproduces_the_cfd_balance_shift(veh):
-    """Heave and pitch move the front-axle share as the CFD runs do (the parts' forces and their centres of pressure)."""
+    """Heave and pitch move the front-axle share as the CFD runs do (the parts' forces and their centers of pressure)."""
     A, t = veh.aero_model, pd.read_csv(TAB, comment="#")
     assert A.att, "attitude map not fitted"
     b = t[t.state == "base"]

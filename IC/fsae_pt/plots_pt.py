@@ -1,7 +1,7 @@
 """Powertrain figures. Every function returns a matplotlib Figure.
 
-Colours: categorical slots in fixed order (gear 1..6, sprocket options, diff
-types); one-hue ramps for magnitudes; red/blue diverging with a grey midpoint
+Colors: categorical slots in fixed order (gear 1..6, sprocket options, diff
+types); one-hue ramps for magnitudes; red/blue diverging with a gray midpoint
 for signed changes. One y-scale per axes (no twin axes): two measures are two panels.
 """
 from __future__ import annotations
@@ -645,7 +645,7 @@ def lap_energy(lr, veh):
     return fig
 
 
-def diff_behaviour(lr, veh):
+def diff_behavior(lr, veh):
     p = lr.pt
     fig, ax = plt.subplots(2, 2, figsize=(15, 8))
     ax[0, 0].plot(lr.s, p["F_rear_outer"], color=CAT[1], label="outside rear")
@@ -654,7 +654,7 @@ def diff_behaviour(lr, veh):
     ax[0, 0].legend(fontsize=8)
     ax[0, 1].plot(lr.s, p["diff_Mz"], color=CAT[6])
     ax[0, 1].axhline(0, color=INK, lw=0.8)
-    ax[0, 1].set(title="Diff yaw moment (+ helps rotation, - stabilises)", xlabel="distance [m]", ylabel="N m")
+    ax[0, 1].set(title="Diff yaw moment (+ helps rotation, - stabilizes)", xlabel="distance [m]", ylabel="N m")
     on = p["F_drive"] > 50
     sc = ax[1, 0].scatter(np.abs(lr.ay[on]) / G0, p["diff_bias"][on], c=lr.v[on] * 3.6, s=6, cmap=SEQ)
     fig.colorbar(sc, ax=ax[1, 0], label="km/h")

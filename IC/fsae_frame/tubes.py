@@ -2,14 +2,14 @@
 
 The tessellation SolidWorks stores in the file (tools/sw_read.py) keeps every CAD face apart, with
 vertex normals. A point on a tube's outer surface, moved inward along its normal by the tube
-radius, lands on the tube's centreline - for straight tubes and for bends alike. So
+radius, lands on the tube's centerline - for straight tubes and for bends alike. So
 
   round tube, straight   outer cylinder face  -> axis segment, outer diameter; the coaxial bore
                          gives the wall thickness
-  round tube, bend       outer torus face     -> arc on the centreline, cut into short segments
+  round tube, bend       outer torus face     -> arc on the centerline, cut into short segments
   square tube            its four corner fillets (parallel quarter cylinders) -> axis, side, wall
 
-Result: a list of ``Tube`` (end points in the part's axes, metres). ``save_tubes`` / ``load_tubes``
+Result: a list of ``Tube`` (end points in the part's axes, meters). ``save_tubes`` / ``load_tubes``
 keep them as a CSV so the CFD and the frame model do not need the CAD file.
 """
 from __future__ import annotations
@@ -64,7 +64,7 @@ class Tube:
 
 # ----------------------------------------------------------------------------- face fits
 def _cylinder(N, P, tol=2.5e-4):
-    """(axis, centre on the axis, radius, s_min, s_max, outward?) if the face is a cylinder."""
+    """(axis, center on the axis, radius, s_min, s_max, outward?) if the face is a cylinder."""
     if len(P) < 6:
         return None
     _u, s, vt = np.linalg.svd(N, full_matrices=False)
@@ -85,7 +85,7 @@ def _cylinder(N, P, tol=2.5e-4):
 
 
 def _arc(N, P, radii, tol=4e-4):
-    """Centreline polyline of an outer bend face: the tube radius (from ``radii``) for which
+    """Centerline polyline of an outer bend face: the tube radius (from ``radii``) for which
     P - r N collapses onto a planar arc. Returns (points (k, 3), r) or None."""
     best = None
     for r in radii:
@@ -205,17 +205,17 @@ def extract_tubes(mesh, min_od=0.3 * INCH, min_length=0.012):
         if len(grp) < 4:
             continue
         cs = np.array([fil_out[j][1] - (fil_out[j][1] @ a) * a for j in grp])
-        centre = cs.mean(0)
-        dist = np.linalg.norm(cs - centre, axis=1)
+        center = cs.mean(0)
+        dist = np.linalg.norm(cs - center, axis=1)
         keep = [grp[k] for k in np.argsort(np.abs(dist - np.median(dist)))[:4]]
         used[keep] = True
         cs = np.array([fil_out[j][1] - (fil_out[j][1] @ a) * a for j in keep])
-        centre = cs.mean(0)
-        side = math.sqrt(2) * float(np.linalg.norm(cs - centre, axis=1).mean()) + 2 * r
+        center = cs.mean(0)
+        side = math.sqrt(2) * float(np.linalg.norm(cs - center, axis=1).mean()) + 2 * r
         ext = [np.sign(fil_out[j][0] @ a) * np.array(fil_out[j][3:5]) for j in keep]
         s_lo, s_hi = min(e.min() for e in ext), max(e.max() for e in ext)
         if s_hi - s_lo >= min_length:
-            tubes.append(Tube(centre + s_lo * a, centre + s_hi * a, side, wall_sq, shape="square"))
+            tubes.append(Tube(center + s_lo * a, center + s_hi * a, side, wall_sq, shape="square"))
     # ---- walls the CAD did not give directly: a bend takes the wall of the straight tube it joins
     known = [t for t in tubes if not math.isnan(t.wall)]
     for t in tubes:

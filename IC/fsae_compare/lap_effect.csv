@@ -252,7 +252,7 @@ pt.final_drive.chain_pitch,no,0.0,ok
 pt.final_drive.chain_tensile_strength,no,0.0,ok
 pt.final_drive.chain_mass_per_m,no,0.0,ok
 pt.final_drive.chain_artic_coef,yes,0.2096431929528535,ok
-pt.final_drive.centre_distance,no,0.0,ok
+pt.final_drive.center_distance,no,0.0,ok
 pt.final_drive.sprocket_inertia,yes,0.0127704402865447,ok
 pt.differential.preload,yes,0.0815428268647338,ok
 pt.differential.drive_ramp_deg,yes,0.0847547388440261,ok

@@ -231,13 +231,13 @@ def rotating_frame_exact(level="quick"):
     w = -Omega x (x - x_c) must be preserved exactly by advection + Coriolis + centrifugal terms."""
     g = Grid(stretched_faces(-6, 10, 0.5, [(-1, 2, 0.08)], 1.1), stretched_faces(-5, 5, 0.5, [(-1, 1, 0.08)], 1.1),
              stretched_faces(0, 3, 0.5, [(0, 0.5, 0.05)], 1.1))
-    om, xc, yc = 1.6, 0.7, -9.0          # 15 m/s on a 9.4 m radius, turn centre to the left
+    om, xc, yc = 1.6, 0.7, -9.0          # 15 m/s on a 9.4 m radius, turn center to the left
     fs = lambda X, Y, Z: (om * (Y - yc), -om * (X - xc), 0 * X)
     bc = Boundary(g)
     for s_ in ("xlo", "xhi", "ylo", "yhi", "zhi"):
         bc.set(s_, "farfield", fs)
     bc.set("zlo", "wall", fs)
-    s = Solver(g, 1.5e-5, bc, omega=om, rot_centre=(xc, yc))
+    s = Solver(g, 1.5e-5, bc, omega=om, rot_center=(xc, yc))
     s.initialize(fs)
     s.run(steps=30, cfl=0.8, progress=0)
     X, Y, Z = g.mesh()
@@ -265,7 +265,7 @@ def momentum_budget(level="quick"):
     for s_ in ("xlo", "xhi", "ylo", "yhi", "zhi"):
         bc.set(s_, "farfield", fs)
     bc.set("zlo", "wall", fs)
-    s = Solver(g, 1.5e-5, bc, ib=ib, porous=[pz], omega=om, rot_centre=(xr, yr), body_force=(0.3, 0, -0.2),
+    s = Solver(g, 1.5e-5, bc, ib=ib, porous=[pz], omega=om, rot_center=(xr, yr), body_force=(0.3, 0, -0.2),
                track_budget=True)
     s.initialize(fs)
     s.run(steps=25, cfl=0.8, progress=0)
@@ -375,7 +375,7 @@ def car_geometry(config, level="quick"):
 # =============================================================================== validation
 @_timed
 def cavity_re100(level="quick"):
-    """Lid-driven cavity, Re = 100, centreline velocities vs Ghia, Ghia & Shin (1982)."""
+    """Lid-driven cavity, Re = 100, centerline velocities vs Ghia, Ghia & Shin (1982)."""
     n = 96 if level == "full" else 48
     g = Grid(uniform_faces(0, 1, n), uniform_faces(0, 1, n), _slab_y())
     bc = Boundary(g)
@@ -395,7 +395,7 @@ def cavity_re100(level="quick"):
     us = fu(np.stack([np.full_like(yu, 0.5), yu], 1))
     vs = fv(np.stack([xv, np.full_like(xv, 0.5)], 1))
     rms = np.sqrt(np.mean(np.concatenate([us - uref, vs - vref]) ** 2))
-    return Result("Lid-driven cavity Re 100", "validation", "rms centreline velocity error (lid units)", rms,
+    return Result("Lid-driven cavity Re 100", "validation", "rms centerline velocity error (lid units)", rms,
                   "Ghia et al. 1982", rms < 0.02, "< 0.02",
                   {"y": yu.tolist(), "u": us.tolist(), "u_ref": uref.tolist(), "x": xv.tolist(), "v": vs.tolist(),
                    "v_ref": vref.tolist(), "n": n})
@@ -466,7 +466,7 @@ def cylinder_re40(level="quick"):
     s, g = _cylinder(40, ppd, 60.0, method="sharp")
     F, _, _ = _mean_window(s, 0.2)
     cd = F[0] / 0.5
-    # recirculation length: where the centreline u changes sign behind the cylinder
+    # recirculation length: where the centerline u changes sign behind the cylinder
     k0 = np.searchsorted(g.zc, 0.0)
     u = 0.5 * (s.interior(s.u)[:, 0, k0 - 1] + s.interior(s.u)[:, 0, k0])
     x = g.xc
@@ -563,7 +563,7 @@ def _wing_2d(poly_xz, U, nu, h, t_end, ground_z=None, wall_model=True, lim="kore
 
 @_timed
 def naca0012(level="quick"):
-    """NACA 0012 at Re 1.3e6, 4 and 8 degrees (2D, wall-modelled): lift vs Abbott & von Doenhoff / Ladson."""
+    """NACA 0012 at Re 1.3e6, 4 and 8 degrees (2D, wall-modeled): lift vs Abbott & von Doenhoff / Ladson."""
     h = 0.012 if level == "full" else 0.02
     out = []
     sec = naca4("0012", 120)
@@ -638,7 +638,7 @@ def ahmed_mesh(slant_deg=25.0):
 
 @_timed
 def ahmed_body(level="full"):
-    """Ahmed body, 25 deg slant, 40 m/s, stationary ground: drag (LES, wall-modelled)."""
+    """Ahmed body, 25 deg slant, 40 m/s, stationary ground: drag (LES, wall-modeled)."""
     hh = 0.022 if level == "full" else 0.035
     body, stilts = ahmed_mesh(25.0)
     parts = [body] + stilts

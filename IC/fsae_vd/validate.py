@@ -40,7 +40,7 @@ def paper_checks(cfg: CarConfig) -> pd.DataFrame:
     chk("U-joint phase at 35 deg", kin.ujoint_max_phase_deg(35), 5.71, 0.01, "deg")
     chk("front jacking ratio", kin.jacking_ratio(cfg.front.roll_center_height, cfg.geometry.track_front / 2), 0.136, 0.001)
     chk("rear jacking ratio", kin.jacking_ratio(cfg.rear.roll_center_height, cfg.geometry.track_rear / 2), 0.100, 0.001)
-    ic = kin.instant_centre_from_rc(cfg.front.roll_center_height, cfg.front.fvsa_length, cfg.geometry.track_front / 2)
+    ic = kin.instant_center_from_rc(cfg.front.roll_center_height, cfg.front.fvsa_length, cfg.geometry.track_front / 2)
     chk("front IC height", to_unit(ic[1], "in"), 11.57, 0.01, "in")
     chk("tire inertia (corrected)", 0.5 * 4.64 * (0.127 ** 2 + 0.2032 ** 2), 0.1332, 0.0001, "kg m^2")
     c = cfg.copy(); c.front.arb_blade_length = 2.42 * INCH
@@ -54,15 +54,15 @@ def paper_checks(cfg: CarConfig) -> pd.DataFrame:
 def hardpoint_checks(cfg: CarConfig) -> pd.DataFrame:
     """Compare the CT17 hardpoint kinematics with the white paper / binder values.
     'agrees' is False where the files and the paper genuinely differ (reported, not hidden)."""
-    from .hardpoints import Corner, analyse_corner, load_optimumk_csv
+    from .hardpoints import Corner, analyze_corner, load_optimumk_csv
     rows = []
     def row(name, got, ref, tol, unit, src):
         rows.append({"quantity": name, "hardpoints": got, "paper": ref, "unit": unit, "paper source": src,
                      "agrees": bool(abs(got - ref) <= tol)})
     f = Corner(load_optimumk_csv(cfg.front.hardpoint_file), True)
     r = Corner(load_optimumk_csv(cfg.rear.hardpoint_file), False)
-    kf = analyse_corner(f, np.array([0.0]), cfg.mass.cg_height, cfg.geometry.wheelbase, cfg.brakes.front_bias).static
-    kr = analyse_corner(r, np.array([0.0]), cfg.mass.cg_height, cfg.geometry.wheelbase, cfg.brakes.front_bias).static
+    kf = analyze_corner(f, np.array([0.0]), cfg.mass.cg_height, cfg.geometry.wheelbase, cfg.brakes.front_bias).static
+    kr = analyze_corner(r, np.array([0.0]), cfg.mass.cg_height, cfg.geometry.wheelbase, cfg.brakes.front_bias).static
     row("front track", 2 * kf["track_half"] / INCH, 47, 0.01, "in", "N, B7")
     row("rear track", 2 * kr["track_half"] / INCH, 46, 0.01, "in", "N, B7")
     row("front KPI", kf["kpi_deg"], 16.0, 0.05, "deg", "B67, notes")
@@ -75,8 +75,8 @@ def hardpoint_checks(cfg: CarConfig) -> pd.DataFrame:
     row("rear damper static length", kr["damper_length_static"] / INCH, 7.34, 0.01, "in", "B22")
     row("front FVSA", kf["fvsa"] / INCH, 85.0, 1.0, "in", "B19 derived")
     row("rear FVSA", kr["fvsa"] / INCH, 80.0, 1.0, "in", "B19 derived")
-    row("front roll-centre height", kf["rc_height"] / INCH, 3.2, 0.05, "in", "notes (confirmed); B67 3.50")
-    row("rear roll-centre height", kr["rc_height"] / INCH, 2.3, 0.05, "in", "notes (confirmed); B67 2.50")
+    row("front roll-center height", kf["rc_height"] / INCH, 3.2, 0.05, "in", "notes (confirmed); B67 3.50")
+    row("rear roll-center height", kr["rc_height"] / INCH, 2.3, 0.05, "in", "notes (confirmed); B67 2.50")
     row("front motion ratio (wheel/damper)", kf["motion_ratio_wheel_per_damper"], 1.18, 0.02, "-", "B67")
     row("rear motion ratio (wheel/damper)", kr["motion_ratio_wheel_per_damper"], 1.12, 0.02, "-", "B67")
     row("anti-dive", 100 * kf["anti_dive"], 50, 1, "%", "N (confirmed)")

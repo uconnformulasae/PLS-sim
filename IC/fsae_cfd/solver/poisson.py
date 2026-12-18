@@ -2,12 +2,12 @@
 every boundary (all boundary normal velocities are prescribed before the projection).
 
 D is the face-to-cell divergence and G the cell-to-face gradient used by the projection, so
-D G is exactly the operator diagonalised here and the projected face velocities are
+D G is exactly the operator diagonalized here and the projected face velocities are
 divergence free to round-off.
 
-The 1D operator along x (and y) is diagonalised exactly:
+The 1D operator along x (and y) is diagonalized exactly:
   * uniform spacing  -> type-II cosine transform, eigenvalues -(4/h^2) sin^2(pi m / 2n);
-  * stretched spacing -> eigenvectors of the symmetrised operator W^-1/2 A W^-1/2 (W = cell
+  * stretched spacing -> eigenvectors of the symmetrized operator W^-1/2 A W^-1/2 (W = cell
     widths), applied as dense matrix products (BLAS).
 z: one tridiagonal solve per (m, n) mode (Thomas algorithm, numba). Modes are ordered so
 the constant (zero-eigenvalue) mode is index 0 on both transformed axes.
@@ -58,23 +58,23 @@ def _solve_modes(r, lamx, lamy, a, b, c):
                 r[m, n, k] = dp[k] - cp[k] * r[m, n, k + 1]
 
 
-def neumann_operator(widths, centres):
+def neumann_operator(widths, centers):
     """Tridiagonal coefficients (sub, diag, super) of the 1D cell operator with zero-gradient ends."""
     n = len(widths)
     sub = np.zeros(n)
     sup = np.zeros(n)
     for k in range(n):
         if k > 0:
-            sub[k] = 1.0 / (widths[k] * (centres[k] - centres[k - 1]))
+            sub[k] = 1.0 / (widths[k] * (centers[k] - centers[k - 1]))
         if k < n - 1:
-            sup[k] = 1.0 / (widths[k] * (centres[k + 1] - centres[k]))
+            sup[k] = 1.0 / (widths[k] * (centers[k + 1] - centers[k]))
     return sub, -(sub + sup), sup
 
 
 class _Axis:
-    """Exact diagonalisation of the 1D operator along one axis."""
+    """Exact diagonalization of the 1D operator along one axis."""
 
-    def __init__(self, widths, centres, workers):
+    def __init__(self, widths, centers, workers):
         self.n = len(widths)
         self.workers = workers
         self.uniform = self.n == 1 or np.ptp(widths) <= 1e-9 * widths.mean()
@@ -83,10 +83,10 @@ class _Axis:
             m = np.arange(self.n)
             self.lam = -(4.0 / h ** 2) * np.sin(np.pi * m / (2 * self.n)) ** 2
         else:
-            sub, diag, sup = neumann_operator(widths, centres)
+            sub, diag, sup = neumann_operator(widths, centers)
             # A = W L is symmetric: A[k, k+1] = 1 / (x_{k+1} - x_k)
             sw = np.sqrt(widths)
-            off = 1.0 / (np.diff(centres) * sw[:-1] * sw[1:])
+            off = 1.0 / (np.diff(centers) * sw[:-1] * sw[1:])
             S = np.diag(diag) + np.diag(off, 1) + np.diag(off, -1)
             lam, Q = np.linalg.eigh(S)
             order = np.argsort(-lam)                             # zero mode first

@@ -1,7 +1,7 @@
 # fsae_cfd — local full-car CFD for the CT17-IC
 
 A 3D CFD solver for the air flowing around the car as it moves through space, written for a laptop
-(numba + NumPy/SciPy; no Fluent licence, no HPC queue). It answers the same questions as the PyFluent
+(numba + NumPy/SciPy; no Fluent license, no HPC queue). It answers the same questions as the PyFluent
 runs on the HPC — drag, downforce, front/rear split, side force and moments, per component, plus the
 whole flow field — at lower resolution, so it is the tool for trends, set-up changes and motion
 states (cornering, yaw, crosswind, ride height) between HPC runs, and it is checked against them.
@@ -33,11 +33,11 @@ The flow is solved in the car's frame. Inputs: speed, sideslip, corner radius (y
 ride-height change at each axle (heave/pitch), roll, steer (kinematic from the radius with the CT17
 Ackermann fraction by default), Michigan ambient air (95.9 kPa, 25 °C → ρ = 1.12 kg/m³).
 
-| effect | how it is modelled |
+| effect | how it is modeled |
 |---|---|
 | straight running | far-field air at −V; ground moves at −V under the car (no ground boundary layer) |
 | sideslip / crosswind | far-field velocity vector rotated / added; inflow and outflow decided face by face |
-| steady cornering | rotating frame at Ω = V/R about the turn centre: Coriolis + centrifugal forces, far field w = −Ω×(x−x_c) varying across the box, ground rotating under the car — the curved flow, the inside/outside speed difference across the wings and the turned wakes all come out of the solution |
+| steady cornering | rotating frame at Ω = V/R about the turn center: Coriolis + centrifugal forces, far field w = −Ω×(x−x_c) varying across the box, ground rotating under the car — the curved flow, the inside/outside speed difference across the wings and the turned wakes all come out of the solution |
 | rotating wheels | each tire surface spins so its contact patch is at rest on the (moving) road; corner-dependent spin per wheel |
 | attitude | sprung parts (body, wings, driver, radiator) heave, pitch and roll; wheels stay on the ground; front wheels steer |
 | radiator | directional porous core (Darcy–Forchheimer, loss coefficient on core velocity) inside the left sidepod duct (the car's only sidepod, per the 2026 photos) |
@@ -49,7 +49,7 @@ Ackermann fraction by default), Michigan ambient air (95.9 kPa, 25 °C → ρ = 
 * **Grid**: Cartesian, stretched along all three axes — fine around the car (h from 60 mm "quick" to
   24 mm "fine"; h/3 vertically under the car and front wing, h/2 at the rear wing), growing 10 % per
   cell to a 21 × 10 × 5 m box (2 % blockage).
-* **Discretisation**: finite volume, collocated with Rhie–Chow face velocities; TVD advection in
+* **Discretization**: finite volume, collocated with Rhie–Chow face velocities; TVD advection in
   gradient-ratio form (Koren limiter, valid on stretched cells); every face flux is shared by its two
   cells, so momentum is conserved to round-off.
 * **Time**: two-stage SSP Runge–Kutta, incremental pressure projection at each stage, CFL 0.8.
@@ -59,15 +59,15 @@ Ackermann fraction by default), Michigan ambient air (95.9 kPa, 25 °C → ρ = 
   in a hybrid of two methods:
   * *sharp interface* (wings, body, driver, sidepods): cells inside the body take its velocity; the
     first fluid cells get a velocity reconstructed from a probe one cell further out, with the
-    tangential part from Spalding's law of the wall (wall-modelled LES), and a mixing-length eddy
+    tangential part from Spalding's law of the wall (wall-modeled LES), and a mixing-length eddy
     viscosity in the near-wall layer. Faces into the body or across a sheet thinner than a cell are
     blocked and carry a one-sided pressure gradient, so a thin flap or endplate holds a pressure jump.
     This is what lets a wing build circulation (a diffuse boundary smears a stagnant layer over the
     trailing edge and kills most of the lift);
   * *penalty with exact sub-cell volume fractions* (wheels, suspension tubes): robust where the tire
-    meets the moving ground (the contact wedge destabilises the reconstruction) and for tubes thinner
+    meets the moving ground (the contact wedge destabilizes the reconstruction) and for tubes thinner
     than a cell; no-penetration plus a probe-based Spalding wall stress.
-* **Loads**: the momentum the body takes out of the air (penalisation + wall stress + porous core +
+* **Loads**: the momentum the body takes out of the air (penalization + wall stress + porous core +
   pressure jumps across blocked faces), per part, with moments about the front-axle ground point;
   front/rear axle loads include the pitching moment of drag acting above the ground. Time-averaged,
   with 95 % confidence intervals from batch means.
@@ -127,7 +127,7 @@ assemblies saved as STL (one file per part) in `../data/cad/Aerodynamic Elements
 | rear wing height | PHOTO endplate top (rule max 1.2 m) — measure | 1.19 m |
 | rear wing fore-aft | ASSUMED trailing edge 23 mm inside the rule limit; this puts the swan-neck tabs at the main hoop and the stay's foot at the rear bulkhead of the model, to within a few cm | x = 1.98 m |
 
-| nose and frame position | CAD: both are drawn in the car's own datum (front axle centre on the ground). Checked with the suspension hard points: all 36 chassis pickups lie 6–48 mm from a frame tube with no shift (`python tools/frame.py register`) | nose tip x = −0.997 m, lower edge 0.099 m; front bulkhead x = −0.583 m |
+| nose and frame position | CAD: both are drawn in the car's own datum (front axle center on the ground). Checked with the suspension hard points: all 36 chassis pickups lie 6–48 mm from a frame tube with no shift (`python tools/frame.py register`) | nose tip x = −0.997 m, lower edge 0.099 m; front bulkhead x = −0.583 m |
 
 **Nose ("nood", `633-01-17IC Nood.SLDPRT`)**: the nose cone ahead of the front bulkhead plus the cover
 running back to the front hoop, 1.156 m long, 0.482 m wide. Its tessellation is read straight from
@@ -220,9 +220,9 @@ rms differences of velocity and Cp, correlation, scatter plots and per-component
   The parametric geometry (NACA stand-ins, ASSUMED body) also differs from the real car: load the CAD.
 * Skin friction on the sharp-interface parts is about 30 % low when the wall-model probe lies outside
   the boundary layer (flat-plate validation at 20 mm cells); friction is ~4 % of the car's drag.
-* Wall-modelled LES assumes attached-to-mildly-separated turbulent boundary layers; laminar
-  separation / transition (low-speed wings) is not modelled.
-* Incompressible (Mach < 0.1 at FSAE speeds: fine). Tire deformation and contact-patch bulge are not modelled.
+* Wall-modeled LES assumes attached-to-mildly-separated turbulent boundary layers; laminar
+  separation / transition (low-speed wings) is not modeled.
+* Incompressible (Mach < 0.1 at FSAE speeds: fine). Tire deformation and contact-patch bulge are not modeled.
 * Validation-case runtimes are on an 8-core M-series laptop.
 
 ## Layout (inside `IC/`, all commands run from there)

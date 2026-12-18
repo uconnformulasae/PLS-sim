@@ -1,0 +1,23 @@
+# =====================================================================
+#  UConn FSAE CT-16 IC (FSAE Michigan 2025) - as built, for comparison
+#  OVERLAY on the CT-17 (ct17_baseline.yaml): every value NOT listed here is inherited, so the car runs on the CT-17's
+#  CG and weight split, springs/dampers/ARBs, aero loads, brakes and tire grip until those are known.
+#  Source: "A0-CT16IC Full Car Model-CL05Laptop.SLDASM" (frame-design assembly: spaceframe, engine, suspension sketch part), read with IC/tools/sw_read.py (2026-12-17).
+#  Tags: CAD15 = measured from the CAD below    TECH = weighed at tech    COMP = that competition's results
+#        ASSUMED = inferred, CHECK it.  Values listed here without a tag in `confirmed` count as placeholders.
+#  The assembly holds only the A10-16IC spaceframe (3700 cm^3 of tube = 29.0 kg as 4130, CT-17 28.5 kg), the R6 and
+#  its 11T sprocket; the suspension is a sketch part (16IC Suspension Geometry V1) whose sketch is not saved in the
+#  assembly. Wheelbase, tracks and suspension are the CT-17's until that part or a drawing is read.
+# =====================================================================
+name: CT16IC_as_built
+base: ct17_baseline.yaml
+
+confirmed: [mass.mass_no_driver]
+
+mass:
+  mass_no_driver: 221.4 kg          # TECH: FSAE Michigan 2025
+events:
+  tmin_accel: 4.169 s                # COMP: FSAE Michigan 2025 IC, best time of the class
+  tmin_skidpad: 5.08 s
+  tmin_autocross: 48.878 s
+  tmin_endurance: 1295.297 s

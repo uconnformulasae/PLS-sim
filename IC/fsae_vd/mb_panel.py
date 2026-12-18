@@ -9,7 +9,7 @@
     MBPanel(car, TS, design=susp_panel.design)                        # the suspension panel's design as it stands
 
 Tabs
-    event and model   event (or a track file), corner / axle model, mesh, track corridor or centre line,
+    event and model   event (or a track file), corner / axle model, mesh, track corridor or center line,
                       steering limits, start speed, tire temperature, iteration limit; a run-time estimate
     car setup         springs, bars, dampers, camber, grip, mass, CG, inertia, brake bias, aero, engine:
                       every box shows the present value, a changed box is highlighted
@@ -35,7 +35,7 @@ import pandas as pd
 from . import mb_study as MB
 from . import plots_mb as PM
 
-GRADE_COLOUR = {"A": "#008300", "B": "#b58500", "C": "#d06a0a", "F": "#b3261e", "?": "#666"}
+GRADE_COLOR = {"A": "#008300", "B": "#b58500", "C": "#d06a0a", "F": "#b3261e", "?": "#666"}
 LEVEL_MARK = {"ok": ("&#10003;", "#008300"), "info": ("&#8505;", "#2a78d6"), "warn": ("&#9888;", "#b58500"),
               "fail": ("&#10007;", "#b3261e")}
 PLOTS = [("map", "track map"), ("speed", "speed"), ("inputs", "inputs"), ("gg", "g-g"), ("tires", "tires"),
@@ -111,7 +111,7 @@ class MBPanel:
                                   layout=lay("520px"), readout_format=".2f")
         self.w_hw = W.FloatSlider(value=st.half_width, min=0.4, max=3.5, step=0.05, description="track half width [m]",
                                   style=sty, layout=lay("520px"))
-        self.w_cl = W.Checkbox(value=st.centre_line, description="hold the centre line (no racing line)", indent=False)
+        self.w_cl = W.Checkbox(value=st.center_line, description="hold the center line (no racing line)", indent=False)
         self.w_margin = W.FloatSlider(value=st.margin, min=0.0, max=0.5, step=0.05, description="margin to the edge [m]",
                                       style=sty, layout=lay("520px"))
         self.w_srate = W.FloatSlider(value=st.steer_rate, min=0.5, max=6.0, step=0.25, description="steer rate [rad/s]",
@@ -159,7 +159,7 @@ class MBPanel:
         # checks
         self.w_replay = W.Checkbox(value=st.replay, description="time-domain replay of the optimal inputs (seconds)", indent=False)
         self.w_mesh = W.Checkbox(value=st.mesh_check, description="re-solve on a mesh twice as fine (about doubles the run)", indent=False)
-        self.w_indep = W.Checkbox(value=st.independent_check, description="independent numpy transient model (skidpad / centre-line runs)",
+        self.w_indep = W.Checkbox(value=st.independent_check, description="independent numpy transient model (skidpad / center-line runs)",
                                   indent=False)
         self.w_logs = W.Checkbox(value=st.compare_logs, description="compare with the logged runs in data/logs", indent=False)
         self.w_warm = W.Dropdown(options=[("trims on the model's own speed plan (no quasi-steady)", "plan"),
@@ -280,7 +280,7 @@ class MBPanel:
     def current_settings(self) -> MB.MBSettings:
         tt = None if self.w_ttemp.value == "warm" else float(self.w_ttemp_c.value)
         return MB.MBSettings(model=self.w_model.value, ds=float(self.w_ds.value), half_width=float(self.w_hw.value),
-                             centre_line=bool(self.w_cl.value), margin=float(self.w_margin.value),
+                             center_line=bool(self.w_cl.value), margin=float(self.w_margin.value),
                              steer_rate=float(self.w_srate.value), steer_max_deg=float(self.w_smax.value),
                              v0=float(self.w_v0.value), tire_temp_C=tt, max_iter=int(self.w_iter.value),
                              replay=bool(self.w_replay.value), mesh_check=bool(self.w_mesh.value),
@@ -296,9 +296,9 @@ class MBPanel:
             L = self.study.track(ev).length
             t = self.study.estimate_seconds(ev, st)
             n = int(round(L / st.ds))
-            colour = "#b3261e" if t > 1200 else ("#b58500" if t > 240 else "#008300")
+            color = "#b3261e" if t > 1200 else ("#b58500" if t > 240 else "#008300")
             hint = " - try the axle model or a coarser mesh first" if t > 1200 else ""
-            self.w_est.value = (f"<span style='color:{colour}'>{ev}: {L:.0f} m, {n} intervals, about "
+            self.w_est.value = (f"<span style='color:{color}'>{ev}: {L:.0f} m, {n} intervals, about "
                                 f"{t / 60:.1f} min on this machine{hint}</span>")
         except Exception as e:
             self.w_est.value = f"<span style='color:#b3261e'>{e}</span>"
@@ -419,7 +419,7 @@ class MBPanel:
 
     # ------------------------------------------------------------------ results
     def _show_result(self, r):
-        col = GRADE_COLOUR.get(r.grade, "#666")
+        col = GRADE_COLOR.get(r.grade, "#666")
         self.badge.value = (f"<div style='font-size:40px;font-weight:700;color:white;background:{col};border-radius:8px;"
                             f"padding:4px 18px;margin-right:12px'>{r.grade}</div>")
         items = "".join(f"<li style='list-style:none'><span style='color:{LEVEL_MARK[lv][1]}'>{LEVEL_MARK[lv][0]}</span> {t}</li>"

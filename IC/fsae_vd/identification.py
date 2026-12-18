@@ -37,8 +37,8 @@ def fit_ttc(ttc: dict, fz0: float = 1000.0, sa_peak_range=(3.0, 15.0), ia_sign: 
     SA, FY, FZ, IA = SA[ok], FY[ok], FZ[ok], IA[ok]
     # load clusters: histogram peaks of FZ
     hist, edges = np.histogram(FZ, bins=60)
-    centres = 0.5 * (edges[1:] + edges[:-1])
-    peaks = [centres[i] for i in range(1, len(hist) - 1)
+    centers = 0.5 * (edges[1:] + edges[:-1])
+    peaks = [centers[i] for i in range(1, len(hist) - 1)
              if hist[i] >= hist[i - 1] and hist[i] >= hist[i + 1] and hist[i] > 0.02 * hist.sum()]
     groups = []
     for fzc in peaks:

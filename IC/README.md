@@ -2,7 +2,7 @@
 
 Quasi-steady-state four-wheel vehicle model, logged-data cleaning and fusion,
 parameter identification, the four FSAE dynamic events, sensitivity analysis
-and setup optimisation. Baseline car: the Michigan 2026 car described in the
+and setup optimization. Baseline car: the Michigan 2026 car described in the
 suspension white paper / CT-17IC design binder.
 
 ```
@@ -10,23 +10,23 @@ fsae_vd/
   config.py          every car variable, units, missing-value checks
   units.py           "350 lbf/in" -> SI
   io_data.py         .xrk / .xrz (libxrk) and .csv (RaceStudio export or plain) loaders, TTC loader
-  processing.py      noise and error minimisation pipeline (see below)
+  processing.py      noise and error minimization pipeline (see below)
   identification.py  tire (TTC), grip calibration, coast-down, powertrain, damper fits
   tire.py            simple tire (peak mu + MF lateral) and the tire-model factory
   mf61.py            full Pacejka Magic Formula 6.1 tire + .tir read/write
   mf61_fit.py        staged MF 6.1 fit to TTC data (lateral, longitudinal, combined, aligning)
-  kinematics.py      roll centres, instant centres, hardpoint linkage solver, anti, Ackermann, steering
+  kinematics.py      roll centers, instant centers, hardpoint linkage solver, anti, Ackermann, steering
   suspension.py      wheel/ride/roll rates, ARB, ride frequency, damping, rod/rocker forces, buckling
   vehicle.py         4-wheel quasi-static model, GGV envelope, limit balance, handling curve
   track.py           straight, skidpad circle, tracks from .csv or from logs
   lapsim.py          forward/backward solver and the four events
   scoring.py         FSAE points and Tmin back-calculation
-  optimize.py        sensitivity, differential-evolution optimisation, robustness, recommendation
+  optimize.py        sensitivity, differential-evolution optimization, robustness, recommendation
   plots.py           all figures
   validate.py        reproduces the white-paper numbers; compares the CT17 hardpoints with the paper
   hardpoints.py      OptimumK export parser + 3-D linkage solver (camber, toe, RC, anti, MR, ARB)
   axlemodel.py       one interface: hardpoint kinematics, or summary values if no file
-  adjust.py          trackside-adjustment optimisation, best adaptation per event
+  adjust.py          trackside-adjustment optimization, best adaptation per event
   reports.py         per-event lap time + judged/engineering metrics, design summary, component loads
 fsae_mbd/            full-car multibody core (roadmap B4-B6): 6-DOF sprung body, Kane's method, force elements
   spatial.py rigid_body.py kane.py forces.py
@@ -65,7 +65,7 @@ jupyter notebook notebooks/vehicle_dynamics.ipynb
 ```
 Run the notebook top to bottom. It uses only measured data (logs, TTC, dyno, hard points); what is not
 measured yet is listed in `MISSING_DATA.md`.
-On the UConn HPC, `optimise(..., workers=-1)` uses all cores.
+On the UConn HPC, `optimize(..., workers=-1)` uses all cores.
 
 ## Changing the car
 
@@ -78,10 +78,10 @@ cfg.set("front.rod_type", "push");  cfg.set("front.rod_angle_deg", "30 deg")
 cfg.set("front.static_camber_deg", "-1.75 deg");  cfg.set("front.caster_deg", "5 deg")
 cfg.set("rear.roll_center_height", "2.3 in");     cfg.set("front.fvsa_length", "85 in")
 cfg.set("rear.spring_rate", "275 lbf/in");        cfg.set("anti.anti_squat", 0.45)
-cfg.set("front.hardpoints", {"UBJ": [y, z], "LBJ": [y, z], "UI": [y, z], "LI": [y, z]})  # metres
+cfg.set("front.hardpoints", {"UBJ": [y, z], "LBJ": [y, z], "UI": [y, z], "LI": [y, z]})  # meters
 ```
-If hardpoints are given, roll centre, swing-arm length and the camber / roll-centre curves are
-solved from the linkage; otherwise the recorded roll-centre heights (3.2 / 2.3 in) and swing-arm
+If hardpoints are given, roll center, swing-arm length and the camber / roll-center curves are
+solved from the linkage; otherwise the recorded roll-center heights (3.2 / 2.3 in) and swing-arm
 lengths (85 / 80 in) are used. `cfg.missing_report()` lists every value not yet recorded.
 A `null` value is never assumed: a step that needs it raises `MissingDataError` naming it.
 
@@ -108,7 +108,7 @@ with a `Time` column). Channel names are matched automatically (AiM defaults suc
 | Steering, damper pots, beacon | `data/logs` | correlation, damper velocity histograms, laps | optional |
 | Runs: skidpad, accel (full throttle), autocross, endurance laps, a coast-down (throttle and brakes off from ~25 m/s) | `data/logs` | grip calibration, power, CdA/Crr, tracks | required for prediction |
 | TTC tire data (.csv: SA, FY, FZ, IA, P) for 16x7.5-10 LC0 | `data/ttc` | load sensitivity, camber, cornering stiffness | required for camber/caster/KPI effects |
-| Autocross / endurance centre-line (.csv x,y or lat,lon) — or the logged runs | `data/tracks/<set folder>` (IC 2026: `data/tracks/ic_tracks2026`), chosen by a track set in `configs/tracks/` | event tracks | required for those events |
+| Autocross / endurance center-line (.csv x,y or lat,lon) — or the logged runs | `data/tracks/<set folder>` (IC 2026: `data/tracks/ic_tracks2026`), chosen by a track set in `configs/tracks/` | event tracks | required for those events |
 | Damper dyno force-velocity (.csv) | `data/dampers` | damper model | optional |
 
 Car values still missing (also printed by the notebook): suspension hardpoints, rear KPI/scrub,
@@ -125,7 +125,7 @@ method suited to it, and records every action in a QC report (`qc_table`).
 
 | Step | Method | Why |
 |---|---|---|
-| 1 Sanitise | sort, de-duplicate time stamps, drop NaN/inf, record gaps | nothing is interpolated across a dropout |
+| 1 Sanitize | sort, de-duplicate time stamps, drop NaN/inf, record gaps | nothing is interpolated across a dropout |
 | 2 Range check | physically impossible values masked, not clipped | clipping would bias averages and envelopes |
 | 3 Spikes | Hampel filter: rolling median ± 4·1.4826·MAD | the median/MAD statistics are not pulled by the spikes they detect, unlike mean/std |
 | 4 Stuck sensors | zero variance for > 1 s while moving | a frozen channel looks clean but is wrong |
@@ -148,18 +148,18 @@ reference system, e.g. a second GPS/IMU or a surveyed course, see `MISSING_DATA.
 ## Model summary and limitations
 
 Quasi-steady state: aero loads (ClA from the 35 mph binder point, CdA fitted), longitudinal
-transfer; lateral transfer split into roll-centre, roll-stiffness and unsprung paths; roll with
+transfer; lateral transfer split into roll-center, roll-stiffness and unsprung paths; roll with
 the gravity term; heave and pitch with anti-dive/lift/squat; per-wheel camber from static camber,
 roll and FVSA gain, and from steer through caster, KPI and Ackermann; tire grip with load
 sensitivity, camber and a friction ellipse; yaw-moment balance per axle. The GGV envelope feeds
 a forward/backward lap solver.
 
-Not modelled: transients (yaw inertia, damper rates affect only the reported damping values),
-sidewall camber compliance, chassis torsion, differential behaviour in this vehicle-only lap (equal rear split; the
+Not modeled: transients (yaw inertia, damper rates affect only the reported damping values),
+sidewall camber compliance, chassis torsion, differential behavior in this vehicle-only lap (equal rear split; the
 powertrain lap `fsae_pt` and the multibody models drive the rear wheels through the Drexler model),
 the endurance driver change, and the effect of tire pressure on grip. Inside-wheel lift is
 treated as a limit, which is conservative. Without ARB data the springs are the only roll-stiffness
-lever, so the optimiser will push spring rates toward their bounds; add the ARB motion ratio and
+lever, so the optimizer will push spring rates toward their bounds; add the ARB motion ratio and
 blade settings before trusting spring recommendations. Scoring constants follow the FSAE rules
 and must be checked against the rules year being simulated.
 
@@ -167,7 +167,7 @@ and must be checked against the rules year being simulated.
 
 `validate.paper_checks(cfg)` reproduces the white-paper values: anti-geometry angles, swing-arm
 lengths, braking load transfer, rod force 347.69 lbf, damper force 178.04 lbf, residual −13.04
-lbf, wheel and ride rates, steering effort 24.34 lbf, U-joint phase, jacking ratios, instant-centre
+lbf, wheel and ride rates, steering effort 24.34 lbf, U-joint phase, jacking ratios, instant-center
 height, tire inertia, ARB stiffness (within 0.03%, from the binder's rounding of J), skidpad Tmin
 and the 35 mph downforce.
 
@@ -175,13 +175,13 @@ and the 35 mph downforce.
 
 `data/hardpoints/CT17_front.csv` and `CT17_rear.csv` are the OptimumK exports (the rear file is
 titled "CT-16IC Suspension Rear" internally; it is the CT17 rear). Coordinates: mm, origin on the
-ground under the centre of the front axle, x forward, y left, z up. For every wheel travel and
+ground under the center of the front axle, x forward, y left, z up. For every wheel travel and
 every pull-rod / tie-rod length the 3-D linkage is solved (`hardpoints.Corner.solve`): both arms
 rotate about their chassis axes, the upright is held by |UBJ-LBJ| and the tie rod, the rocker
 rotates about CHAS_RocPiv-CHAS_RocAxi with the pull rod at constant length, and the ARB blade
 rotates about the lateral torsion axis with the drop link at constant length. The instant axis is
 the intersection of the two arm planes; its front-view and side-view intersections give the
-roll centre, swing-arm lengths and anti geometry.
+roll center, swing-arm lengths and anti geometry.
 
 Results at static (`validate.hardpoint_checks`):
 
@@ -194,7 +194,7 @@ Results at static (`validate.hardpoint_checks`):
 | damper static length F / R | 7.34 / 7.34 in | 7.34 in |
 | FVSA F / R | 85.9 / 80.5 in | 85 / 80 in (derived) |
 | anti-dive / anti-lift / anti-squat | 49.8 / 10.0 / 44.9 % | 50 / 10 / 45 % |
-| roll-centre height F / R | **3.50 / 2.50 in** | 3.2 / 2.3 in (notes, confirmed); 88.9 / 63.5 mm (binder) |
+| roll-center height F / R | **3.50 / 2.50 in** | 3.2 / 2.3 in (notes, confirmed); 88.9 / 63.5 mm (binder) |
 | motion ratio wheel/damper F / R | **1.275 / 1.200** | 1.18 / 1.12 (binder) |
 | ARB blade length in the file | 2.33 in | settings 1.755 / 2.42 / 3.14 in |
 
@@ -203,7 +203,7 @@ Adjustment sensitivities from the linkage: lengthening a pull rod 1 mm lowers th
 changes camber 0.137°, a 0.03 in shim 0.206°.
 
 Flags: `use_hardpoint_rc`, `use_hardpoint_motion_ratio`, `use_hardpoint_anti` (per axle). With
-`use_hardpoint_rc: false` the roll-centre curve keeps its shape from the hardpoints but is shifted
+`use_hardpoint_rc: false` the roll-center curve keeps its shape from the hardpoints but is shifted
 to the configured static height.
 
 ## Best adaptation per event (`adjust.py`)
@@ -214,7 +214,7 @@ shims (every pack of 0.02 / 0.03 in shims the upper bracket takes: `shims_instal
 0.030 in) are fitted at the -1.25° static camber and `shims_max` is 10, so the stack changes from -0.090 in, every
 shim out, to +0.210 in), toe (tie-rod length range and
 step), ride height (pull-rod range and step) and wing setting (needs ClA/CdA per setting).
-Anything without a recorded range is listed as not optimised. `adjust.optimise_all_events` searches
+Anything without a recorded range is listed as not optimized. `adjust.optimize_all_events` searches
 each event separately (exhaustive for small spaces, coordinate descent with restarts otherwise),
 rejects setups that bottom out, keeps any adjustment at baseline if changing it gains < 1 ms, and
 returns per event: baseline vs adapted time and points, the settings table, and the full results.
@@ -251,13 +251,13 @@ capacity, Fy(alpha), cornering stiffness, aligning moment, rolling resistance):
 tir_out="tire.tir")` fits one from TTC data in four robust stages; sweep-start transients are
 trimmed, each stage is thinned to an even sample spread, and pressure terms are fitted only for
 stages whose data cover several pressures. Turn slip, transient relaxation and tire temperature
-are not modelled (the lap sim is steady state).
+are not modeled (the lap sim is steady state).
 
 The vehicle model pre-computes the MF peaks and the combined-slip envelope on a load x camber grid
 per inflation pressure, so the lap time cost is unchanged. With `mf61` the skidpad report adds
 steering effort: front slip angle, king-pin moment (Mz + Fy x mechanical trail), rack force,
 steering-wheel torque and the driver's hand force (binder method). Tire pressure becomes an
-adjustment the setup optimiser can use once `adjustability.pressure_range` and `pressure_step`
+adjustment the setup optimizer can use once `adjustability.pressure_range` and `pressure_step`
 are set.
 
 **Grip scaling per lap model.** `tires.lambda_mu` scales the rig tire to the track. It is the corner multibody
@@ -301,7 +301,7 @@ fsae_pt/
                   rhs()/wheel_torques() are the hooks for a future multibody chassis
   identify.py     from the AiM/Syvecs logs: gear offset, final drive, rolling radius, shift times, launch rpm,
                   WOT torque + MAP -> engine fit, barometric pressure, cooling fit, fuel check
-  sweep.py        sprocket / shift / diff / any-two-settings studies, sensitivity tornado, setup optimiser
+  sweep.py        sprocket / shift / diff / any-two-settings studies, sensitivity tornado, setup optimizer
   calibrate.py    build_car(): the whole identification chain in one call
   plots_pt.py     all powertrain figures
 notebooks/powertrain.ipynb      run top to bottom (~2 min); figures also in results/powertrain/
@@ -323,7 +323,7 @@ A full-car `.SLDASM` saved with its display meshes holds every part's shape (`Fa
 spread over dozens of streams). `sw_read.py` places every part instance through its sub-assemblies
 (`SwFile.instances()`) and draws the side view as a line drawing: outline, depth steps and creases from a
 z-buffer of the triangles (numba makes a 17 M-triangle car take a few minutes). The output is the website
-Garage's picture style: one colour on a clear background, 1100 px wide, the same line weight as the others.
+Garage's picture style: one color on a clear background, 1100 px wide, the same line weight as the others.
 
 ```
 python tools/sw_read.py "A0-17EV Full Car Model.SLDASM" --profile ct17-ev.png --color "#2dd4bf"   # EV teal
@@ -350,8 +350,8 @@ python tools/brake_analysis.py "data/logs/other/CT-16IC_Autocross_Generic testin
 |---|---|---|
 | rotor 542-01-17IC | 194.2 mm OD, 4.75 mm thick, 81.7 cm³ → 0.641 kg as steel, 429 cm² surface | `rotor_outer_radius_front`, `rotor_thickness_front`, `rotor_mass_front`, `rotor_area_front` |
 | pads 542-03-16IC (x2) | 12.10 cm² friction face each, 4.19 mm lining, sweep r = 64.5–95.3 mm | `pad_area_front` |
-| effective radius | caliper piston axis 82.2 mm from the wheel axis (pad area centre 80.0 mm) | `rotor_radius_front` |
-| caliper "Brake Calipers New" | bore not modelled; housing boss on the piston axis 36.83 mm | `piston_area_front` still MISSING |
+| effective radius | caliper piston axis 82.2 mm from the wheel axis (pad area center 80.0 mm) | `rotor_radius_front` |
+| caliper "Brake Calipers New" | bore not modeled; housing boss on the piston axis 36.83 mm | `piston_area_front` still MISSING |
 | hub 221-04-16IC, 6 rotor buttons | 230.8 cm³ (0.65 kg as 7075), buttons on a 109.2 mm circle | – |
 
 `brakes.py` then gives: torque per bar from the hardware next to the log fit and the pad friction the
@@ -367,7 +367,7 @@ that runs on a log (`rotor_temps_from_log`), on the braking simulator's output
 per axle the model follows both measured traces to 3–4 °C rms, so the rotor model itself is sound.
 But the factors are 0.51 front and 1.61 rear: the front rotors took half and the rear rotors 1.6
 times the heat that the 60 % front split puts into them (measured peaks 128 °C front, 224 °C rear;
-modelled 198 / 147 °C). If the rear rotors were the same as this front rotor, the brake force
+modeled 198 / 147 °C). If the rear rotors were the same as this front rotor, the brake force
 split in that run was about 32 % front, not 60 %. The other explanation is a much lighter rear
 rotor. This cannot be settled without the rear corner (see below), and the log is CT-16 with the
 CT-17 rotor CAD, so treat it as a flag, not a number.
@@ -396,14 +396,14 @@ python tools/make_frame_notebook.py                          # (re)writes notebo
 ```
 
 * **Tubes** (`tubes.py`): a point on a tube's outer surface moved inward along its normal by the tube
-  radius lies on the centreline, so every outer cylinder face gives a straight tube, every outer
+  radius lies on the centerline, so every outer cylinder face gives a straight tube, every outer
   torus face a bend, and the coaxial bore the wall; square tubes come from their four corner fillets.
   128 pieces, 33.2 m: 1 in round in 0.049 / 0.065 / 0.095 in walls, 1 in square 0.049, and 1/2 and
   5/8 in 0.035 bracing. They cover 100 % of the CAD surface; 28.5 kg as steel (CAD solid 27.2 kg,
   the pieces overlap at the joints).
 * **Datum check** (`model.register`): the 36 chassis pickups of the suspension hard points lie
-  6–48 mm from a tube centreline with no shift (best shift 6 mm), so the frame CAD, the nose CAD and
-  the hard points share the car's datum: front axle centre on the ground.
+  6–48 mm from a tube centerline with no shift (best shift 6 mm), so the frame CAD, the nose CAD and
+  the hard points share the car's datum: front axle center on the ground.
 * **Beam model** (`model.FrameModel`): 111 nodes, 154 three-dimensional beam elements, welded joints;
   each pickup hangs on its tube through a short stiff tab. Twist test between the front and rear
   A-arm pickups: **1,627 N·m/deg** (57 N·m/deg per kg), 2.4 times the car's roll stiffness
@@ -425,7 +425,7 @@ frame, tube material, and body-panel CAD behind the front hoop.
 | sprockets | 11T / MJ Corse 32T | binder p.55 (the p.45 force table uses 30T; the logs rule 11/30 out) |
 | logged `S8_gear` | real gear + 2 | ratio steps match the R6 box (0.7 % rms) |
 | effective rolling radius | 0.189 m (93 % of 8 in) with 11/32 | logged rpm / GPS speed - low; check tire OD / GPS speed |
-| motor dyno | 40.16 ft-lb @ 9800, 79.2 hp @ 11 000 (normal tune) | binder p.61, digitised to `data/dyno/` - model fit rms 0.7 N m |
+| motor dyno | 40.16 ft-lb @ 9800, 79.2 hp @ 11 000 (normal tune) | binder p.61, digitized to `data/dyno/` - model fit rms 0.7 N m |
 | hub dyno | 73.2 hp -> crank-to-hub efficiency 92.5 % | binder p.63 - every stage loss scaled x0.78 |
 | spec sheet | 85 hp at the crank | CT-17 IC spec; `engine.spec_power`, met at the dyno correction air (101.325 kPa, 25 °C) by fitting `eta_indicated` = 0.4142 (`calibrate.fit_spec_power`) |
 | Michigan ambient | 95.9 kPa (engine-off MAP), intake air ~30 °C | logs - the 85 hp engine makes 79.0 hp at the crank there (motor dyno 79.2 hp) |
@@ -501,12 +501,12 @@ tests/test_aero.py
   skidpad speed. Grip is re-calibrated to the skidpad with it (λ 0.875 → 0.897 at C_α/Fz 25).
 * Track files in any subfolder of `data/tracks/` are found by name (`track.resolve_track_path`).
 * Config fixes (flagged in the YAML): `tires.k_gamma` 0.625 → 0.00625 per deg² (0.625 removed 62 % of grip per
-  deg² and gave a 7.5 s acceleration run), rear `arb_blade_length` given the unit `in` (4.23 was read as metres).
+  deg² and gave a 7.5 s acceleration run), rear `arb_blade_length` given the unit `in` (4.23 was read as meters).
   A warning now catches `k_gamma` > 0.05.
 
 ### Transient multibody check (`multibody.Chassis`)
 Planar (u, v, r) + sprung heave / pitch / roll (springs, ARBs, dampers from the damping ratios, anti
-geometry, roll centres) + tire slip lag (σ = 0.3 m), the vehicle's tires with a lateral-priority friction
+geometry, roll centers) + tire slip lag (σ = 0.3 m), the vehicle's tires with a lateral-priority friction
 ellipse (ideal TC/ABS), a locked-LSD drive split, the same aero (at the instantaneous attitude and crosswind),
 RK4 at 2 ms, and a preview driver at 98 % of the quasi-steady speed profile. Inertias are estimated
 (Iz 107, Ix 31, Iy 100 kg m², wings included) until `mass.yaw_inertia / roll_inertia / pitch_inertia` are set.
@@ -519,7 +519,7 @@ With the TTC value (12.9) the endurance lap has a rear slide (60.3 s); the noteb
    slip near 20° → 13° body slip, 15–20° wing yaw and a spin in the transient endurance lap. Re-check the TTC fit.
 2. Front-wing ground clearance: measured 3.75 in (main plane 4.54 in with the CAD section). A CFD ride-height /
    pitch sweep now exists (`fsae_cfd`, section below); the rear wing needs the fine grid before its slopes are used.
-3. Drag-centre heights (`z`) and CFD at yaw (0 / 5 / 10°) per wing.
+3. Drag-center heights (`z`) and CFD at yaw (0 / 5 / 10°) per wing.
 4. The AB8 / B65 35 mph axle loads (111 lbf) imply ClA 3.3 m², 65 % above the coast-down and CFD — used for balance only.
 5. AB38 table: D = 303 N ≠ M·a − Frr (272 N) with M = 216.3 kg, and 216.3 kg is below car + driver — which mass?
 6. Inertias from CAD; damper pots on the logger (ride height vs speed checks downforce on track).
@@ -577,7 +577,7 @@ temperatures, pack current sensor).
 fsae_batt/
   chemistry.py    OCV(SOC, T) presets (LFP, NMC), monotone PCHIP lookup + slope + inverse, Arrhenius
   config.py       configs/ct17_battery.yaml, configs/ev_accumulator_example.yaml (units like "6 mOhm", "4.6 Ah")
-  cell.py         2-RC + hysteresis equivalent circuit, exact first-order-hold discretisation, simulator
+  cell.py         2-RC + hysteresis equivalent circuit, exact first-order-hold discretization, simulator
   filters.py      batched EKF / iterated EKF / UKF over all cells at once, RTS smoother
   estimator.py    PackEstimator (live) and estimate() (post-run), metrics, summary
   io.py           AiM .xrk/.xrz, CSV and live-recording loaders, channel mapping, model current, offset calibration
@@ -606,7 +606,7 @@ fb.plots_batt.overview(res); fb.plots_batt.cells(res); fb.plots_batt.diagnostics
 ## Method
 
 * **Cell model**: OCV(SOC,T) + dynamic and instantaneous hysteresis − R0·i − two RC branches; resistances
-  scale with temperature (Arrhenius). Discretised exactly for current that is linear between samples
+  scale with temperature (Arrhenius). Discretized exactly for current that is linear between samples
   (first-order hold), so 100 Hz current with timestamp jitter loses nothing; charge is counted with the
   trapezoid rule. A series group of Np parallel cells carries the full pack current.
 * **States**: SOC, two RC voltages, hysteresis, current-sensor offset, R0 multiplier, capacity multiplier
@@ -618,7 +618,7 @@ fb.plots_batt.overview(res); fb.plots_batt.cells(res); fb.plots_batt.diagnostics
   enters both the prediction and the voltage (through R0) is carried as a cross-covariance; process noise
   from the actual input-noise propagation; χ² innovation gating (glitches, CAN errors) that reopens after
   repeated rejections; optional innovation-based noise adaptation.
-* **Post-run**: forward filter + Rauch–Tung–Striebel smoother, re-linearised and re-run (iterated
+* **Post-run**: forward filter + Rauch–Tung–Striebel smoother, re-linearized and re-run (iterated
   extended smoother), plus a likelihood-scored bank of initial-SOC/hysteresis hypotheses for
   flat-OCV starts. Between voltage samples all current samples are folded into one exact composite
   step, so a 140-cell, 30-minute log runs at the voltage rate.

@@ -12,7 +12,7 @@ What a run does
     1. builds the vehicle with the setup changes (cached per setup), the chassis model ("corner": 31-state
        corner model, "axle": 15-state lumped axle model, "mbd": full-car multibody from fsae_mbd) and the
        quasi-steady lap of the event (warm start and plausibility check only)
-    2. builds the optimiser for the event and mesh (cached), warm-starts it from the last solution of the
+    2. builds the optimizer for the event and mesh (cached), warm-starts it from the last solution of the
        same event (any setup), else from the model's steady-state trims along the quasi-steady lap
     3. solves (IPOPT), reporting progress every iteration; a stop request ends it cleanly
     4. checks the answer (``assess``): constraint violation, IPOPT optimality, a time-domain replay of the
@@ -41,8 +41,8 @@ from .units import G0, INCH, LBF
 EVENTS = ("acceleration", "skidpad", "autocross", "endurance", "brake_test")
 def corridor_half_width(track, settings, event=None):
     """Mean half width of the corridor the optimal lap is held in [m] (the track's own cone corridor if it has
-    one, else settings.half_width; 5 cm on the centre line)."""
-    if settings.centre_line:
+    one, else settings.half_width; 5 cm on the center line)."""
+    if settings.center_line:
         return 0.05
     if getattr(track, "has_boundaries", False):
         return float(np.mean(0.5 * (np.asarray(track.w_left, float) + np.asarray(track.w_right, float))))
@@ -89,9 +89,9 @@ class MBSettings:
     model: str = "corner"            # "mbd" (full-car multibody, 31 states + 14 algebraic), "corner" (31 states)
                                      # or "axle" (15 states, ~5x faster)
     ds: float = 2.0                  # m per collocation interval
-    half_width: float = 1.75         # m, centre line to edge, only for a track without its own cone corridor
+    half_width: float = 1.75         # m, center line to edge, only for a track without its own cone corridor
                                      # (every event track has one: see ACCEL_HALF_WIDTH, the track files' w_left_m)
-    centre_line: bool = False        # hold the car on the centre line (|n| <= 5 cm): no racing line
+    center_line: bool = False        # hold the car on the center line (|n| <= 5 cm): no racing line
     margin: float = 0.10             # m kept from the edge
     steer_rate: float = 2.0          # rad/s at the road wheels
     steer_max_deg: float = 25.0
@@ -102,7 +102,7 @@ class MBSettings:
     max_iter: int = 3000
     replay: bool = True              # replay the optimal inputs in the time domain
     mesh_check: bool = False         # re-solve on a mesh twice as fine (doubles the time)
-    independent_check: bool = False  # numpy transient model on the speed profile (centre-line runs, skidpad)
+    independent_check: bool = False  # numpy transient model on the speed profile (center-line runs, skidpad)
     compare_logs: bool = True        # logged runs of the event (data/logs)
     warm_start: str = "plan"         # "plan": the model's steady-state trims along its own speed plan
                                      # (driver_guess.plan_profile: no quasi-steady input); "driver": a lap driven
@@ -112,7 +112,7 @@ class MBSettings:
                                      # with these settings, any setup (try it for small sweep steps)
 
     def key(self):
-        return (self.model, self.ds, self.half_width, self.centre_line, self.margin, self.steer_rate,
+        return (self.model, self.ds, self.half_width, self.center_line, self.margin, self.steer_rate,
                 self.steer_max_deg, self.v0, self.driveline)
 
 
@@ -160,7 +160,7 @@ class MBResult:
 
 
 def racing_line(track, s, n):
-    """x, y of the car's path: the centre line moved by n along its left normal."""
+    """x, y of the car's path: the center line moved by n along its left normal."""
     tx, ty = np.asarray(track.x, float), np.asarray(track.y, float)
     hd = np.unwrap(np.arctan2(np.gradient(ty), np.gradient(tx)))
     per = track.length if track.closed else None
@@ -204,7 +204,7 @@ def assess(r: MBResult) -> MBResult:
         if ratio < 0.85:
             own = getattr(r.track, "has_boundaries", False)
             ch.append(("warn", f"{100 * (1 - ratio):.0f} % faster than the quasi-steady lap: mostly the racing line"
-                               + (" inside the track's cone corridor (the quasi-steady lap follows the centre line)"
+                               + (" inside the track's cone corridor (the quasi-steady lap follows the center line)"
                                   if own else ". Check that the track half width matches the cones (slaloms!) "
                                               "before trusting it")))
         elif ratio > 1.05:
@@ -368,7 +368,7 @@ class Study:
         self._qss[k] = lap
         return lap
 
-    # ------------------------------------------------------------------ models and optimisers
+    # ------------------------------------------------------------------ models and optimizers
     def model(self, settings: MBSettings):
         k = (settings.model, settings.tire_temp_C, settings.driveline, self._setup_key())
         if k not in self._models:
@@ -403,13 +403,13 @@ class Study:
         from .ocp import OCPOptions
         tr = self.track(event)
         hw = settings.half_width if event != "skidpad" else min(settings.half_width, 1.5)
-        if settings.centre_line:
+        if settings.center_line:
             hw = 0.0                                      # n bound falls to its 5 cm floor
         return OCPOptions(ds=ds or settings.ds, half_width=hw, margin=settings.margin, steer_rate=settings.steer_rate,
                           steer_max_deg=settings.steer_max_deg, v0=None if tr.closed else settings.v0,
-                          max_iter=settings.max_iter, use_track_bounds=not settings.centre_line)
+                          max_iter=settings.max_iter, use_track_bounds=not settings.center_line)
 
-    def optimiser(self, event, settings: MBSettings, ds=None):
+    def optimizer(self, event, settings: MBSettings, ds=None):
         from .ocp import LapOCP
         m = self.model(settings)
         k = (id(m), event, settings.key(), ds)
@@ -493,8 +493,8 @@ class Study:
         qss = self.qss(event)
         say(f"chassis model ({settings.model})")
         self.model(settings)
-        say(f"building the optimiser ({int(round(tr.length / settings.ds))} intervals)")
-        ocp = self.optimiser(event, settings)
+        say(f"building the optimizer ({int(round(tr.length / settings.ds))} intervals)")
+        ocp = self.optimizer(event, settings)
         key = (event, settings.key(), settings.tire_temp_C)
         same = self._last.get(key + (self._setup_key(),))
         if same is not None:
@@ -534,12 +534,12 @@ class Study:
                 r.checks.append(("warn", f"replay error: {e}"))
         if res.success and settings.mesh_check:
             say(f"mesh check ({settings.ds / 2:g} m)")
-            fine = self.optimiser(event, settings, ds=settings.ds / 2)
+            fine = self.optimizer(event, settings, ds=settings.ds / 2)
             rf = fine.solve(guess=res, progress=prog)
             if stop["v"]:
                 raise StopRequested("stopped during the mesh check")
             r.mesh_time = rf.time if rf.success else np.nan
-        if res.success and settings.independent_check and (settings.centre_line or event == "skidpad"):
+        if res.success and settings.independent_check and (settings.center_line or event == "skidpad"):
             say("independent numpy transient model")
             try:
                 cc = chassis_check(self.vehicle(), tr, res)

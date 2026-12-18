@@ -166,7 +166,7 @@ nb.md(r"""
 # Suspension 1 — geometry: frame pickups, hard points, upright, A-arms
 **Move the points, see what the wheel does, run the lap.**
 
-Chain: *hard points (the CT17 OptimumK exports, or a saved design) → your changes → 3-D linkage solution (camber, toe, roll centre, anti-dive / squat, scrub, trail, motion ratio) → the four events → times, points and the vehicle-dynamics numbers, against the car as built.*
+Chain: *hard points (the CT17 OptimumK exports, or a saved design) → your changes → 3-D linkage solution (camber, toe, roll center, anti-dive / squat, scrub, trail, motion ratio) → the four events → times, points and the vehicle-dynamics numbers, against the car as built.*
 
 | you want to change | use | section |
 |---|---|---|
@@ -176,7 +176,7 @@ Chain: *hard points (the CT17 OptimumK exports, or a saved design) → your chan
 | the angle between an A-arm's legs | `D.set_arm_angle(axle, "lower", deg)` | 2 |
 | track, static camber and toe, tire size | `D.set_wheel(axle, half_track=, camber_deg=, toe_deg=)` | 2 |
 
-**Axes and units** (OptimumK's): x forward from the front axle, y to the car's left (outboard for the corner stored here), z up from the ground. A plain number is **millimetres**; a string carries its unit (`"0.25 in"`). Rods, rockers and springs are notebook 2; tubes and materials are notebook 3.
+**Axes and units** (OptimumK's): x forward from the front axle, y to the car's left (outboard for the corner stored here), z up from the ground. A plain number is **millimeters**; a string carries its unit (`"0.25 in"`). Rods, rockers and springs are notebook 2; tubes and materials are notebook 3.
 """)
 nb.code(setup("suspension_geometry"))
 nb.md("""
@@ -218,7 +218,7 @@ D.name = D.name if D.changes(D0).empty else (SAVE_AS or "this design")
 ''')
 nb.md("""
 ## 3. What changed
-The list of differences from the car as built, the linkage's angles, and the corner drawn to scale with the as-built one in grey underneath.
+The list of differences from the car as built, the linkage's angles, and the corner drawn to scale with the as-built one in gray underneath.
 """)
 nb.code(r'''
 ch = D.changes(D0)
@@ -231,7 +231,7 @@ save(SP.views(D, reference=None if ch.empty else D0), "hardpoints");
 ''')
 nb.md("""
 ### Do the frame points still land on the frame?
-Distance from each frame-side point to the nearest frame tube centreline (the tube list read from the frame CAD, `data/frame/`). On the car as built they are 20–50 mm away: a tab's length. A point much further out has nothing to bolt to, so either the frame changes too or the point moves back. The front tie rod's inboard end is the steering rack, not a tab, and is left out.
+Distance from each frame-side point to the nearest frame tube centerline (the tube list read from the frame CAD, `data/frame/`). On the car as built they are 20–50 mm away: a tab's length. A point much further out has nothing to bolt to, so either the frame changes too or the point moves back. The front tie rod's inboard end is the steering rack, not a tab, and is left out.
 """)
 nb.code(r'''
 import fsae_frame as FF
@@ -248,7 +248,7 @@ save(SP.kinematic_curves(RESULTS), "kinematic_curves");
 ''')
 nb.md("""
 ### Reading the numbers
-* **roll-centre height**: higher puts more of that axle's load transfer through the links (quick, no roll) and less through the springs; the gap front to rear sets the roll axis.
+* **roll-center height**: higher puts more of that axle's load transfer through the links (quick, no roll) and less through the springs; the gap front to rear sets the roll axis.
 * **camber gain**: negative = the wheel leans in as it rises. More gain keeps the outside tire upright in roll, at the cost of camber change under braking and over bumps.
 * **bump steer**: toe change with travel. Near zero unless you mean it.
 * **anti-dive / anti-lift / anti-squat**: share of the pitch load carried by the links instead of the springs.
@@ -279,7 +279,7 @@ Chain: *rod end points, rocker pivot, axis and arms, damper mount → rocker rot
 | the damper's frame mount | `D.move(axle, "CHAS_AttPnt", ...)` |
 | spring, anti-roll bar, damping, rod length adjustment | `D.set("front.spring_rate", "300 lbf/in")` and the other car-config values |
 
-Numbers are millimetres unless a unit is written (`"4 in"`). Axes: x forward, y outboard (left), z up.
+Numbers are millimeters unless a unit is written (`"4 in"`). Axes: x forward, y outboard (left), z up.
 """)
 nb.code(setup("suspension_rods_rockers"))
 nb.md("""
@@ -360,8 +360,8 @@ nb.md("""
 ### Reading the numbers
 * **motion ratio wheel/damper**: wheel travel per damper travel. Wheel rate = spring rate ÷ ratio². A ratio that falls in bump gives a rising rate.
 * **ride frequency**: front a little above or below the rear by intent; both move with spring rate and the ratio squared.
-* **roll stiffness and its front share**: the lever on balance. More front share = more understeer. *Front share of lateral load transfer* in the first table also counts the roll centres.
-* **rod and damper peak force**: what the rod, rocker pivot and damper see over the events (quasi-static, no kerbs). Tube checks are in notebook 3.
+* **roll stiffness and its front share**: the lever on balance. More front share = more understeer. *Front share of lateral load transfer* in the first table also counts the roll centers.
+* **rod and damper peak force**: what the rod, rocker pivot and damper see over the events (quasi-static, no curbs). Tube checks are in notebook 3.
 * **damper travel**: keep the autocross travel well inside the stroke.
 """)
 save_section(nb, 5)
@@ -387,7 +387,7 @@ Chain: *tube size, wall and material of every link, mass change of the wheel ass
 
 **Read this first.** The car config records the pull-rod tube (0.5 in OD) but **not** the A-arm or tie-rod tube sizes, and no alloy for any of them. Those sizes are placeholders (marked `ASSUMED` in the table below): put the real ones in with `D.set_member(...)` in section 2 before reading any mass or safety factor as the car's. Only a *change* of tube moves the car's mass in the lap, so the placeholders do not disturb the as-built lap.
 """)
-nb.code(setup("suspension_members_loads", extra='LOAD_FACTOR = 1.0           # multiplies the lap loads in the tube checks (the lap is smooth-track, quasi-static: no kerbs or bumps)\n'))
+nb.code(setup("suspension_members_loads", extra='LOAD_FACTOR = 1.0           # multiplies the lap loads in the tube checks (the lap is smooth-track, quasi-static: no curbs or bumps)\n'))
 nb.md("""
 ## 1. Links and materials as they are
 """)
@@ -411,7 +411,7 @@ nb.code(r'''
 # ----- a change of tube ------------------------------------------------------------------------------------
 # D.set_member("front", "lower_arm", wall="0.049 in")              # thicker wall
 # D.set_member("rear", "rod", od="0.625 in", wall="0.035 in")      # bigger pull rod
-# D.set_member("both", "upper_arm", material="6061-T6 aluminium", od="0.75 in", wall="0.058 in")
+# D.set_member("both", "upper_arm", material="6061-T6 aluminum", od="0.75 in", wall="0.058 in")
 
 # ----- a material of your own -------------------------------------------------------------------------------
 # SU.add_material("carbon tube, supplier X", E=110e9, density=1550, yield_strength=700e6)     # Pa, kg/m^3, Pa
@@ -434,17 +434,17 @@ if not ch.empty:
     display(save_table(ch[["axle", "item", "what"]], "changes", index=False))
 mc = pd.DataFrame(D.mass_change()).rename(index={"links_kg": "six links, per corner [kg]", "d_links_kg": "change of the links [kg]",
      "d_upright_kg": "change of the wheel assembly [kg]", "d_unsprung_kg": "unsprung mass change, per corner [kg]",
-     "d_corner_kg": "total change, per corner [kg]"}).drop(index=["links_height_m", "wheel_centre_height_m"])
+     "d_corner_kg": "total change, per corner [kg]"}).drop(index=["links_height_m", "wheel_center_height_m"])
 display(save_table(mc.round(4), "mass_change"))
 ''')
 lap_section(nb, 4, "Both cars through the four events. A tube or upright change reaches the lap through mass only: total mass, front weight, CG height and unsprung mass.")
 nb.md("""
 ## 5. Link loads and tube checks
-At every point of every simulated lap the tire forces on each wheel (vertical load, cornering force, braking at the contact patch, drive at the wheel centre) are resolved into the six links by statics. The table takes each link's largest tension and compression over all events, times `LOAD_FACTOR`.
+At every point of every simulated lap the tire forces on each wheel (vertical load, cornering force, braking at the contact patch, drive at the wheel center) are resolved into the six links by statics. The table takes each link's largest tension and compression over all events, times `LOAD_FACTOR`.
 
 * **yield SF** = yield strength ÷ axial stress. **buckling SF** = Euler buckling load (pinned ends, full link length) ÷ compression. **lowest SF** is the smaller.
 * **stretch** = change of length under the peak load: a feel for how much the link's give moves the wheel.
-* Rod ends, threads, welds, tabs, bolts and bending are **not** checked. Neither are kerb strikes or a dropped wheel: that is what `LOAD_FACTOR` and a hand load case (next cell) are for.
+* Rod ends, threads, welds, tabs, bolts and bending are **not** checked. Neither are curb strikes or a dropped wheel: that is what `LOAD_FACTOR` and a hand load case (next cell) are for.
 """)
 nb.code(r'''
 chk = SU.member_check(D, NEW.peaks, LOAD_FACTOR)
@@ -549,7 +549,7 @@ for label, (change, values) in SWEEPS.items():
     sw = SU.sweep(D, car, change, values, label)
     SWEPT[label] = sw
     axle = label.split()[0]
-    extra = [f"{axle} {k}" for k in ("roll-centre height [mm]", "camber gain [deg per 25 mm bump]", "motion ratio wheel/damper", "ride frequency [Hz]")]
+    extra = [f"{axle} {k}" for k in ("roll-center height [mm]", "camber gain [deg per 25 mm bump]", "motion ratio wheel/damper", "ride frequency [Hz]")]
     print(f"\n{label}")
     display(save_table(sw[[c for c in SHOW + extra + ["checks"] if c in sw.columns]].round(4), "sweep_" + label.split(" [")[0].replace(" ", "_")))
     fig = SP.sweep_plot(sw, ("autocross [s]", "skidpad [s]", "dynamic events total [pts]", "front share of lateral load transfer at 1 g [%]"))
@@ -580,7 +580,7 @@ vehicle-dynamics numbers back, against the car as built.
 | notebook | change | get |
 |---|---|---|
 | `0_quick_panel` | the common values in boxes: hard points, KPI, caster, camber, toe, track, rod angle, rocker arms, springs, bar blades, tubes, upright mass | a **Run lap sim** button: lap, handling and geometry tables and drawings against the car as built |
-| `1_geometry_hardpoints` | frame pickups, any hard point, upright (ball joints, steering arm, KPI, caster), A-arm angle, track, camber, toe | camber / toe / roll-centre curves, anti-dive / lift / squat, scrub, trail, pickup-to-frame distance, the lap |
+| `1_geometry_hardpoints` | frame pickups, any hard point, upright (ball joints, steering arm, KPI, caster), A-arm angle, track, camber, toe | camber / toe / roll-center curves, anti-dive / lift / squat, scrub, trail, pickup-to-frame distance, the lap |
 | `2_rods_rockers_springs` | pull or push rod, rod angle, rocker position / arms / angle / axis, damper mount, springs, bars, damping | motion ratio over travel, wheel rate, ride frequency, roll stiffness and its split, damper travel, the lap |
 | `3_members_materials_loads` | tube OD, wall thickness and material of every link, upright mass | link and unsprung masses, force in every link over the lap, yield and buckling safety factors, the lap |
 | `4_compare_and_sweep` | nothing (reads saved designs), or one change over a range | designs side by side, sweep plots, which dimension the lap cares about |
@@ -596,7 +596,7 @@ Figures and tables of each run are written to `results/suspension_*/<date_time>/
 
 ## Points, axes, units
 * Axes are OptimumK's: **x forward** from the front axle, **y to the car's left** (outboard for the stored corner), **z up** from the ground. Only the left corner is stored; the right is its mirror.
-* A plain number is **millimetres**. A string carries its unit: `"0.25 in"`, `"6 mm"`, `"300 lbf/in"`.
+* A plain number is **millimeters**. A string carries its unit: `"0.25 in"`, `"6 mm"`, `"300 lbf/in"`.
 * Point names are OptimumK's: `CHAS_` on the frame, `UPRI_` on the upright, `ROCK_` on the rocker. Notebook 1, section 1 lists every point with a plain description.
 * A saved design's `front.csv` / `rear.csv` have the layout of the OptimumK exports in `data/hardpoints/`.
 
@@ -614,6 +614,6 @@ r = SU.run(D, car)          # r.metrics, r.kin, r.peaks, r.checks
 The notebooks are written by `tools/make_suspension_notebooks.py`. Change that file and run it rather than editing a
 notebook's fixed cells, or the edit is lost the next time they are regenerated. Tests: `tests/test_susp.py`.
 
-## What is not modelled
+## What is not modeled
 """ + LIMITS.strip() + "\n")
 print("wrote", OUT / "README.md")

@@ -37,7 +37,7 @@ res.cells, res.laps, res.balance, res.rules, res.sop, res.energy
 | 1 clean | `clean.py` | sorts / de-duplicates timestamps, reports rates, jitter, gaps; removes out-of-range cell voltages (open wire), thermistor faults, isolated glitches (Hampel test on each cell's deviation from the cross-cell median, so real current-driven dips — which move every cell — are kept), channels frozen while current flows; bridges current gaps with an inflated per-sample uncertainty; cross-checks the inverter DC current (gain, offset) and pack voltage vs sum of cells (interconnect resistance) |
 | 2 align | `clean.estimate_delay` | delay of the BMS voltage samples relative to the current sensor, from ohmic steps, sub-sample (parabolic peak); applied to the estimator |
 | 3 electrical | `estimator.py`, `filters.py` | pack stage (mean cell + current-sensor offset) then all cells batched: iterated EKF (or UKF) forward, iterated RTS smoother backward |
-| 4 thermal | `thermal.py` | heat of every cell from its own measured loss `i·(OCV − v)`; two-node (core, can) model per group, coupled to neighbours and to an estimated air/coolant temperature; exact discretisation (matrix exponential), Kalman filter on the thermistors + RTS smoother; then step 3 is repeated with the estimated core temperatures |
+| 4 thermal | `thermal.py` | heat of every cell from its own measured loss `i·(OCV − v)`; two-node (core, can) model per group, coupled to neighbors and to an estimated air/coolant temperature; exact discretization (matrix exponential), Kalman filter on the thermistors + RTS smoother; then step 3 is repeated with the estimated core temperatures |
 | 5 state of power | `sop.py` | largest constant current/power for 2/10/30 s keeping every cell inside its voltage window (model-predicted), SOC bounds at SOC ∓ 2σ, current ratings and temperature derating; limiting cell and reason |
 | 6 compliance | `rules.py` | accumulator power (continuous excursion > 100 ms and 500 ms moving average vs 80 kW), pack voltage, cell voltage / temperature (measured and estimated core), regen when cold, cell current ratings, segment voltage/energy and sensor coverage from the config |
 | 7 balancing | `analysis.balance` | Ah and hours to bleed each cell to the lowest SOC; low-capacity / high-resistance outlier cells (robust z-score) |
@@ -49,7 +49,7 @@ them against the current FSAE rulebook and your cell datasheet.
 ## Estimator details (why it is accurate)
 
 * Equivalent circuit: OCV(SOC,T) + hysteresis − R0·i − two RC branches; resistances follow Arrhenius.
-  Discretised exactly for current linear between samples; between voltage samples every current
+  Discretized exactly for current linear between samples; between voltage samples every current
   sample is folded into one exact composite step (so 140 cells × 30 min runs at the voltage rate).
 * States per cell: SOC, RC voltages, hysteresis, current offset (pack stage), **R0 multiplier and a
   separate R1/R2 multiplier** (temperature scales all resistances; with only an R0 factor a 2 K

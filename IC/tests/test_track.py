@@ -1,4 +1,4 @@
-"""Track format: boundaries, elevation / banking / grip, builders, files, and the optimiser's use of
+"""Track format: boundaries, elevation / banking / grip, builders, files, and the optimizer's use of
 per-station limits."""
 from pathlib import Path
 
@@ -98,7 +98,7 @@ def test_existing_track_files_still_load():
     d = Path(__file__).resolve().parents[1] / "data" / "tracks" / "ic_tracks2026"
     tr = from_csv(d / "autocross_2026.csv")
     assert tr.length > 600 and tr.x is not None
-    # the cone corridor (tools/track_from_logs.py): at least the car + margin everywhere, a few metres typically
+    # the cone corridor (tools/track_from_logs.py): at least the car + margin everywhere, a few meters typically
     # (narrow on the inside of the corners: the apex cone is at the drivers' line)
     w = np.asarray(tr.w_left) + np.asarray(tr.w_right)
     assert tr.has_boundaries and w.min() >= 2.0 and 2.3 < np.median(w) < 6.0
@@ -107,7 +107,7 @@ def test_existing_track_files_still_load():
         assert e.closed and np.allclose(np.asarray(e.w_left) + np.asarray(e.w_right), 4.5)
 
 
-# ------------------------------------------------------------------ optimiser
+# ------------------------------------------------------------------ optimizer
 def test_ocp_follows_track_boundaries():
     ca = pytest.importorskip("casadi")
     import fsae_vd as vd

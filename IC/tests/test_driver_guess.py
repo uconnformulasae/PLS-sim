@@ -1,4 +1,4 @@
-"""Optimiser starting lap driven by the chassis model itself (fsae_vd.driver_guess): no quasi-steady input."""
+"""Optimizer starting lap driven by the chassis model itself (fsae_vd.driver_guess): no quasi-steady input."""
 import numpy as np
 import pytest
 
@@ -84,7 +84,7 @@ def test_plan_profile(model):
     assert 5.0 < p.time < 40.0
 
 
-def test_optimiser_from_the_speed_plan(veh):
+def test_optimizer_from_the_speed_plan(veh):
     """Skidpad circle from trims on the model's own speed plan: no quasi-steady solve, a certified optimum."""
     from fsae_vd.ocp import min_time_lap
     tr = circle(float(veh.cfg.events.skidpad_radius), 0.25)
@@ -95,7 +95,7 @@ def test_optimiser_from_the_speed_plan(veh):
 
 
 @pytest.mark.slow
-def test_optimiser_from_the_driven_lap(veh):
+def test_optimizer_from_the_driven_lap(veh):
     """Skidpad circle: the optimal lap from the driven start equals the one from the quasi-steady trims."""
     from fsae_vd.ocp import min_time_lap
     tr = circle(float(veh.cfg.events.skidpad_radius), 0.25)

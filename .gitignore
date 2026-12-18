@@ -16,7 +16,7 @@ results/
 IC/designs/suspension/.work/
 
 # Data that stays on the team's machines (this repository is public):
-#   raw TTC tire data (TTC licence: no redistribution), AiM logs, CAD.
+#   raw TTC tire data (TTC license: no redistribution), AiM logs, CAD.
 # What IS committed: hard points, dyno, frame tubes, track CSVs / layouts and the fitted .tir.
 **/data/ttc/*
 !**/data/ttc/*.tir

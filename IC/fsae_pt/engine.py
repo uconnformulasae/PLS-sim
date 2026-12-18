@@ -18,7 +18,7 @@ Torque
 
 Part load is solved for the air flow that gives the requested brake torque,
 which gives fuel flow and BSFC everywhere on the map. Everything is
-vectorised over rpm.
+vectorized over rpm.
 """
 from __future__ import annotations
 

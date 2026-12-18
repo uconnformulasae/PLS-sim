@@ -5,7 +5,7 @@ Peak friction with load sensitivity and an inclination-angle term:
     mu(Fz, g) = lambda_mu * (mu0 + mu_fz * (Fz - Fz0)) * (1 - k_gamma * (g - g_opt)^2)
 
 ``g`` is the *turn-relative* inclination angle in degrees: negative when the
-top of the tire leans toward the centre of the turn (the helpful direction).
+top of the tire leans toward the center of the turn (the helpful direction).
 Lateral force versus slip angle uses a simplified Magic Formula whose slope at
 the origin is the cornering stiffness and whose peak is mu*Fz.
 """

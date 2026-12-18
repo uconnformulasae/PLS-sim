@@ -47,12 +47,12 @@ def test_radau_coefficients(axle_model, skidpad):
 
 def test_skidpad_axle_model(axle_model, skidpad):
     tr, qss = skidpad
-    centre = LapOCP(axle_model, tr, OCPOptions(ds=1.0, half_width=0.75)).solve(qss)
-    assert centre.success
-    assert centre.time == pytest.approx(qss.time, rel=0.03)            # steady state: close to quasi-steady
+    center = LapOCP(axle_model, tr, OCPOptions(ds=1.0, half_width=0.75)).solve(qss)
+    assert center.success
+    assert center.time == pytest.approx(qss.time, rel=0.03)            # steady state: close to quasi-steady
     lane = LapOCP(axle_model, tr, OCPOptions(ds=1.0, half_width=1.5))
     wide = lane.solve(qss)
-    assert wide.success and wide.time < centre.time                    # the 3 m lane allows a tighter line
+    assert wide.success and wide.time < center.time                    # the 3 m lane allows a tighter line
     assert wide.df["n"].max() <= lane.n_max + 1e-6
     assert wide.df["n"].mean() > 0.9 * lane.n_max                       # left turn: hugs the inside (+n)
     assert (wide.df["F_brake"] > 50.0).sum() <= 1                       # no sustained brake-steer (penalty)

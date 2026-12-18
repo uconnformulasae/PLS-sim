@@ -6,7 +6,7 @@ purpose:
 
     python tools/golden_laps.py              # compare (same as the test), print the table
     python tools/golden_laps.py --update     # accept the current values (say why in the commit message)
-    python tools/golden_laps.py --slow       # also the slow ones (corner-model autocross optimiser)
+    python tools/golden_laps.py --slow       # also the slow ones (corner-model autocross optimizer)
 
 The car is the calibrated CT-17 built without logs (``fsae_pt.calibrate.build_car(use_logs=False)``: the AiM logs
 are not in git, so CI cannot use them): engine from the dyno curve, grip fitted to the 5.092 s skidpad, the IC 2026
@@ -16,7 +16,7 @@ track set. Laps:
     ocp_corner_skidpad  corner-model minimum-time skidpad (~1 min)
     ocp_corner_autocross  corner-model minimum-time autocross + its trust grade (slow, ~30 min)
     ocp_mbd_autocross   full multibody (fsae_mbd, split halfshafts through the Drexler) minimum-time autocross on
-                        the centre line + its trust grade (slow, hours): the lap the QSS-free sim is built on
+                        the center line + its trust grade (slow, hours): the lap the QSS-free sim is built on
 """
 from __future__ import annotations
 
@@ -33,8 +33,8 @@ QSS_EVENTS = ("acceleration", "skidpad", "autocross", "endurance")
 TOL = {"qss": 0.002, "ocp": 0.005}            # relative: QSS is deterministic; IPOPT converges to ~1e-4 of the lap
 FAST = tuple(f"qss_{e}" for e in QSS_EVENTS) + ("ocp_corner_skidpad",)
 SLOW = ("ocp_corner_autocross", "ocp_mbd_autocross")
-# optimiser settings of each ocp_ lap (mb_study.MBSettings fields); the model comes from the name otherwise
-OCP_SETTINGS = {"ocp_mbd_autocross": {"model": "mbd", "driveline": "halfshafts", "centre_line": True}}
+# optimizer settings of each ocp_ lap (mb_study.MBSettings fields); the model comes from the name otherwise
+OCP_SETTINGS = {"ocp_mbd_autocross": {"model": "mbd", "driveline": "halfshafts", "center_line": True}}
 
 
 def golden_study():
@@ -60,7 +60,7 @@ def compute(study, name) -> dict:
         with contextlib.redirect_stdout(io.StringIO()):
             r = study.run(event, st)
         if not r.ocp.success:
-            raise RuntimeError(f"{name}: optimiser failed ({r.ocp.status})")
+            raise RuntimeError(f"{name}: optimizer failed ({r.ocp.status})")
         return {"time": float(r.time), "kind": "ocp", "grade": r.grade}
     raise KeyError(name)
 

@@ -4,7 +4,7 @@ Reads the tessellation saved inside the .SLDASM (tools/sw_read.py; no SolidWorks
 measures what the brake model needs:
   rotor    outer radius, thickness, volume -> mass, air-cooled surface, how solid the swept band is
   pads     friction area, lining thickness, radial position on the rotor, effective radius
-  caliper  piston axis position; the bore itself is usually not modelled, so the piston diameter
+  caliper  piston axis position; the bore itself is usually not modeled, so the piston diameter
            is an input (--piston-diameter) and the housing boss around it is reported as its limit
   hub      volume -> mass, rotor mounting buttons
 and writes results/brakes/corner_cad/corner.yaml (+ corner.png), with a ``brakes:`` block ready to
@@ -37,7 +37,7 @@ from sw_read import SwFile, tri_area                      # noqa: E402
 from fsae_vd.brakes import ROTOR_MATERIALS                # noqa: E402
 from fsae_vd.units import parse_quantity                  # noqa: E402
 
-HUB_DENSITY = {"aluminium_7075": 2810.0, "aluminium_6061": 2700.0, "steel": 7850.0}
+HUB_DENSITY = {"aluminum_7075": 2810.0, "aluminum_6061": 2700.0, "steel": 7850.0}
 
 
 # ----------------------------------------------------------------------------- geometry helpers
@@ -58,7 +58,7 @@ def _planar_faces(mesh, tol=2e-3):
 
 def _cylinders(mesh, axis, tol=2e-5, min_pts=12):
     """Cylindrical CAD faces whose axis is parallel to ``axis`` (unit vector):
-    [(diameter, centre point (3,) on the plane through the origin normal to axis, lo, hi along axis,
+    [(diameter, center point (3,) on the plane through the origin normal to axis, lo, hi along axis,
     'bore' | 'boss')]."""
     e1 = _unit(np.cross(axis, [1.0, 0.0, 0.0]) if abs(axis[0]) < 0.9 else np.cross(axis, [0.0, 1.0, 0.0]))
     e2 = np.cross(axis, e1)
@@ -89,10 +89,10 @@ def _pick(placed, pattern, exclude=None):
 
 # ----------------------------------------------------------------------------- measurement
 def measure_corner(path, rotor=r"rotor", pad=r"pad", caliper=r"caliper", hub=r"hub|hindle|spindle",
-                   button=r"button|bobbin", rotor_material="steel", hub_material="aluminium_7075",
+                   button=r"button|bobbin", rotor_material="steel", hub_material="aluminum_7075",
                    piston_diameter=None, pistons_per_side=1):
     """Measure a corner assembly. The name patterns pick the parts (visible instances only; a
-    full-ring '360' analysis pad is ignored). Lengths in metres, areas m^2, masses kg."""
+    full-ring '360' analysis pad is ignored). Lengths in meters, areas m^2, masses kg."""
     f = SwFile(path)
     placed = f.placed_meshes(visible_only=True)
     if not placed:
@@ -106,8 +106,8 @@ def measure_corner(path, rotor=r"rotor", pad=r"pad", caliper=r"caliper", hub=r"h
     lo, hi = P.min(0), P.max(0)
     k = int(np.argmin(hi - lo))
     axis = np.eye(3)[k]
-    centre = 0.5 * (lo + hi)
-    rad = lambda pts: np.linalg.norm((pts - centre) - np.outer((pts - centre) @ axis, axis), axis=1)
+    center = 0.5 * (lo + hi)
+    rad = lambda pts: np.linalg.norm((pts - center) - np.outer((pts - center) @ axis, axis), axis=1)
     thickness = float(hi[k] - lo[k])
     r_out = float(rad(P).max())
     r_in = float(rad(P).min())
@@ -176,7 +176,7 @@ def measure_corner(path, rotor=r"rotor", pad=r"pad", caliper=r"caliper", hub=r"h
         lo_p, hi_p = out["pads"]["r_inner"], out["pads"]["r_outer"]
         cand = {}
         for d, c0, s0, s1, kind in cyl:
-            rr = float(np.linalg.norm((c0 - centre) - ((c0 - centre) @ axis) * axis))
+            rr = float(np.linalg.norm((c0 - center) - ((c0 - center) @ axis) * axis))
             off = (c0 - pc) - ((c0 - pc) @ axis) * axis          # in-plane distance to the pad centroid
             if lo_p < rr < hi_p and np.linalg.norm(off) < 0.012:
                 key = (round(rr, 4),)
@@ -201,7 +201,7 @@ def measure_corner(path, rotor=r"rotor", pad=r"pad", caliper=r"caliper", hub=r"h
                       "mass": HUB_DENSITY[hub_material] * mesh.volume()}
     btn = [c for c in f.components() if re.search(button, c.name, re.I) and not c.suppressed]
     if btn:
-        rb = [float(np.linalg.norm((c.matrix[3, :3] - centre) - ((c.matrix[3, :3] - centre) @ axis) * axis)) for c in btn]
+        rb = [float(np.linalg.norm((c.matrix[3, :3] - center) - ((c.matrix[3, :3] - center) @ axis) * axis)) for c in btn]
         out["rotor"]["buttons"] = {"count": len(btn), "pitch_radius": float(np.mean(rb))}
 
     # ---- brake torque
@@ -219,7 +219,7 @@ def measure_corner(path, rotor=r"rotor", pad=r"pad", caliper=r"caliper", hub=r"h
 def config_block(m):
     """``brakes:`` lines (front corner) for the car config from a measurement."""
     r, p = m["rotor"], m.get("pads", {})
-    lines = [f"  rotor_radius_front: {m['effective_radius']:.4f}        # effective radius: piston axis (pad area centre {p.get('r_mean', float('nan')):.4f})",
+    lines = [f"  rotor_radius_front: {m['effective_radius']:.4f}        # effective radius: piston axis (pad area center {p.get('r_mean', float('nan')):.4f})",
              f"  rotor_outer_radius_front: {r['outer_radius']:.5f}",
              f"  rotor_thickness_front: {r['thickness']:.5f}",
              f"  rotor_mass_front: {r['mass']:.3f}             # {1e6 * r['volume']:.1f} cm^3 x {r['density']:.0f} kg/m^3 ({r['material']})",
@@ -294,7 +294,7 @@ def _report(m):
         p = m["pads"]
         print(f"\nPads  {', '.join(p['instances'])}")
         print(f"  friction area {1e4 * p['area']:.2f} cm^2 each, radii {1e3 * p['r_inner']:.1f}-{1e3 * p['r_outer']:.1f} mm")
-        print(f"  area-centre radius {1e3 * p['r_mean']:.2f} mm (uniform pressure), {1e3 * p['r_uniform_wear']:.2f} mm (uniform wear)")
+        print(f"  area-center radius {1e3 * p['r_mean']:.2f} mm (uniform pressure), {1e3 * p['r_uniform_wear']:.2f} mm (uniform wear)")
         if p["lining_thickness"]:
             print(f"  lining {1e3 * p['lining_thickness']:.2f} mm -> {1e6 * p['wear_volume']:.2f} cm^3 of friction material per pad")
     if "caliper" in m and "part" in m["caliper"]:
@@ -305,7 +305,7 @@ def _report(m):
             if c["bores_on_axis"]:
                 print(f"  bores on that axis: {', '.join(f'{1e3 * d:.2f}' for d in c['bores_on_axis'])} mm")
             elif c["piston_diameter_limit"]:
-                print(f"  piston bore is not modelled; housing boss on that axis is {1e3 * c['piston_diameter_limit']:.2f} mm "
+                print(f"  piston bore is not modeled; housing boss on that axis is {1e3 * c['piston_diameter_limit']:.2f} mm "
                       f"-> the piston is smaller than that")
         for key, lab in (("alternates", "also visible"), ("hidden_alternates", "hidden")):
             if c.get(key):
@@ -324,7 +324,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("assembly", type=Path)
     ap.add_argument("--rotor-material", default="steel", choices=sorted(ROTOR_MATERIALS))
-    ap.add_argument("--hub-material", default="aluminium_7075", choices=sorted(HUB_DENSITY))
+    ap.add_argument("--hub-material", default="aluminum_7075", choices=sorted(HUB_DENSITY))
     ap.add_argument("--piston-diameter", help='caliper piston diameter, e.g. "1.12 in" or "28.6 mm"')
     ap.add_argument("--pistons-per-side", type=int, default=1)
     ap.add_argument("--config", type=Path, help="car config: compare with its fitted brake torque")

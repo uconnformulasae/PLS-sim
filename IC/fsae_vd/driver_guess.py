@@ -1,6 +1,6 @@
-"""Optimiser starting guess from a driven lap of the chassis model itself (no quasi-steady solver).
+"""Optimizer starting guess from a driven lap of the chassis model itself (no quasi-steady solver).
 
-The minimum-time optimiser (``ocp.LapOCP``) needs a starting lap. It used to take the quasi-steady lap's
+The minimum-time optimizer (``ocp.LapOCP``) needs a starting lap. It used to take the quasi-steady lap's
 speed profile and put the model's steady-state trim at every point. This module makes the start from the
 model alone, in two steps:
 
@@ -12,9 +12,9 @@ model alone, in two steps:
                       with the cornering load on an ellipse, times ``margin``
        drive          the powertrain's torque limit at each speed (the model's ``T_drive_max``) minus drag
    A backward / forward pass over the track gives the planned speed. This is a target for the driver, not
-   a lap result: the driven lap below is what the optimiser starts from.
+   a lap result: the driven lap below is what the optimizer starts from.
 
-2. Driven lap: the model is integrated in time (IDAS, the full DAE) along the centre line by a driver:
+2. Driven lap: the model is integrated in time (IDAS, the full DAE) along the center line by a driver:
        steering   preview path follower with yaw damping (as ``replay_log``):
                   delta = L kappa(s + v T_p) - k_n n - k_xi xi + k_r (kappa v - r), rate / angle limited
        pedals     speed tracking of the plan (feed-forward of its acceleration + proportional), eased off
@@ -40,7 +40,7 @@ import pandas as pd
 
 from .units import G0
 
-N_FAIL = 1.5            # m off the centre line -> the driven lap failed (redo at a lower margin)
+N_FAIL = 1.5            # m off the center line -> the driven lap failed (redo at a lower margin)
 BETA_FAIL = 15.0        # deg body slip -> spun
 KAPPA_LOCK = 0.10       # slip ratio past which the driver eases the brake
 KAPPA_SPIN = 0.15       # rear slip ratio past which the driver eases the throttle
@@ -116,7 +116,7 @@ def model_limits(model, kappas, v_cap=40.0, dv=0.5):
 
 
 def speed_plan(track, lim, margin=0.9, v0=None, ds=0.5):
-    """Planned speed on the centre line from ``model_limits``: corner speed x margin, then a backward
+    """Planned speed on the center line from ``model_limits``: corner speed x margin, then a backward
     (braking) and forward (drive) pass with the grip shared on an ellipse. ``v0``: start speed of an
     open track (None = flying / closed). Returns DataFrame(s, v, ax, kappa)."""
     L = float(track.s[-1])
@@ -299,7 +299,7 @@ def driver_guess(model, track, v0=None, margins=(0.9, 0.82, 0.74, 0.66), dt=0.01
 
 
 def plan_profile(model, track, v0=None, margin=0.97, n_kappa=12, say=None):
-    """The model's own speed plan (``speed_plan`` on ``model_limits``) as a speed profile for the optimiser's
+    """The model's own speed plan (``speed_plan`` on ``model_limits``) as a speed profile for the optimizer's
     steady-state trims (``LapOCP.solve(profile=...)``): what the quasi-steady lap used to supply. ``margin`` 0.97:
     just under the model's limits. At 1.0 every corner trim sits on the fold of the steady states (steer
     changes fast with speed there) and the golden-car skidpad converged to a 2.8 % slower local optimum;

@@ -1,6 +1,6 @@
 """Pacejka Magic Formula 6.1 tire model (steady state), with .tir file I/O.
 
-Implements, vectorised over numpy arrays:
+Implements, vectorized over numpy arrays:
   * pure longitudinal force  Fx0(kappa, Fz, gamma, p)
   * pure lateral force       Fy0(alpha, Fz, gamma, p)
   * combined slip            Fx(kappa, alpha, ...), Fy(kappa, alpha, ...)   (weighting functions G)
@@ -8,7 +8,7 @@ Implements, vectorised over numpy arrays:
   * overturning moment       Mx (main terms)
   * rolling resistance       My
 including load sensitivity (dfz), inflation-pressure terms (dpi, the MF 6.1 extension), camber
-and all user scaling factors (LMUX, LMUY, LKY, ...). Turn slip is not modelled (zeta = 1).
+and all user scaling factors (LMUX, LMUY, LKY, ...). Turn slip is not modeled (zeta = 1).
 
 Conventions follow Pacejka, "Tire and Vehicle Dynamics" (3rd ed.), MF 6.1 / TNO .tir files:
   kappa  longitudinal slip ratio (+ = driving)         alpha  slip angle [rad]
@@ -284,7 +284,7 @@ class MF61Tire:
         self.thrust_sign = 1.0 if thrust >= 0 else -1.0
 
     def _gamma_mf(self, gamma_turn_deg, d):
-        """Turn-relative camber [deg] (- = top leaning toward the turn centre, the helpful side) ->
+        """Turn-relative camber [deg] (- = top leaning toward the turn center, the helpful side) ->
         tire inclination [rad] when the lateral force points in direction d (+1/-1)."""
         return -d * self.thrust_sign * np.radians(np.asarray(gamma_turn_deg, float))
 

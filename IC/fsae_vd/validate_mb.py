@@ -3,12 +3,12 @@
 Three independent checks of an ``ocp.OCPResult``:
 
 ``replay``          Integrates the same model forward in *time* (IDAS, small steps) with the
-                    optimiser's inputs, plus a light path / speed feedback (as a driver would).
-                    Measures the discretisation error of the collocation: the replayed lap time
+                    optimizer's inputs, plus a light path / speed feedback (as a driver would).
+                    Measures the discretization error of the collocation: the replayed lap time
                     and how far the car drifts from the optimal line and speed.
 ``chassis_check``   Drives the optimal speed profile with the independent numpy transient model
                     (``multibody.Chassis``, its own driver, RK4 at 2 ms). Answers: can a car that
-                    was not used in the optimisation actually follow that speed profile?
+                    was not used in the optimization actually follow that speed profile?
 ``log_*`` /
 ``compare_events``  Logged runs (AiM .xrk, 2026 Michigan) against the quasi-steady and the
                     multibody laps: acceleration 75 m time, skidpad, autocross lap time and the speed
@@ -57,7 +57,7 @@ def replay(model, track, res, dt=0.01, feedback=True, k_n=0.2, k_xi=1.0, k_v=Non
            start_speed=None):
     """Forward time simulation of ``res`` (an OCPResult of ``model`` on ``track``).
 
-    Inputs are the optimiser's piecewise-constant values at the current distance s; with
+    Inputs are the optimizer's piecewise-constant values at the current distance s; with
     ``feedback`` the steering gets  - k_n (n - n_ref) - k_xi (xi - xi_ref), the drive / brake get a
     proportional speed correction (k_v [N or N m per m/s], default from the input type) and, on the
     corner model, slip control: drive and brake torque are corrected by k_slip [N m per unit slip]
@@ -88,7 +88,7 @@ def replay(model, track, res, dt=0.01, feedback=True, k_n=0.2, k_xi=1.0, k_v=Non
     x = X[:, k0].copy()
     s = float(S[k0])
     from .ocp import road_at
-    on_road = hasattr(model, "f_time_road")          # the track's grade / banking / grip, as in the optimiser
+    on_road = hasattr(model, "f_time_road")          # the track's grade / banking / grip, as in the optimizer
     road = lambda s_: road_at(track, np.array([s_]))[:, 0] if on_road else np.array([0.0, 0.0, 1.0])
     z = model.solve_algebraic(x, U[:, min(k0, U.shape[1] - 1)], float(np.interp(s, track.s, track.kappa, period=per)),
                               **({"road": road(s)} if on_road else {}))
@@ -174,8 +174,8 @@ def lap_from_ocp(veh, track, res):
 
 
 def chassis_check(veh, track, res, driver_level=1.0, dynamic_tires=False):
-    """Drive the OCP speed profile on the centre line with ``multibody.Chassis``. Use an OCP solved on
-    the centre line (small ``half_width``) so the path is the same. Returns the TransientResult."""
+    """Drive the OCP speed profile on the center line with ``multibody.Chassis``. Use an OCP solved on
+    the center line (small ``half_width``) so the path is the same. Returns the TransientResult."""
     from .multibody import Chassis
     lap = lap_from_ocp(veh, track, res)
     v0 = float(lap.v[0]) * driver_level if not track.closed else None
@@ -186,7 +186,7 @@ def chassis_check(veh, track, res, driver_level=1.0, dynamic_tires=False):
 def log_accel_time(df, length=75.0, v_launch=1.0, v_run=15.0, v_stop=0.15):
     """75 m times of the acceleration runs in a log. A run is a stretch where the speed passes
     ``v_run``; it starts at the launch: the last stationary sample (speed <= ``v_stop``) in the
-    2 s before the car passed ``v_launch`` (after rolling up to the line) and ends ``length`` metres of the log's distance
+    2 s before the car passed ``v_launch`` (after rolling up to the line) and ends ``length`` meters of the log's distance
     channel ``s`` later. Speed channel ``v_s``. Returns a list, one time per run."""
     t, v, s = df["t"].to_numpy(), df["v_s"].to_numpy(), df["s"].to_numpy()
     out = []

@@ -1,12 +1,12 @@
 """The full-car multibody model (``car.MultibodyCar``) as smooth CasADi equations in path coordinates,
-so the minimum-lap-time optimiser can use it (roadmap F09).
+so the minimum-lap-time optimizer can use it (roadmap F09).
 
 ``car.MultibodyCar`` is the numpy, time-domain version: 6-DOF sprung body with a quaternion attitude,
 four unsprung masses on hard-point paths, spinning wheels with their gyroscopic moments, stretched-string
 tire slip, all assembled by Kane's method. This module writes the same mechanics so IPOPT can use it:
 
 * **Path coordinates.** The car's horizontal position is the lateral offset ``n`` and heading error ``xi``
-  from the centre line (as ``chassis_corner_sym``), so the equations integrate in distance s.
+  from the center line (as ``chassis_corner_sym``), so the equations integrate in distance s.
 * **Frame.** Velocities live in the heading frame H (x along the car's heading in the road plane, y left,
   z up, turning with the yaw rate r about the road normal). The sprung body's attitude in H is pitch
   theta (+ nose down) then roll phi (+ right side down), exact, with no small-angle approximation; the
@@ -19,7 +19,7 @@ tire slip, all assembled by Kane's method. This module writes the same mechanics
   product terms come from CasADi. The accelerations of the 14 speeds are algebraic variables ``z`` with
   the residual  g = sum_k Jv_k^T (m_k a_k - F_k) + Jw_k^T (I_k alpha_k + w_k x I_k w_k - T_k) - Q = 0
   (linear in z, an index-1 DAE), so the mass matrix is never inverted symbolically.
-* **No imposed load transfer.** Roll-centre jacking, anti-dive / lift / squat, unsprung inertia, the
+* **No imposed load transfer.** Roll-center jacking, anti-dive / lift / squat, unsprung inertia, the
   wheels' gyroscopic moments and spin-down inertia all come out of the equations, as in ``MultibodyCar``.
 
 Reused from the corner model (``chassis_corner_sym.CornerChassisModel``) so the models agree: mass split,
@@ -31,7 +31,7 @@ powertrain limits, brake bias and the diff split.
   the Drexler LSD between the side gears, each side gear driving its wheel through a torsional halfshaft. The
   reflected engine / gearbox inertia sits on the carrier, not on the wheels. Appends ``X_DRIVELINE``.
 
-Not modelled yet (later roadmap steps): steering system and Ackermann (F11), full linkages and compliance
+Not modeled yet (later roadmap steps): steering system and Ackermann (F11), full linkages and compliance
 (F10), flexible frame (F12), tire temperature / pressure states (F13), brake hydraulics (F14), engine speed
 and shifts (F15), CFD aero map (F18), road profile beyond a tilted plane (M07).
 """
@@ -75,7 +75,7 @@ def _attitude(phi, theta):
 
 
 class MBChassisModel:
-    """Full-car multibody chassis for the optimiser. Same interface as ``CornerChassisModel``:
+    """Full-car multibody chassis for the optimizer. Same interface as ``CornerChassisModel``:
     ``f_time``, ``f_space``, ``outputs``, ``h_path``, ``energy_rate`` (and ``*_road`` twins),
     ``static_state``, ``solve_algebraic``, ``channels``, ``notes``, ``veh``.
 
@@ -85,7 +85,7 @@ class MBChassisModel:
     nx, nu, nz = len(X_NAMES), len(U_NAMES), len(Z_NAMES)
     x_names, u_names, z_names = X_NAMES, U_NAMES, Z_NAMES
     rate_pairs = {f"trd_{c}": f"tr_{c}" for c in CORNERS}    # speed -> position, for the steady-state trim
-    ipopt_tol = 1e-5      # optimality tolerance for the optimiser: past this the lap time moves < 0.01 % (ocp.LapOCP)
+    ipopt_tol = 1e-5      # optimality tolerance for the optimizer: past this the lap time moves < 0.01 % (ocp.LapOCP)
     ocp_settle = (50, 1e-5)        # stop when the lap time moves < 0.001 % over 50 iterations (ocp.OCPOptions.settle):
                                    # on an autocross IPOPT otherwise spends hundreds of iterations polishing the duals
     ocp_expand = False             # the expanded NLP needs ~45 MB per interval (OOM on an autocross); the
@@ -132,7 +132,7 @@ class MBChassisModel:
                                  e_cg=np.array([0.0, 0.0, cm.hu - R_l0]), mu=cm.mu[i], I_w=cm.inertia[i]))
         self.notes += ["mb model: 6-DOF sprung body (exact pitch / roll, gyroscopic terms), Kane's equations "
                        "as algebraic variables",
-                       "mb model: wheel centres on hard-point paths; jacking, anti and unsprung inertia from "
+                       "mb model: wheel centers on hard-point paths; jacking, anti and unsprung inertia from "
                        "the dynamics, not formulas",
                        "mb model: aero DRS closed, no crosswind; one steer angle for both front wheels (no Ackermann)"]
         if self.friction != 1.0:
@@ -145,7 +145,7 @@ class MBChassisModel:
         road = ca.SX.sym("road", 3)
         xd, g, out = self._equations(x, u, z, k, road)
         # scale each Kane row by its own generalized mass at the static state, so the residual is an
-        # acceleration error (comparable across rows and with the optimiser's tolerances)
+        # acceleration error (comparable across rows and with the optimizer's tolerances)
         Mfun = ca.Function("M", [x, u, k, road], [ca.jacobian(g, z)])
         Mdiag = np.diag(np.asarray(Mfun(self.static_state(10.0), [0.0, 0.0, 0.0], 0.0, ROAD_FLAT)))
         self.g_scale = np.where(np.abs(Mdiag) > 1e-9, np.abs(Mdiag), 1.0)
@@ -256,7 +256,7 @@ class MBChassisModel:
             km, t = c["km"], trav[i]
             kk = c["side"] / c["half"]
             d = ca.vertcat(c["a_wc"] * t, kk * _poly(c["rc_int"], t), t)
-            s_b = ca.DM(c["p0"]) + d                         # wheel centre, body axes from the sprung CG
+            s_b = ca.DM(c["p0"]) + d                         # wheel center, body axes from the sprung CG
             P_wc = P_cg + R @ s_b
             V_wc = point_velocity(P_wc)
             dz = cm.S.R0 - P_wc[2] / up_bz
@@ -309,10 +309,10 @@ class MBChassisModel:
         for i, c in enumerate(self.geo):
             km = c["km"]
             t, s_b, P_wc, V_wc, dz_s = geo[i]
-            # unsprung mass (point mass at the configured unsprung CG height, moving with the wheel centre)
+            # unsprung mass (point mass at the configured unsprung CG height, moving with the wheel center)
             P_u = P_wc + R @ ca.DM(c["e_cg"])
             add_mass(c["mu"], point_velocity(P_u), c["mu"] * g_H)
-            # wheel spin (inertia only), with the upright's pitch per metre of travel (anti geometry)
+            # wheel spin (inertia only), with the upright's pitch per meter of travel (anti geometry)
             toe = km.toe(t) - km.toe0
             st = (delta if c["front"] else 0.0) - c["side"] * toe * (math.pi / 180.0)
             cs, ss = ca.cos(st), ca.sin(st)

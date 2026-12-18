@@ -2,7 +2,7 @@
 click a legend entry to hide it). Every function takes an ``mb_study.MBResult`` and an optional
 distance ``s_mark`` [m] that is marked on the figure (the panel's distance slider).
 
-    track_map(r)        racing line on the track, coloured by speed, with the centre line and the edges
+    track_map(r)        racing line on the track, colored by speed, with the center line and the edges
     speed(r, others)    speed vs distance: optimal lap, quasi-steady, logged run, replay, other runs
     inputs(r)           steer, drive and brake
     gg(r)               g-g diagram of the optimal lap against the quasi-steady one
@@ -61,15 +61,15 @@ def track_map(r, s_mark=None, height=520):
     fig = go.Figure()
     tx, ty = np.asarray(tr.x), np.asarray(tr.y)
     hd = np.unwrap(np.arctan2(np.gradient(ty), np.gradient(tx)))
-    hw = 0.05 if r.settings.centre_line else (min(r.settings.half_width, 1.5) if r.event == "skidpad" else r.settings.half_width)
-    own = getattr(tr, "has_boundaries", False) and not r.settings.centre_line     # the track's own edges
+    hw = 0.05 if r.settings.center_line else (min(r.settings.half_width, 1.5) if r.event == "skidpad" else r.settings.half_width)
+    own = getattr(tr, "has_boundaries", False) and not r.settings.center_line     # the track's own edges
     for sign in (1, -1):
         hw_s = (tr.w_left if sign == 1 else tr.w_right) if own else hw
         fig.add_trace(go.Scatter(x=tx - sign * hw_s * np.sin(hd), y=ty + sign * hw_s * np.cos(hd), mode="lines",
                                  line=dict(color="#c9c8c3", width=1), hoverinfo="skip", showlegend=sign == 1,
                                  name="track edge"))
     fig.add_trace(go.Scatter(x=tx, y=ty, mode="lines", line=dict(color="#c9c8c3", width=1, dash="dash"),
-                             name="centre line", hoverinfo="skip"))
+                             name="center line", hoverinfo="skip"))
     x, y = racing_line(tr, s, df["n"].to_numpy())
     kmh = 3.6 * df["speed"].to_numpy()
     fig.add_trace(go.Scatter(x=x, y=y, mode="markers+lines", name="optimal line",
@@ -250,7 +250,7 @@ def state_at(r, s_mark) -> pd.DataFrame:
     i = int(np.argmin(np.abs(df["s"].to_numpy() - s_mark)))
     row = df.iloc[i]
     car = {"distance [m]": row["s"], "time [s]": row["t"], "speed [km/h]": 3.6 * row["speed"],
-           "offset from centre [m]": row["n"], "steer [deg]": np.degrees(row["delta"]),
+           "offset from center [m]": row["n"], "steer [deg]": np.degrees(row["delta"]),
            "roll [deg]": np.degrees(row["phi"]), "pitch [deg]": np.degrees(row["theta"]),
            "body slip [deg]": np.degrees(np.arctan2(row["v"], row["u"])), "yaw rate [deg/s]": np.degrees(row["r"])}
     if "T_drive" in df:
@@ -278,7 +278,7 @@ def sweep_plot(df: pd.DataFrame, label="value"):
     if "quasi-steady [s]" in df:
         fig.add_trace(go.Scatter(x=x, y=df["quasi-steady [s]"], mode="lines+markers", name="quasi-steady",
                                  line=dict(color=C_QSS, dash="dot")))
-    fig.update_layout(**{**LAYOUT, "hovermode": "closest"}, title="sweep (marker colour = grade: green A, amber B, orange C, red F)",
+    fig.update_layout(**{**LAYOUT, "hovermode": "closest"}, title="sweep (marker color = grade: green A, amber B, orange C, red F)",
                       xaxis_title=label, yaxis_title="lap time [s]")
     return fig
 

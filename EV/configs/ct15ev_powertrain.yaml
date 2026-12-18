@@ -1,0 +1,12 @@
+# =====================================================================
+#  CT-15 EV powertrain - OVERLAY on the CT-17 EV (ct17ev_powertrain.yaml, itself PLACEHOLDER values).
+#  From "A0-CT15EV Full Car Model.SLDASM": EMRAX motor (A332-01-15EV Custom Emrax Shaft), 11T motor sprocket
+#  (64 mm OD). The driven sprocket is not in the model (only a hidden "Old Sprocket Adapter"): CT-17 EV value.
+# =====================================================================
+name: CT15EV_powertrain
+base: ct17ev_powertrain.yaml
+confirmed: [drivetrain.front_sprocket]
+motor:
+  name: EMRAX (model not named in the CAD)   # torque/speed below stay the CT-17 EV placeholders
+drivetrain:
+  front_sprocket: 11                # CAD15: 11T Sprocket on the motor shaft

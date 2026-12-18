@@ -15,11 +15,11 @@ How (built for logs whose GPS has gaps: the 2026 endurance logs hold a fix for o
      45 m/s, in one local frame;
   2. laps from an automatic start/finish gate (fsae_vd.processing.auto_gate_laps); each fix inside a lap gets a
      lap phase (time into the lap / lap time) - the laps fill one another's GPS gaps;
-  3. a first centre line: the median fix in each phase bin, a closed smoothing spline through it;
+  3. a first center line: the median fix in each phase bin, a closed smoothing spline through it;
   4. refined: every running fix of every log (out / in laps and logs without a full lap too) near the line is
      projected onto it, and each station of the line is moved by the median lateral offset of the fixes in its
-     SEG metres (interpolated between); five passes, the capture radius shrinking from 30 to 8 m;
-  5. where no log has a fix for more than GAP_WARN metres the line is a straight chord there: reported, so a
+     SEG meters (interpolated between); five passes, the capture radius shrinking from 30 to 8 m;
+  5. where no log has a fix for more than GAP_WARN meters the line is a straight chord there: reported, so a
      course with big holes is not taken for the real thing.
 The width is the rules' minimum endurance corridor (4.5 m) unless --width is given: GPS alone does not see cones.
 """

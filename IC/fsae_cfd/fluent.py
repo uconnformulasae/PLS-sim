@@ -24,7 +24,7 @@ from .post import derived
 class FluentFrame:
     axes: tuple = ("x", "y", "z")          # car-axis name of Fluent's +x, +y, +z, with sign, e.g. ("-x", "-y", "z")
     origin: tuple = (0.0, 0.0, 0.0)        # Fluent coordinates (in Fluent units) of the front-axle ground point
-    scale: float = 1.0                     # Fluent length unit in metres (0.001 for mm)
+    scale: float = 1.0                     # Fluent length unit in meters (0.001 for mm)
 
     def _matrix(self):
         Mx = np.zeros((3, 3))
@@ -96,7 +96,7 @@ def load_fluent_points(path, frame: FluentFrame | None = None, rho=None, speed=N
 
 
 def compare_fields(res, fluent_df):
-    """Differences local - Fluent at Fluent's points, normalised by the airspeed / q."""
+    """Differences local - Fluent at Fluent's points, normalized by the airspeed / q."""
     P = fluent_df[["x", "y", "z"]].to_numpy()
     loc = sample(res, P)
     V = res.meta["airspeed"]

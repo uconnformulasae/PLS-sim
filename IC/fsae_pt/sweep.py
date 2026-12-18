@@ -6,7 +6,7 @@
 * ``diff_study``       Drexler preload x ramp angle, and open / spool / ideal references
 * ``grid2``            any two powertrain (or suspension) settings -> heat map
 * ``sensitivity``      tornado: lap time / points change for a step in each setting
-* ``optimise_setup``   exhaustive search over the car's discrete adjustments
+* ``optimize_setup``   exhaustive search over the car's discrete adjustments
 
 A 'setting' is a dotted path, prefixed ``pt.`` for the powertrain config or
 ``vd.`` for the vehicle-dynamics config, e.g. ``pt.final_drive.rear_sprocket``,
@@ -156,7 +156,7 @@ def sensitivity(cfg, pt, tracks, steps: dict, events=EVENTS):
     return b, pd.DataFrame(rows)
 
 
-def optimise_setup(cfg, pt, tracks, space: dict, events=EVENTS, objective="pts_total"):
+def optimize_setup(cfg, pt, tracks, space: dict, events=EVENTS, objective="pts_total"):
     """Exhaustive search over discrete adjustments. space = {path: [values]}.
     Ranks by total points if Tmin values are set, otherwise by summed event time."""
     df = study(cfg, pt, space, tracks, events)

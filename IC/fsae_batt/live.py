@@ -367,7 +367,7 @@ def run_dashboard(cfg, source, record=None, window=60.0, interval_ms=200, method
     ax_t = fig.add_subplot(gs[2, 2])
     ax_txt = fig.add_subplot(gs[3, :])
     ax_txt.axis("off")
-    li_m, = ax_i.plot([], [], color=pb.GREY, lw=1.0, label="measured")
+    li_m, = ax_i.plot([], [], color=pb.GRAY, lw=1.0, label="measured")
     li_e, = ax_i.plot([], [], color=pb.CAT[0], lw=1.6, label="offset-corrected")
     ax_i.set(title="Pack current", ylabel="A")
     ax_i.legend(loc="upper left", ncol=2)

@@ -1,6 +1,6 @@
 """Triangle mesh -> signed distance on the solver grid (negative inside).
 
-Sign:     parity of crossings along vertical rays through every (x, y) column of cell centres
+Sign:     parity of crossings along vertical rays through every (x, y) column of cell centers
           (needs a closed mesh; rays are offset by a tiny irrational fraction of a cell so
           they never pass exactly through an edge or vertex).
 Distance: exact point-triangle distance for cells within ``band`` of a triangle; further

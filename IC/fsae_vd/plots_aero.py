@@ -1,7 +1,7 @@
 """Aerodynamics figures. Every function returns a matplotlib Figure.
 
-Same visual system as fsae_pt.plots_pt: categorical colours in fixed order, one-hue ramps for
-magnitudes, red/blue diverging with a grey midpoint for signed quantities, one y-scale per axes.
+Same visual system as fsae_pt.plots_pt: categorical colors in fixed order, one-hue ramps for
+magnitudes, red/blue diverging with a gray midpoint for signed quantities, one y-scale per axes.
 """
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ def components(veh, v=20.0):
     ax[1].set(xticks=x, xticklabels=[_label(n) for n in names], ylabel="drag [N]", title="Drag")
     for i, f in enumerate(D):
         ax[1].annotate(f"{f:.0f} N\nCdA {f / q:.2f}", (i, f), ha="center", va="bottom", fontsize=8, color=INK)
-    # side view: centres of pressure
+    # side view: centers of pressure
     L = veh.L
     ax[2].plot([0, -L], [veh.cfg.tires.tire_radius] * 2, "o", color=INK2, ms=14, mfc="none", label="axles")
     ax[2].plot([-veh.a], [veh.h], "x", color=INK, ms=10, mew=2, label="CG")
@@ -60,7 +60,7 @@ def components(veh, v=20.0):
         ax[2].annotate("", (c.x, c.z - np.sign(f) * 0.12), (c.x, c.z), arrowprops=dict(arrowstyle="->", color=INK2))
     bal = float(d["balance"][0])
     ax[2].axvline(-L * (1 - bal), color=CAT[7], lw=1.5, ls="--", label=f"downforce CoP ({bal:.1%} front)")
-    ax[2].set(xlabel="x from front axle [m] (+ forward)", ylabel="height [m]", title="Centres of pressure (side view)",
+    ax[2].set(xlabel="x from front axle [m] (+ forward)", ylabel="height [m]", title="Centers of pressure (side view)",
               ylim=(-0.2, 1.2))
     ax[2].legend(fontsize=8, loc="upper left")
     fig.tight_layout()
@@ -195,7 +195,7 @@ def speed_sweep(veh):
     ax[0, 1].set(xlabel="speed [mph]", ylabel="coefficient (A = %.3f m^2)" % area,
                  title="CL, CD at the aero-loaded ride height")
     ax[0, 1].legend(fontsize=8)
-    ax[1, 0].plot(mph, st["aero_balance"], color=CAT[2], label="downforce centre of pressure")
+    ax[1, 0].plot(mph, st["aero_balance"], color=CAT[2], label="downforce center of pressure")
     ax[1, 0].plot(mph, st["aero_front"] / st["downforce"], color=CAT[6], ls="--",
                   label="front-axle share incl. drag moment")
     ax[1, 0].axhline(veh.ff, color=INK2, lw=1, ls=":", label=f"static weight {veh.ff:.0%} front")
@@ -259,7 +259,7 @@ def event_traces(veh, lap, title=None):
         ax[4].plot(s, ch.rear_wing_yaw_deg, color=COMP_COL["rear_wing"], label="rear wing")
         ax[4].set(ylabel="local flow angle [deg]")
         ax[4].legend(fontsize=8, ncol=2, loc="upper left")
-        ax[5].plot(s, ch.fw_clear_mm, color=CAT[0], label="front wing centre")
+        ax[5].plot(s, ch.fw_clear_mm, color=CAT[0], label="front wing center")
         ax[5].plot(s, ch.fw_clear_min_mm, color=CAT[7], lw=1.2, label="lowest tip (with roll)")
         ax[5].set(ylabel="clearance [mm]")
         ax[5].legend(fontsize=8, ncol=2, loc="upper left")
@@ -269,7 +269,7 @@ def event_traces(veh, lap, title=None):
 
 
 def track_maps(veh, lap, title=None):
-    """Track coloured by total downforce, downforce balance and front-wing flow angle."""
+    """Track colored by total downforce, downforce balance and front-wing flow angle."""
     from .aero_study import lap_channels
     tr = lap.track
     if tr.x is None:

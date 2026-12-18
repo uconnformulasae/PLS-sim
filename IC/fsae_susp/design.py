@@ -13,7 +13,7 @@ A design starts as a copy of the CT17 OptimumK hard-point exports and is changed
     D.save("stiffer_front")                               # designs/suspension/stiffer_front/
 
 Axes are OptimumK's: x forward from the front axle, y to the LEFT, z up from the ground. Only the
-left corner is stored; the right is its mirror image. A plain number is millimetres, as in OptimumK;
+left corner is stored; the right is its mirror image. A plain number is millimeters, as in OptimumK;
 a string carries its unit ("0.25 in", "6 mm").
 
 Saved designs keep the hard points as OptimumK-format .csv files (front.csv, rear.csv), so they open
@@ -75,19 +75,19 @@ MEMBERS = ("lower_arm", "upper_arm", "tie_rod", "rod")
 # Handbook room-temperature values. yield = 0.2 % proof strength. The carbon tube is a placeholder:
 # a tube's stiffness and strength depend on its layup - put the supplier's numbers in with add_material().
 MATERIALS = {
-    "4130 steel": {"E": 205e9, "density": 7850.0, "yield": 435e6, "note": "normalised 4130 (63 ksi)"},
+    "4130 steel": {"E": 205e9, "density": 7850.0, "yield": 435e6, "note": "normalized 4130 (63 ksi)"},
     "1020 steel": {"E": 200e9, "density": 7870.0, "yield": 305e6, "note": "FSAE rules baseline steel"},
-    "6061-T6 aluminium": {"E": 68.9e9, "density": 2700.0, "yield": 276e6, "note": ""},
-    "7075-T6 aluminium": {"E": 71.7e9, "density": 2810.0, "yield": 503e6, "note": ""},
+    "6061-T6 aluminum": {"E": 68.9e9, "density": 2700.0, "yield": 276e6, "note": ""},
+    "7075-T6 aluminum": {"E": 71.7e9, "density": 2810.0, "yield": 503e6, "note": ""},
     "Ti-6Al-4V": {"E": 113.8e9, "density": 4430.0, "yield": 880e6, "note": "grade 5, annealed"},
     "carbon tube (placeholder)": {"E": 100e9, "density": 1600.0, "yield": 600e6,
                                   "note": "ASSUMED: replace with the supplier's axial modulus and strength"},
-    # Carbon fibre / epoxy tubes for links (axial load): axial modulus and a design allowable (compressive strength,
-    # the weaker side). Typical values for 55-60 % fibre volume - put in your supplier's datasheet.
+    # Carbon fiber / epoxy tubes for links (axial load): axial modulus and a design allowable (compressive strength,
+    # the weaker side). Typical values for 55-60 % fiber volume - put in your supplier's datasheet.
     "CF tube, 2x2 twill roll-wrapped": {"E": 55e9, "density": 1550.0, "yield": 420e6, "note": "0/90 fabric, typical"},
     "CF tube, plain weave roll-wrapped": {"E": 52e9, "density": 1550.0, "yield": 400e6, "note": "0/90 fabric, typical"},
     "CF tube, twill + UD T700": {"E": 85e9, "density": 1560.0, "yield": 600e6, "note": "UD core, twill skins, typical"},
-    "CF tube, pultruded UD T700": {"E": 125e9, "density": 1580.0, "yield": 800e6, "note": "all fibre along the tube, typical"},
+    "CF tube, pultruded UD T700": {"E": 125e9, "density": 1580.0, "yield": 800e6, "note": "all fiber along the tube, typical"},
     "CF tube, high-modulus UD M40J": {"E": 170e9, "density": 1620.0, "yield": 550e6, "note": "stiff, lower compressive strength"},
 }
 # A-arm and tie-rod tube sizes are not recorded anywhere in the car config: these are placeholders so
@@ -111,7 +111,7 @@ def add_material(name, E, density, yield_strength, note=""):
 
 
 def length(v):
-    """A length in metres: a plain number is millimetres, a string carries its unit."""
+    """A length in meters: a plain number is millimeters, a string carries its unit."""
     if isinstance(v, str):
         return float(parse_quantity(v))
     return float(v) * 1e-3
@@ -142,7 +142,7 @@ def tube_inertia(od, wall):
 class AxleDesign:
     which: str                               # 'front' or 'rear'
     template: str                            # OptimumK file whose layout is used when writing
-    points: dict                             # name -> np.array([x, y, z]) in metres, left corner
+    points: dict                             # name -> np.array([x, y, z]) in meters, left corner
     wheel: dict                              # half_track, x_offset, camber_deg, toe_deg, tire_diameter, ...
     rod_type: str = "pull"                   # 'pull' or 'push'
     rod_attach: str = "upright"              # what the rod's outboard end is bolted to: 'upright', 'lower' or 'upper' (A-arm)
@@ -600,7 +600,7 @@ class SuspensionDesign:
             out[which] = {"links_kg": links, "d_links_kg": d_links, "d_upright_kg": ax.upright_mass_change,
                           "d_unsprung_kg": UNSPRUNG_SHARE * d_links + ax.upright_mass_change,
                           "d_corner_kg": d_links + ax.upright_mass_change, "links_height_m": z,
-                          "wheel_centre_height_m": ax.wheel["tire_diameter"] / 2}
+                          "wheel_center_height_m": ax.wheel["tire_diameter"] / 2}
         return out
 
     # ------------------------------------------------------------------ everything else on the car
@@ -637,7 +637,7 @@ class SuspensionDesign:
         dm = {w: 2 * mc[w]["d_corner_kg"] for w in mc}
         if any(abs(v) > 1e-9 for v in dm.values()):
             m1 = m0 + dm["front"] + dm["rear"]
-            mz = sum(2 * (mc[w]["d_links_kg"] * mc[w]["links_height_m"] + mc[w]["d_upright_kg"] * mc[w]["wheel_centre_height_m"])
+            mz = sum(2 * (mc[w]["d_links_kg"] * mc[w]["links_height_m"] + mc[w]["d_upright_kg"] * mc[w]["wheel_center_height_m"])
                      for w in mc)
             c.mass.mass_no_driver += dm["front"] + dm["rear"]
             c.mass.front_weight_fraction = (m0 * ff0 + dm["front"]) / m1

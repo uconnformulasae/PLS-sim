@@ -61,7 +61,7 @@ def seconds(p: dict) -> float:
 
 
 def apply(times: dict, penalties: list, tmin: dict, other_points: dict | None = None) -> dict:
-    """Penalised times and points.
+    """Penalized times and points.
 
     times         raw time per event (s), as the sim or the timing sheet gives them
     penalties     list of penalty dicts (see the module docstring)
@@ -104,11 +104,11 @@ def apply(times: dict, penalties: list, tmin: dict, other_points: dict | None = 
     return {"times": out_t, "points": pts, "added_s": added, "deducted": deducted, "dnf": sorted(dnf), "total": total}
 
 
-def penalise(res, cfg, penalties: list) -> dict:
+def penalize(res, cfg, penalties: list) -> dict:
     """``apply`` on a sim result (run_events / run_events_pt / run_events_ev) with the car's own Tmin.
 
         res = run_events_pt(cfg, pt)
-        penalise(res, cfg, [{"event": "autocross", "kind": "cone", "count": 1}])
+        penalize(res, cfg, [{"event": "autocross", "kind": "cone", "count": 1}])
     """
     ev = cfg.events
     tmin = {e: getattr(ev, f"tmin_{'accel' if e == 'acceleration' else e}", None) for e in EVENTS}

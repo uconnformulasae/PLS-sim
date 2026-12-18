@@ -1,16 +1,16 @@
 """3-D suspension kinematics from OptimumK hardpoint exports (CT17 front and rear).
 
 Coordinate system of the export (team note): mm, origin on the ground under the
-centre of the front axle, x forward, y to the LEFT, z up. Only the left corner
+center of the front axle, x forward, y to the LEFT, z up. Only the left corner
 is solved; the right is its mirror image.
 
 For any wheel travel (and any pull-rod / tie-rod length adjustment) the solver
 finds the pose of the upright from three constraints:
-    |UBJ - LBJ| = constant,   |tie rod| = its length,   wheel-centre height = target
+    |UBJ - LBJ| = constant,   |tie rod| = its length,   wheel-center height = target
 with the lower and upper arms rotating about their chassis axes. From the pose it
 computes camber, toe, caster, KPI, scrub radius, mechanical trail, track change,
-the front- and side-view instant centres (intersection of the arm planes), the
-roll-centre height, anti-dive / anti-lift / anti-squat, the rocker angle (pull-rod
+the front- and side-view instant centers (intersection of the arm planes), the
+roll-center height, anti-dive / anti-lift / anti-squat, the rocker angle (pull-rod
 length is fixed), damper length (-> motion ratio), pull-rod angle and the ARB
 drop-link / blade rotation (-> ARB roll stiffness from geometry).
 """
@@ -29,7 +29,7 @@ MM = 1e-3
 # ------------------------------------------------------------------ parsing
 def load_optimumk_csv(path):
     """Parse an OptimumK suspension export (.csv). Returns dict with
-    'points' (left side, metres), 'wheel' (SI / deg), 'attach', 'name', 'meta'."""
+    'points' (left side, meters), 'wheel' (SI / deg), 'attach', 'name', 'meta'."""
     with open(path, newline="", encoding="utf-8-sig", errors="replace") as fh:
         rows = list(csv.reader(fh))
     pts, wheel, attach, meta = {}, {}, {}, {}
@@ -77,8 +77,8 @@ def _rot(axis, ang):
     return np.eye(3) + np.sin(ang) * K + (1 - np.cos(ang)) * K @ K
 
 
-def _rot_about_point(p, centre, axis, ang):
-    return centre + _rot(axis, ang) @ (p - centre)
+def _rot_about_point(p, center, axis, ang):
+    return center + _rot(axis, ang) @ (p - center)
 
 
 def _align(a, b):
@@ -189,7 +189,7 @@ class Corner:
         return pts, dirs
 
     def solve(self, travel=0.0, d_tie=0.0, d_rod=0.0, guess=None):
-        """Pose for wheel-centre vertical travel [m] (+ bump), tie-rod length change and
+        """Pose for wheel-center vertical travel [m] (+ bump), tie-rod length change and
         pull-rod length change [m]."""
         P = self.P
         tie_len = self.tie_len0 + d_tie
@@ -270,7 +270,7 @@ class Corner:
         p, d = self.instant_axis(pose)
         return _line_plane(p, d, np.array([0, 1.0, 0]), pose.cp)
 
-    def roll_centre_height(self, pose):
+    def roll_center_height(self, pose):
         """Front-view RC for symmetric (heave) motion: line contact patch -> IC meets y = 0."""
         ic = self.front_view_ic(pose)
         cp = pose.cp
@@ -298,7 +298,7 @@ class AxleKinematics:
         return np.interp(z, self.travel, getattr(self, key))
 
 
-def analyse_corner(c: Corner, travel=np.linspace(-0.03, 0.03, 25), h_cg=None, wheelbase=None,
+def analyze_corner(c: Corner, travel=np.linspace(-0.03, 0.03, 25), h_cg=None, wheelbase=None,
                    front_brake=None, d_rod=0.0, d_tie=0.0):
     """Sweep travel and return AxleKinematics plus a static summary."""
     poses, guess = [], None
@@ -313,12 +313,12 @@ def analyse_corner(c: Corner, travel=np.linspace(-0.03, 0.03, 25), h_cg=None, wh
             res[i] = p
     cam = np.array([c.angles(p)["camber_deg"] for p in res])
     toe = np.array([c.angles(p)["toe_deg"] for p in res])
-    rc = np.array([c.roll_centre_height(p)[0] for p in res])
+    rc = np.array([c.roll_center_height(p)[0] for p in res])
     dl = np.array([p.damper_len for p in res])
     bl = np.array([p.blade_angle for p in res]) if c.has_arb else None
     p0 = c.solve(0.0, d_tie, d_rod)
     a0 = c.angles(p0)
-    rc0, ic0 = c.roll_centre_height(p0)
+    rc0, ic0 = c.roll_center_height(p0)
     sv = c.side_view_ic(p0)
     # motion ratios (central differences)
     h = 1e-4
@@ -347,7 +347,7 @@ def analyse_corner(c: Corner, travel=np.linspace(-0.03, 0.03, 25), h_cg=None, wh
                 summary["anti_dive"] = tan_dive * front_brake / k
         else:
             tan_lift = sv[2] / (sv[0] - p0.cp[0])                 # outboard brakes: from the contact patch
-            tan_squat = (sv[2] - p0.wc[2]) / (sv[0] - p0.wc[0])   # inboard drive: from the wheel centre
+            tan_squat = (sv[2] - p0.wc[2]) / (sv[0] - p0.wc[0])   # inboard drive: from the wheel center
             if front_brake:
                 summary["anti_lift"] = tan_lift * (1 - front_brake) / k
             summary["anti_squat"] = tan_squat / k
@@ -355,9 +355,9 @@ def analyse_corner(c: Corner, travel=np.linspace(-0.03, 0.03, 25), h_cg=None, wh
 
 
 def ride_height_per_rod_length(c: Corner, d_rod=1e-3):
-    """Change of wheel-centre height relative to the body when the pull rod is
+    """Change of wheel-center height relative to the body when the pull rod is
     lengthened by d_rod at constant damper length (same spring load).
-    Returns body-height change per metre of rod (+ = body rises)."""
+    Returns body-height change per meter of rod (+ = body rises)."""
     L0 = c.solve(0.0).damper_len
     f = lambda z: c.solve(z, 0.0, d_rod).damper_len - L0
     z = optimize.brentq(f, -0.05, 0.05)

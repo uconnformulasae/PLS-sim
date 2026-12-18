@@ -3,7 +3,7 @@
 The car is split into three aerodynamic components (front wing, rear wing,
 body = chassis + sidepods + wheels + driver + radiator). Each has a downforce
 and drag at the reference attitude (the binder's 3D CFD split, scaled to the
-coast-down measurement), a centre of pressure (x, z) and a span. At any
+coast-down measurement), a center of pressure (x, z) and a span. At any
 operating point the model takes the chassis attitude from the suspension model
 
     zf, zr   body drop at the front / rear axle (+ = lower), so heave and pitch
@@ -44,7 +44,7 @@ model's (the yaw run gains downforce, which is likely grid noise on a 32 mm mesh
 The front/rear axle split includes the drag moment:
     F_front = (sum F_i (x_i + L) - sum D_i z_i) / L,   x_i from the front axle.
 
-Everything is vectorised; ``AeroModel.evaluate`` is called inside the
+Everything is vectorized; ``AeroModel.evaluate`` is called inside the
 vehicle state's fixed-point loop (aero <-> ride height <-> slip angle).
 """
 from __future__ import annotations
@@ -76,7 +76,7 @@ class Component:
     name: str
     ClA: float                 # downforce coefficient x area at the reference attitude [m^2] (+ = down)
     CdA: float                 # [m^2]
-    x: float | None            # centre of pressure, from the front axle, + forward [m]
+    x: float | None            # center of pressure, from the front axle, + forward [m]
     z: float                   # height of the drag / side-force line of action [m]
     span: float                # [m]
     chord: float | None = None              # main-element chord (ground effect) [m]
@@ -130,7 +130,7 @@ class AeroModel:
         self.dz0_front = 0.0                # static drop from the aero reference ride height [m] (+ = lower), added to heave
         self.dz0_rear = 0.0
         self.att = {}                       # attitude map: {component: (k_h, k_p) of ClA, CdA and the front-axle share of
-                                            # the component's load (its centre of pressure moving), [m^2/m, m^2/rad]
+                                            # the component's load (its center of pressure moving), [m^2/m, m^2/rad]
         self.att_lim = (0.0, 0.0)           # held beyond: largest |local drop| [m] and |pitch| [rad] of the CFD runs
 
     # ------------------------------------------------------------------ construction
@@ -163,7 +163,7 @@ class AeroModel:
             for c in comps:
                 c.ClA = c.cfd_lift / tl * tgt_l
                 c.CdA = c.cfd_drag / td * tgt_d
-        # centre of pressure: solve the one unknown x (normally the body) from the measured balance
+        # center of pressure: solve the one unknown x (normally the body) from the measured balance
         unk = [c for c in comps if c.x is None]
         ks = [c for c in comps if c.k_lift != 1.0 or c.k_drag != 1.0]
         if len(unk) > 1:
@@ -182,18 +182,18 @@ class AeroModel:
             if abs(c0.ClA) < 1e-9:
                 raise MissingDataError(f"aero: cannot place {c0.name} (zero downforce)")
             if A.calib_front_fraction is not None:
-                # centre of pressure of the downforce alone
+                # center of pressure of the downforce alone
                 c0.x = (A.calib_front_fraction * tot * L - known) / c0.ClA - L
-                m.notes.append(f"aero: {c0.name} centre of pressure solved at x = {c0.x:+.3f} m from the front axle "
+                m.notes.append(f"aero: {c0.name} center of pressure solved at x = {c0.x:+.3f} m from the front axle "
                                f"to give {A.calib_front_fraction:.1%} front balance")
             else:
                 # measured axle loads: drag at height z moves D z / L from the front axle to the rear,
                 # so the downforce has to sit further forward than the measured split
                 drag_moment = sum(c.CdA * c.z for c in comps)
                 c0.x = (share * tot * L + drag_moment - known) / c0.ClA - L
-                m.notes.append(f"aero: {c0.name} centre of pressure solved at x = {c0.x:+.3f} m from the front axle "
+                m.notes.append(f"aero: {c0.name} center of pressure solved at x = {c0.x:+.3f} m from the front axle "
                                f"to give {share:.1%} of the aero load on the front axle (drag transfer included; "
-                               f"downforce centre of pressure {(share * tot * L + drag_moment) / (tot * L):.1%})")
+                               f"downforce center of pressure {(share * tot * L + drag_moment) / (tot * L):.1%})")
         if getattr(A, "attitude_map", None):
             m.fit_attitude_map(A.attitude_map)
         # design changes from the calibrated car (after the balance solve, so the body stays where the measurement put it)
@@ -325,9 +325,9 @@ class AeroModel:
         """Forces at speed v [m/s] and chassis attitude (turn-relative signs, arrays broadcast).
 
         Returns dict: F_front, F_rear (axle loads incl. drag moment), D, F (total downforce),
-        Fy (side force, + toward the turn centre), Mz (+ yaws into the turn), Mx (+ loads the
-        outside wheels, about the centreline at the ground), Fy_z (sum Fy_i z_i), balance
-        (downforce centre of pressure, front fraction), comps (per component, if detail)."""
+        Fy (side force, + toward the turn center), Mz (+ yaws into the turn), Mx (+ loads the
+        outside wheels, about the centerline at the ground), Fy_z (sum Fy_i z_i), balance
+        (downforce center of pressure, front fraction), comps (per component, if detail)."""
         v = np.asarray(v, float)
         shape = np.broadcast(v, zf, zr, phi, beta, kappa, drs).shape
         v, zf, zr, phi, beta, kappa, drs = (np.broadcast_to(np.asarray(x), shape) for x in
@@ -400,7 +400,7 @@ class AeroModel:
                "q": q, "pitch_deg": np.degrees(pitch),
                "M_cg": Mfront - Ftot * (L - a),                 # downforce pitching moment about the CG (+ nose down)
                "Dz": Dz if not self.constant else D * 0.0,      # sum D_i z_i (drag moment about the ground)
-               "cop_y": Mx / np.where(np.abs(Ftot) > 1e-6, Ftot, np.nan),   # lateral centre of pressure of the downforce, + outside [m]
+               "cop_y": Mx / np.where(np.abs(Ftot) > 1e-6, Ftot, np.nan),   # lateral center of pressure of the downforce, + outside [m]
                "map_held": ((np.abs(zf) > self.att_lim[0]) | (np.abs(zr) > self.att_lim[0]) | (np.abs(pitch) > self.att_lim[1])) if self.att else np.zeros(shape, bool)}
         if detail:
             out["comps"] = per
@@ -427,7 +427,7 @@ class AeroModel:
 def estimate_inertias(cfg: CarConfig, aero: AeroModel | None = None):
     """(Izz, Ixx_sprung, Iyy_sprung) [kg m^2]: configured values, otherwise estimated from the
     mass and wheelbase/track (radius of gyration 0.38 L in yaw, 0.30 x average track in roll),
-    plus the wings as point masses at their centres of pressure. Returns (I, notes)."""
+    plus the wings as point masses at their centers of pressure. Returns (I, notes)."""
     m = cfg.mass.total
     L = cfg.geometry.wheelbase
     t = 0.5 * (cfg.geometry.track_front + cfg.geometry.track_rear)

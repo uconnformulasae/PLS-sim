@@ -172,7 +172,7 @@ VARIANTS = [
     ("02_suspension_geometry_a_arms", "suspension_geometry", "Suspension geometry: A-arms, hard points, upright",
      """Change the A-arms and the upright in several distinct ways and see which is best: move any hard point (frame
 pickups, ball joints, tie rod, rod, rocker, bar) by dx / dy / dz in mm, raise or widen a whole arm's frame pickups, open
-or close an arm's included angle, set kingpin inclination, caster, camber, toe and half track. Roll centre, camber gain,
+or close an arm's included angle, set kingpin inclination, caster, camber, toe and half track. Roll center, camber gain,
 bump steer, anti-dive / squat and the motion ratio are re-solved from the linkage for every variant.
 
 Axes: **x forward** from the front axle, **y outboard** (left corner; the right is its mirror), **z up**. Numbers in mm.""",
@@ -186,7 +186,7 @@ VARIANTS = [
     FC.Variant("front KPI 12 deg, caster 6 deg", {"susp.front.kpi": 12, "susp.front.caster": 6}),
 ]''',
      ("susp.front.lower_arm_inboard.dz", "[-15, -10, -5, 0, 5, 10]",
-      "Here: both front lower-arm frame pickups moved up / down together, which moves the front roll centre."),
+      "Here: both front lower-arm frame pickups moved up / down together, which moves the front roll center."),
      ("susp.front.lower_arm_inboard.dz", "[-10, -5, 0, 5]", "susp.front.upper_arm_inboard.dz", "[-5, 0, 5, 10]",
       "dynamic events total [pts]")),
     ("03_rods_rockers", "rods_rockers", "Pull / push rods and rockers",
@@ -230,7 +230,7 @@ VARIANTS = [
                                               "susp.rear.member.lower_arm.wall": 0.889, "susp.rear.member.upper_arm.wall": 0.889}),
     FC.Variant("A-arms 0.049 in wall",       {"susp.front.member.lower_arm.wall": 1.245, "susp.front.member.upper_arm.wall": 1.245,
                                               "susp.rear.member.lower_arm.wall": 1.245, "susp.rear.member.upper_arm.wall": 1.245}),
-    FC.Variant("A-arms 7075 aluminium",      {f"susp.{a}.member.{m}.material": "7075-T6 aluminium" for a in ("front", "rear")
+    FC.Variant("A-arms 7075 aluminum",      {f"susp.{a}.member.{m}.material": "7075-T6 aluminum" for a in ("front", "rear")
                                               for m in ("lower_arm", "upper_arm")}),
     FC.Variant("uprights 0.3 kg lighter",    {"susp.front.upright_mass_change": -0.3, "susp.rear.upright_mass_change": -0.3}),
 ]''',
@@ -484,7 +484,7 @@ different A-arm layouts, four spring sets or five aero packages, side by side ag
 | `00_all_subsystems` | every value below in one panel, to mix changes across subsystems; additivity check | all of them |
 """ + "".join(f"| `{s[0]}` | {s[2]} | " + {
     "mass_cg": "mass, CG, handling numbers, roll over the lap",
-    "suspension_geometry": "roll centre, camber gain, bump steer, KPI, caster, scrub, trail, anti, motion ratio; curves over travel; drawing of the best vs as built; link loads; checks",
+    "suspension_geometry": "roll center, camber gain, bump steer, KPI, caster, scrub, trail, anti, motion ratio; curves over travel; drawing of the best vs as built; link loads; checks",
     "rods_rockers": "motion ratio and wheel rate over travel, damper travel, rod / damper forces; checks",
     "springs_dampers_arb": "wheel / ride rates, ride frequency, roll stiffness and split, roll gradient, understeer gradient",
     "members": "link and unsprung masses, peak link forces, checks",
@@ -523,7 +523,7 @@ Results of each run go to `results/compare_*/<date_time>/`.
 `fsae_compare/lap_effect.csv` (made by `python tools/audit_lap_effect.py`, ~40 min) records, for every value of both
 configs, whether a 10 % nudge on the car as built changed any event time or score. The panels mark the ones that did not
 with ⚠: dampers, brake hardware, tire temperature and carcass values, steering hardware, values the hard-point files
-override (the rocker, motion ratio, roll centre and anti values in the config), and cooling (until the coolant passes the
+override (the rocker, motion ratio, roll center and anti values in the config), and cooling (until the coolant passes the
 derate temperature). Re-run the audit when the model changes.
 
 ## Regenerating

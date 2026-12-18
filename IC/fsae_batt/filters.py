@@ -13,12 +13,12 @@ State per cell:  [soc, v1, v2, h, (b), (g), (c), (d)]
 
 Methods
     ekf   extended KF, Joseph-form covariance update
-    iekf  iterated EKF (Gauss-Newton measurement update) - removes the linearisation
+    iekf  iterated EKF (Gauss-Newton measurement update) - removes the linearization
           error at the knees of the OCV curve
     ukf   scaled unscented KF (sigma points through the exact nonlinear model)
 
 Accuracy details that matter for SOC:
-  * exact first-order-hold discretisation (see ``cell``), so dt jitter costs nothing
+  * exact first-order-hold discretization (see ``cell``), so dt jitter costs nothing
   * the noise on the current sample enters BOTH the state prediction and the
     voltage measurement (through R0); the cross-covariance C = cov(w, v) is
     carried into S, K and the Joseph update instead of being ignored
@@ -272,7 +272,7 @@ class CellBankFilter:
             dX, dY = X - self.x[:, None], Y - xm[:, None]
             P = np.einsum("k,nki,nkj->nij", self.Wc, dY, dY) + Q
             D = np.einsum("k,nki,nkj->nij", self.Wc, dX, dY)          # cov(x_k, x_k+1)
-            F = np.swapaxes(np.linalg.solve(self.P, D), 1, 2)        # statistical linearisation
+            F = np.swapaxes(np.linalg.solve(self.P, D), 1, 2)        # statistical linearization
             self.x = xm
         else:
             self.x = self._f(self.x[:, None], u0, u1, dt, temp)[:, 0]
@@ -301,7 +301,7 @@ class CellBankFilter:
         x = self.x.copy()
         b = x[:, self.ib] if self.ib is not None else 0.0
         psi = x[:, self.ic] if self.ic is not None else 1.0
-        # linearisation point: the filter mean, or (iterated smoother) the previous smoothed state.
+        # linearization point: the filter mean, or (iterated smoother) the previous smoothed state.
         # Only the SOC row is nonlinear (capacity x charge, capacity x offset).
         xl = self.x if x_lin is None else x_lin
         bl = xl[:, self.ib] if self.ib is not None else 0.0
@@ -384,7 +384,7 @@ class CellBankFilter:
             dX, dY = X - self.x[:, None], Yp - yhat[:, None]
             Pyy = np.einsum("k,nk,nk->n", self.Wc, dY, dY)
             Pxy = np.einsum("k,nki,nk->ni", self.Wc, dX, dY)
-            Hl = np.linalg.solve(self.P, Pxy[..., None])[..., 0]     # statistical linearisation
+            Hl = np.linalg.solve(self.P, Pxy[..., None])[..., 0]     # statistical linearization
             S = Pyy + Rm + 2 * np.einsum("ni,ni->n", Hl, C)
             e = yv - yhat
             K = (Pxy + C) / S[:, None]
@@ -495,7 +495,7 @@ def rts_smooth(rec):
     The cell dynamics are linear in the state for a given current (only OCV in the
     measurement is nonlinear), so the backward pass with the composite transition
     F between records is the exact linear-Gaussian smoother around the forward
-    linearisation. Returns (x_s, P_s) with shapes (K, N, n), (K, N, n, n).
+    linearization. Returns (x_s, P_s) with shapes (K, N, n), (K, N, n, n).
     """
     xf, Pf, xp, Pp, F = rec["x"], rec["P"], rec["x_pred"], rec["P_pred"], rec["F"]
     K = len(xf)

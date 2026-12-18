@@ -20,7 +20,7 @@ What the aero model includes (`fsae_vd/aero.py`):
 | effect | how |
 |---|---|
 | downforce / drag per component | binder 3D CFD split (AB22), whole car scaled to the coast-down CL 1.81 / CD 1.10 (AB38) at 45 mph, at the ride height the car has at 45 mph |
-| balance | downforce CoP 56.2 % front (AB8) sets the body's centre of pressure; drag acts at each component's height, so the **drag moment unloads the front axle** |
+| balance | downforce CoP 56.2 % front (AB8) sets the body's center of pressure; drag acts at each component's height, so the **drag moment unloads the front axle** |
 | heave + pitch | the front wing runs in **ground effect** (CL vs h/c); nose-down pitch raises every wing's angle of attack (saturating) |
 | roll | each wing = two halves; roll moves them toward / away from the ground; in a turn the **outer half is faster** → aero rolling moment |
 | yaw | every component sees its own flow angle β + x·κ (curved flow): **front wing from inside the turn, rear wing from outside**; downforce falls and drag rises with angle²; endplates/body give side force and an aero yaw moment that enters the axle yaw balance |
@@ -74,7 +74,7 @@ save(pa.components(veh, v=20.0), "components")
 save(pa.speed_sweep(veh), "speed_sweep")
 """)
 md("""
-* **Drag moment.** The rear wing's drag acts ~0.9 m above the ground. Its pitching moment moves load from the front to the rear axle, so the *front-axle share* of the aero load (dashed) is well below the downforce centre of pressure (solid) and below the static weight distribution: **at speed the aero package adds understeer**.
+* **Drag moment.** The rear wing's drag acts ~0.9 m above the ground. Its pitching moment moves load from the front to the rear axle, so the *front-axle share* of the aero load (dashed) is well below the downforce center of pressure (solid) and below the static weight distribution: **at speed the aero package adds understeer**.
 * The car squats more at the rear than the front under aero load → slight nose-up pitch with speed, which reduces wing incidence.
 """)
 code(r"""
@@ -241,7 +241,7 @@ md("""
 ## 7. Data that would firm up the model (largest effect first)
 1. **Front-wing ground clearance** (static, measured) and a **CFD ride-height / pitch sweep** of the front wing → replaces the published ground-effect shape (`aero.ground_effect`) and `dClA_dalpha`.
 2. **Tire cornering stiffness** — the baseline assumes 25 /rad; the TTC Round 8 fit to the CT17 tire (vehicle_dynamics notebook, 43075 LC0 on a 7 in rim) gives ~36 /rad at 1000 N. It sets the body slip angle, so the wings' yaw angles and the tire cornering drag.
-3. **CFD at yaw** (e.g. 0 / 5 / 10°) for each wing → `yaw_loss_10deg`, `side_area`; and the **heights of the drag centres** (`z`) — the drag moment is the biggest new effect on balance.
+3. **CFD at yaw** (e.g. 0 / 5 / 10°) for each wing → `yaw_loss_10deg`, `side_area`; and the **heights of the drag centers** (`z`) — the drag moment is the biggest new effect on balance.
 4. **Measured CoP** — the AB8 35 mph axle loads (111 lbf) disagree with the coast-down (ClA 2.0 → 66 lbf at 35 mph); repeating the strain-gauge coast-down with the axle split gives the balance directly.
 5. **Yaw, roll, pitch inertias** from CAD (`mass.yaw_inertia`, `roll_inertia`, `pitch_inertia`) for the transient model.
 6. **Damper pots** on the logger → ride height vs speed on the straights checks the downforce and its split on track.

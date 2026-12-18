@@ -1,18 +1,18 @@
-"""Autocross track (centre line + cone corridor) from the logged Michigan 2026 runs.
+"""Autocross track (center line + cone corridor) from the logged Michigan 2026 runs.
 
-The map-digitised autocross track was drawn from the pre-event course map ("subject to change"): about the right
+The map-digitized autocross track was drawn from the pre-event course map ("subject to change"): about the right
 length, but its line sits 4-6 m (up to 40 m) off where the cones were set out, and it had no cone corridor, so the
 optimal lap used a constant width instead of the cones. This rebuilds the track from the AiM GPS of every full
 autocross run (the logged runs are ~800 m from launch to rest: ~695 m of course, then ~100 m of run-out):
 
   1. each run's GPS (10 Hz) in one local frame, from launch to the finish line (where every driver is flat out
-     and then starts the stop, the same spot on every run to a few metres);
+     and then starts the stop, the same spot on every run to a few meters);
   2. per-run GPS offsets removed: a rigid fit of each run to the fastest one, then each run's slowly wandering
      GPS bias (a run 1-2 m to one side corner after corner is the GPS, not the driver);
-  3. centre line = the fastest run (smoothed for GPS noise): a line that threads every cone;
-  4. corridor = the envelope of all runs about that centre line, widened by half the car's overall width
+  3. center line = the fastest run (smoothed for GPS noise): a line that threads every cone;
+  4. corridor = the envelope of all runs about that center line, widened by half the car's overall width
      (the whole car was inside the cones on every run, and every run passed each cone on the same side), except
-     in the slalom, where the runs' weaves are a few metres out of phase in the 10 Hz GPS and their envelope would
+     in the slalom, where the runs' weaves are a few meters out of phase in the 10 Hz GPS and their envelope would
      be a straight lane: there the car is held to the fastest run's own weaving line (+-0.5 m); each half width
      is at least MIN_HALF (half the car + 0.6 m) on the straights and the outside of a corner, but only half the
      car + 0.1 m on the inside of a corner (radius under 40 m), where the apex cone is - the slalom's weave apexes
@@ -43,13 +43,13 @@ RUNS = [("2026_MIS_AutoX_Jack_2540.xrk", 40.0, 97.0),
         ("2026_MIS_AutoX_Finn_2539.xrk", 249.0, 309.0)]
 V_MOVING = 3.0          # m/s: start / finish of a run
 DS = 0.5                # m
-GPS_SIGMA = 1.0         # m: smoothing of the centre line (GPS noise, 10 Hz)
+GPS_SIGMA = 1.0         # m: smoothing of the center line (GPS noise, 10 Hz)
 EDGE_WINDOW = 3.0       # m: the envelope is held this far either side (a cone gate, not a single GPS sample)
 MIN_HALF = 1.3          # m: floor of each half width: car half width (0.69) + cone margin (0.1) + 0.5 m of line choice
 BIAS_SIGMA = 7.0        # m: slow GPS offset of each run removed above this (~45 m wavelength)
 SLALOM_SPREAD = 1.5     # m: runs further apart than this once their GPS bias is removed (elsewhere median 0.3 m, 90 % < 0.9 m) = weaves out of phase
 SLALOM_WINDOW = 20.0    # m: ... held over a cone pitch either side
-SLALOM_HALF = 0.5       # m: car-centre freedom about the fastest run's line there
+SLALOM_HALF = 0.5       # m: car-center freedom about the fastest run's line there
 APEX_KAPPA = 1.0 / 40.0  # 1/m: a corner (radius under 40 m, slalom weaves included): its inside edge is the apex cone
 INSIDE_FREE = 0.1       # m: floor of the inside half width beyond half the car (GPS tolerance only, no line choice):
                         #   the fastest run already took the apex, so MIN_HALF's 0.5 m there would cut the cone
@@ -165,7 +165,7 @@ def gyro_check(ref, cs, cx, cy):
 
 
 def build(runs, half_car):
-    """Centre line = the fastest run (a line that threads every cone); corridor = the envelope of all runs about it.
+    """Center line = the fastest run (a line that threads every cone); corridor = the envelope of all runs about it.
     Every run passes each cone on the same side, so at any distance the band between the runs holds no cone: the
     envelope (widened by half the car) is inside the cones - never wider than the drivers used, so it is a
     conservative stand-in for the cone map (where the runs differ most, ~520-640 m, Jack's fastest run took a
@@ -196,7 +196,7 @@ def build(runs, half_car):
     w = int(round(EDGE_WINDOW / DS))
     hi = maximum_filter1d(offs.max(0), 2 * w + 1, mode="nearest")
     lo = minimum_filter1d(offs.min(0), 2 * w + 1, mode="nearest")
-    # slalom: the runs' weaves are a few metres out of phase in the GPS (10 Hz, a 1.5 s weave), so their envelope
+    # slalom: the runs' weaves are a few meters out of phase in the GPS (10 Hz, a 1.5 s weave), so their envelope
     # overlaps into a straight lane the cones do not allow (every driver was at ~16 m/s there): hold the car to the
     # fastest run's own weaving line where the runs spread wider than GPS noise + line choice
     spread = maximum_filter1d(offs.max(0) - offs.min(0), int(round(SLALOM_WINDOW / DS)) | 1, mode="nearest")
@@ -214,7 +214,7 @@ def build(runs, half_car):
     wr = np.maximum(-lo + half_car, np.where(corner & (kap < 0), inside_floor, MIN_HALF))
     # in the slalom the +-SLALOM_HALF hold would otherwise win on the inside too (max above): the optimal lap then
     # sat on that +0.5 m at every weave apex and took the slalom at ~16 m/s against ~12 m/s on the fastest line,
-    # 0.8 s of the full-width lap's 2.5 s gain on the centre line; the apex cone is at the line there as anywhere
+    # 0.8 s of the full-width lap's 2.5 s gain on the center line; the apex cone is at the line there as anywhere
     wl = np.where(slalom & corner & (kap > 0), inside_floor, wl)
     wr = np.where(slalom & corner & (kap < 0), inside_floor, wr)
     return cs, cx, cy, wl, wr, offs, slalom
@@ -255,7 +255,7 @@ def main(argv=None):
           f"(held to the fastest line +-{SLALOM_HALF} m) at s = "
           + ", ".join(f"{cs[a]:.0f}-{cs[b - 1]:.0f}" for a, b in zip(held[::2], held[1::2])) + " m")
     print(f"{len(runs)} runs ({', '.join(r['name'] for r in runs)})")
-    print(f"centre line {tr.length:.0f} m; corridor width median {np.median(wl + wr):.2f} m "
+    print(f"center line {tr.length:.0f} m; corridor width median {np.median(wl + wr):.2f} m "
           f"(5-95 %: {np.percentile(wl + wr, 5):.2f}-{np.percentile(wl + wr, 95):.2f} m); runs spread median "
           f"{np.median(spread):.2f} m; car half width {half_car:.3f} m -> {a.out}")
     if a.plot:

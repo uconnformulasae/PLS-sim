@@ -12,7 +12,7 @@
     cmp.plot_deltas(); cmp.plot_laps("autocross"); cmp.plot_gg()
 
 A ``Variant`` is a name and a dict of changes {parameter key: value} (keys: ``fsae_compare.catalog``). Values: what
-``cfg.set`` takes for ``vd.*`` / ``pt.*`` keys (SI numbers or strings with units, "300 lbf/in"); millimetres, degrees and
+``cfg.set`` takes for ``vd.*`` / ``pt.*`` keys (SI numbers or strings with units, "300 lbf/in"); millimeters, degrees and
 kg for ``susp.*`` keys. Every variant starts from the same car: grip (tires.lambda_mu) and the engine are calibrated once
 on the car as built and held, so a difference between variants is the change's doing.
 

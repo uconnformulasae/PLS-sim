@@ -23,7 +23,7 @@ def mr_damper_per_wheel(ax: Axle) -> float:
 
 
 def wheel_rate(ax: Axle) -> float:
-    """Spring rate referred to the wheel centre: k * MR_d^2 [N/m]."""
+    """Spring rate referred to the wheel center: k * MR_d^2 [N/m]."""
     if ax.spring_rate is None:
         raise MissingDataError("spring_rate not set")
     return ax.spring_rate * mr_damper_per_wheel(ax) ** 2

@@ -6,7 +6,7 @@ For a constant current i held for dt, each cell's model voltage at the end is
             - [a1 v1 + R1 (1-a1) i] - [a2 v2 + R2 (1-a2) i] - R0 g i
 (exact for the equivalent circuit; for constant discharge it is the minimum over the horizon,
 for constant charge the maximum). The limit current solves v(dt) = v_min + margin (discharge)
-or v_max - margin (charge) by bisection, vectorised over cells and times, and is then capped by
+or v_max - margin (charge) by bisection, vectorized over cells and times, and is then capped by
   * SOC staying inside [soc_min, soc_max], using SOC -/+ k sigma (conservative),
   * the cell current limits times Np,
   * linear temperature derating between cell_t_derate and cell_t_max, no charge below

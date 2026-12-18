@@ -251,7 +251,7 @@ def _load(car, overrides=None):
     if ov.get("geom:hardpoints"):
         _apply_hardpoints(cfg, ov["geom:hardpoints"])
     if ov.get("geom:frame"):
-        objs["vehicle"] = _apply_frame(cfg, ov["geom:frame"])
+        objs["vehicle"] = _apply_frame(cfg, ov["geom:frame"], car)
     return objs
 
 
@@ -399,7 +399,7 @@ def _suspension(veh):
             continue
         try:
             c = hardpoints.Corner(hardpoints.load_optimumk_csv(f), front=which == "front")
-            k = hardpoints.analyse_corner(c)
+            k = hardpoints.analyze_corner(c)
             kin[which] = {"travel_mm": _j(np.asarray(k.travel) * 1e3), "camber_deg": _j(k.camber), "toe_deg": _j(k.toe),
                           "rc_height_mm": _j(np.asarray(k.rc_height) * 1e3),
                           "damper_len_mm": _j(np.asarray(k.damper_len) * 1e3), "static": _j(k.static)}
@@ -487,7 +487,7 @@ def run(car, overrides=None, events=None, detail=True):
         _safe(sub, "aero", lambda: _aero(veh))
         _safe(sub, "suspension", lambda: _suspension(veh))
         _safe(sub, "brakes", lambda: _brakes(veh))
-        _safe(sub, "frame", lambda: frame_eval((overrides or {}).get("geom:frame"), cfg))
+        _safe(sub, "frame", lambda: frame_eval((overrides or {}).get("geom:frame"), cfg, car))
         for e in ("autocross", "endurance"):
             if e in res.laps:
                 n = len(res.endurance) if (e == "endurance" and res.endurance is not None) else 1
@@ -542,7 +542,7 @@ def ev_studies(overrides=None, power_limits=(80, 70, 60, 50, 40, 30)):
 
 
 def tracks(car="ic"):
-    """Centre lines of the event tracks (for the track page)."""
+    """Center lines of the event tracks (for the track page)."""
     from fsae_vd.track import load_track
     cfg = _load(car)["vehicle"]
     out = {}
@@ -561,7 +561,7 @@ TRACK_DIRS = ("data/tracks/ic_tracks2026", "data/tracks")
 
 
 def track_files():
-    """Track centre lines in the bundle: {file name: path}."""
+    """Track center lines in the bundle: {file name: path}."""
     out = {}
     for d in TRACK_DIRS:
         for f in sorted((IC / d).glob("*.csv")):
@@ -608,7 +608,7 @@ def _hp_file(which):
 
 
 def hardpoints():
-    """Baseline hard points of both axles (left corner; export axes: x forward, y left, z up; metres)."""
+    """Baseline hard points of both axles (left corner; export axes: x forward, y left, z up; meters)."""
     from fsae_vd import hardpoints as hp
     out = {"links": [list(l) for l in HP_LINKS], "names": HP_NAMES}
     for which in ("front", "rear"):
@@ -621,7 +621,7 @@ def hardpoints():
 
 
 def _apply_hardpoints(cfg, edits):
-    """edits = {'front': {point name: [x, y, z] in metres}, 'rear': {...}, 'front_right': {...}, 'rear_right': {...}}.
+    """edits = {'front': {point name: [x, y, z] in meters}, 'rear': {...}, 'front_right': {...}, 'rear_right': {...}}.
     'front' / 'rear' are the left corner (mirrored to the right unless the right is given). '<axle>_right' holds the
     right corner's points that differ from that mirror, with y as on the left (positive outboard). The edited export
     is written next to the temp files and the car config pointed at it, so every model that reads the hard points sees
@@ -663,9 +663,9 @@ def _apply_hardpoints(cfg, edits):
 MATERIALS = {
     "4130 steel": {"E": 205e9, "G": 80e9, "density": 7850.0},
     "1020 mild steel": {"E": 200e9, "G": 77e9, "density": 7870.0},
-    "6061-T6 aluminium": {"E": 68.9e9, "G": 26e9, "density": 2700.0},
+    "6061-T6 aluminum": {"E": 68.9e9, "G": 26e9, "density": 2700.0},
     "Ti-3Al-2.5V titanium": {"E": 100e9, "G": 40e9, "density": 4480.0},
-    # carbon fibre / epoxy tubes: axial E and torsional G follow the layup. Typical values (55-60 % fibre): put in
+    # carbon fiber / epoxy tubes: axial E and torsional G follow the layup. Typical values (55-60 % fiber): put in
     # your supplier's. FSAE rules let the primary structure be other than steel only with an equivalency (SES) case.
     "CF tube, 2x2 twill roll-wrapped (0/90)": {"E": 55e9, "G": 5e9, "density": 1550.0},
     "CF tube, twill + UD T700 (0/±45)": {"E": 85e9, "G": 18e9, "density": 1560.0},
@@ -674,28 +674,36 @@ MATERIALS = {
     "CF tube, high-modulus UD M40J roll-wrapped": {"E": 170e9, "G": 6e9, "density": 1620.0},
 }
 FRAME_TOL = 0.022          # ends this close are one welded node (as in fsae_frame.FrameModel)
-_FRAME = {}
+FRAME_FILES = {"ic": "ct17_spaceframe_tubes.csv",        # each car's own baseline frame: an edited or imported
+               "ev": "ct17ev_spaceframe_tubes.csv"}      # frame is swapped against it (IC/data/frame)
+_FRAME = {}                # per car: {"tubes", "geometry", "base"}
 
 
-def _frame_tubes():
-    if "tubes" not in _FRAME:
+def _frame_tubes(car="ic"):
+    c = _FRAME.setdefault(car, {})
+    if "tubes" not in c:
         from fsae_frame import model, tubes
-        _FRAME["tubes"] = model.to_car(tubes.load_tubes(IC / "data" / "frame" / "ct17_spaceframe_tubes.csv"))
-    return _FRAME["tubes"]
+        c["tubes"] = model.to_car(tubes.load_tubes(IC / "data" / "frame" / FRAME_FILES[car]))
+    return c["tubes"]
 
 
-def frame_geometry():
-    """The frame as an editable structure (car axes: x rearward from the front axle, y right, z up; metres).
+def frame_geometry(car="ic"):
+    """The car's baseline frame as an editable structure (see _geometry_from)."""
+    c = _FRAME.setdefault(car, {})
+    if "geometry" not in c:
+        c["geometry"] = _geometry_from(_frame_tubes(car))
+    return c["geometry"]
+
+
+def _geometry_from(tb):
+    """The frame as an editable structure (car axes: x rearward from the front axle, y right, z up; meters).
 
     nodes   welded joints: tube ends closer than FRAME_TOL are one node
     tubes   [node0, node1, size index] + the small offset of each end from its node, so the baseline is exact.
             An end coped onto the side of another tube has node -1 and a 'host' [tube, fraction along it]: it
             follows that tube when its nodes move.
-    sizes   [{shape, od, wall, material}] (metres)
+    sizes   [{shape, od, wall, material}] (meters)
     """
-    if "geometry" in _FRAME:
-        return _FRAME["geometry"]
-    tb = _frame_tubes()
     n = len(tb)
     ends = np.array([p for t in tb for p in (t.p0, t.p1)])
     host = {}
@@ -752,8 +760,7 @@ def frame_geometry():
                 row["n"][k] = int(nd)
                 row["off"][k] = _j(ends[a] - nodes[nd], 6)
         tubes.append(row)
-    _FRAME["geometry"] = {"nodes": _j(nodes, 7), "tubes": tubes, "sizes": sizes, "materials": MATERIALS, "use_stiffness": False}
-    return _FRAME["geometry"]
+    return {"nodes": _j(nodes, 7), "tubes": tubes, "sizes": sizes, "materials": MATERIALS, "use_stiffness": False}
 
 
 def _frame_build(state):
@@ -836,31 +843,28 @@ def _pickups(cfg):
     return model.load_pickups(cfg.front.hardpoint_file, cfg.rear.hardpoint_file)
 
 
-def _frame_base(cfg=None):
-    if "base" not in _FRAME:
-        import fsae_vd as vd
-        base_cfg = vd.load_config(str(IC / "configs" / "ct17_baseline.yaml"))
-        _FRAME["base"] = _frame_props(frame_geometry(), _pickups(base_cfg))
-    return _FRAME["base"]
+def _frame_base(cfg=None, car="ic"):
+    c = _FRAME.setdefault(car, {})
+    if "base" not in c:
+        c["base"] = _frame_props(frame_geometry(car), _pickups(_load(car)["vehicle"]))
+    return c["base"]
 
 
-def _apply_frame(cfg, state):
-    """The car with the edited frame in place of the baseline one: mass, CG and (when asked) torsional stiffness."""
+def _apply_frame(cfg, state, car="ic"):
+    """The car with the edited frame in place of its baseline one: mass, CG and (when asked) torsional stiffness."""
     from fsae_frame import lapsim as FL
-    base, new = _frame_base(), _frame_props(state, _pickups(cfg))
+    base, new = _frame_base(car=car), _frame_props(state, _pickups(cfg))
     c = FL.swap_frame(cfg, base, new)
     if state.get("use_stiffness") and "k_per_rad" in new:
         c.mass.chassis_torsional_stiffness = new["k_per_rad"]
     return c
 
 
-def frame_eval(state=None, cfg=None):
-    """Numbers and drawing data for a frame state (None = the baseline frame)."""
-    import fsae_vd as vd
-    from fsae_frame import lapsim as FL
-    cfg = cfg or vd.load_config(str(IC / "configs" / "ct17_baseline.yaml"))
-    base = _frame_base()
-    st = state or frame_geometry()
+def frame_eval(state=None, cfg=None, car="ic"):
+    """Numbers and drawing data for a frame state on a car (None = the car's baseline frame)."""
+    cfg = cfg or _load(car)["vehicle"]
+    base = _frame_base(car=car)
+    st = state or frame_geometry(car)
     new = _frame_props(st, _pickups(cfg)) if state else base
     tubes, _ = _frame_build(st)
     out = {k: _j(new.get(k)) for k in ("count", "length", "mass", "cg", "pieces", "free_ends", "k_per_deg", "stiffness_error", "sizes")}
@@ -882,7 +886,7 @@ def geometry(car="ic"):
     """Everything the interactive figures start from: hard points, the frame, the track files, the car's layout."""
     out = {}
     _safe(out, "hardpoints", hardpoints)
-    _safe(out, "frame", frame_geometry)
+    _safe(out, "frame", lambda: frame_geometry(car))
     _safe(out, "tracks", lambda: sorted(track_files()))
     cfg = _load(car)["vehicle"]
     out["track_choice"] = {e: Path(getattr(cfg.events, f"{e}_track")).name for e in ("autocross", "endurance")
@@ -933,7 +937,7 @@ def preview(car, overrides=None, blocks=PREVIEW_BLOCKS):
         elif b == "brakes":
             _safe(out, b, lambda: _brakes(veh))
         elif b == "frame":
-            _safe(out, b, lambda: frame_eval((overrides or {}).get("geom:frame"), cfg))
+            _safe(out, b, lambda: frame_eval((overrides or {}).get("geom:frame"), cfg, car))
         elif b == "ggv":
             _safe(out, b, lambda: _ggv(veh.traction_ggv()))
         elif b == "powertrain":
@@ -1094,7 +1098,7 @@ def _panel(poly, alpha_deg):
 
 def airfoil(section="naca4412", chord=0.35, angle_deg=5.0, speed=15.0, rho=1.12, coordinates=None, points=None):
     """One section alone in free air: shape, pressure distribution, lift and moment at ``angle_deg``, and the lift
-    curve. Loads are per metre of span. For a wing element the angle is its chord angle to the airflow."""
+    curve. Loads are per meter of span. For a wing element the angle is its chord angle to the airflow."""
     if points is not None:                              # a section already as unit-chord points (the CAD cut)
         poly = np.asarray(points, float)
     else:
@@ -1179,7 +1183,7 @@ def _panel_multi(bodies, ground=None, field=None):
     """Hess-Smith panel method for several closed sections in a uniform flow along +x (speed 1): sources on every
     panel, one vortex strength per section, a Kutta condition at every trailing edge. ``ground`` = height of a flat
     ground (the flow's mirror image below it makes the ground a streamline, as a road moving with the air does).
-    Inviscid: no stall, no profile drag. Returns per section (fx, fz) per unit dynamic pressure per metre of span,
+    Inviscid: no stall, no profile drag. Returns per section (fx, fz) per unit dynamic pressure per meter of span,
     and (x_mid, cp) along its surface."""
     P = [_clockwise_from_te(b) for b in bodies]
     xs, ys, own, first, last, n0 = [], [], [], [], [], 0
@@ -1264,9 +1268,9 @@ def _stack_polys(names, d_angle=None, dz=0.0):
 
 def wing_stack(names, speed=15.0, rho=1.12, d_angle=None, dz=0.0, ground=True, polys=None, chords=None):
     """Several wing elements solved together as they sit on the car, in ground effect: each element's pressure
-    distribution and load per metre of span, and the stack's totals. 2-D and inviscid (see _panel_multi)."""
+    distribution and load per meter of span, and the stack's totals. 2-D and inviscid (see _panel_multi)."""
     by = {e["name"]: dict(e) for e in (wing_sections() or {"elements": []})["elements"]}
-    if polys is not None:                              # sections as the wing designer drew them (car axes, metres)
+    if polys is not None:                              # sections as the wing designer drew them (car axes, meters)
         polys = [np.asarray(q, float) for q in polys]
         for k, n in enumerate(names):
             c = float(chords[k]) if chords else float(np.max(np.linalg.norm(polys[k] - polys[k][0], axis=1)))
@@ -1317,8 +1321,8 @@ def _place(section, chord, angle_deg, le):
 
 
 def tunnel_shapes():
-    """Side-view outlines from configs/ct17_cfd.yaml, in metres (x rearward from the front axle, z up from the ground):
-    each wing's elements, the body's centre-line silhouette, the driver's helmet and the wheels."""
+    """Side-view outlines from configs/ct17_cfd.yaml, in meters (x rearward from the front axle, z up from the ground):
+    each wing's elements, the body's center-line silhouette, the driver's helmet and the wheels."""
     import yaml
     y = yaml.safe_load((IC / "configs" / "ct17_cfd.yaml").read_text()) or {}
     out = {"elements": {}, "le": {}, "names": {}}
@@ -1352,8 +1356,8 @@ def tunnel_shapes():
         out["body"] = _j(np.vstack([st[:, [0, 3]], st[::-1][:, [0, 2]]]), 5)        # over the top, back along the floor
         out["body_half_width"] = _j(st[:, [0, 1]], 5)
     d = y.get("driver") or {}
-    if "helmet_centre" in d:
-        out["helmet"] = [_num(d["helmet_centre"][0]), _num(d["helmet_centre"][2]), _num(d.get("helmet_radius", 0.135))]
+    if "helmet_center" in d:
+        out["helmet"] = [_num(d["helmet_center"][0]), _num(d["helmet_center"][2]), _num(d.get("helmet_radius", 0.135))]
     wh = y.get("wheels") or {}
     cfg = _load("ic")["vehicle"]
     out["wheels"] = {"radius": _num(wh.get("radius", cfg.tires.tire_radius)), "wheelbase": _num(cfg.geometry.wheelbase),
@@ -1425,10 +1429,10 @@ def export_files(car, overrides=None):
     out["solidworks_equations.txt"] = "\n".join(eqs) + "\n"
     try:
         from fsae_frame import model
-        st = ov.get("geom:frame") or frame_geometry()
+        st = ov.get("geom:frame") or frame_geometry(car)
         tubes, _ = _frame_build(st)
         R = model.CAD_AXES                                   # car <- frame CAD; its transpose goes back
-        lines = ["# frame from the lap-simulation website, part axes (x across, y up, z forward; origin front axle centre on the ground), metres",
+        lines = ["# frame from the lap-simulation website, part axes (x across, y up, z forward; origin front axle center on the ground), meters",
                  "x0,y0,z0,x1,y1,z1,od,wall,shape,bend,member"]
         for t in tubes:
             a, b = R.T @ t.p0, R.T @ t.p1
@@ -1485,7 +1489,7 @@ def import_hardpoints(text):
 
 
 def import_frame(text):
-    """A frame tube list (x0,y0,z0,x1,y1,z1,od,wall,shape,bend,member in the frame CAD's axes, metres) -> an
+    """A frame tube list (x0,y0,z0,x1,y1,z1,od,wall,shape,bend,member in the frame CAD's axes, meters) -> an
     editable frame state for the frame editor."""
     import tempfile
     from fsae_frame import model, tubes
@@ -1494,15 +1498,7 @@ def import_frame(text):
     tb = model.to_car(tubes.load_tubes(f))
     if len(tb) < 3:
         raise ValueError("fewer than three tubes found: expected the columns x0,y0,z0,x1,y1,z1,od,wall,shape,bend,member")
-    keep = dict(_FRAME)
-    try:
-        _FRAME.clear()
-        _FRAME["tubes"] = tb
-        st = __import__("copy").deepcopy(frame_geometry())
-    finally:
-        _FRAME.clear()
-        _FRAME.update(keep)
-    return st
+    return _geometry_from(tb)
 
 
 # --------------------------------------------------------------------------- import: logged runs, and the comparison
@@ -1615,7 +1611,7 @@ def log_import(car, text, overrides=None):
     return out
 
 
-# --------------------------------------------------------------------------- the real car: optimise against a logged run
+# --------------------------------------------------------------------------- the real car: optimize against a logged run
 LOG_COURSE = "logged course"
 
 
@@ -1699,12 +1695,12 @@ def _course_runner(car, objs, pl):
     return run, tr, {"lap": best + 1, "time_s": b - a, "flying": flying, "length_m": float(tr.length)}
 
 
-def log_optimise(car, text, keys, overrides=None, calibrate=True, objective="course", events=("acceleration", "skidpad", "autocross"),
+def log_optimize(car, text, keys, overrides=None, calibrate=True, objective="course", events=("acceleration", "skidpad", "autocross"),
                  span=0.15, maxiter=4, popsize=4, robust=False):
-    """Optimise the real car: calibrate the model to a logged run (grip, drag, rolling resistance), then search the
+    """Optimize the real car: calibrate the model to a logged run (grip, drag, rolling resistance), then search the
     chosen inputs (differential evolution, fsae_vd.optimize) for the fastest lap on the course the log was driven on
     (objective "course") or for the most points at the competition (objective "events").
-    Returns the calibration, the course, and the optimiser's table, recommendation and history."""
+    Returns the calibration, the course, and the optimizer's table, recommendation and history."""
     from fsae_vd import optimize
     car = car.lower()
     _progress("Reading the logged run…")
@@ -1725,7 +1721,7 @@ def log_optimise(car, text, keys, overrides=None, calibrate=True, objective="cou
         optimize.EVENT_MAX[LOG_COURSE] = 100.0
         try:
             with _full_car_events(run, "Optimizing on the logged course") as fc:
-                opt = optimize.optimise(cfg, P, events=(LOG_COURSE,), maxiter=int(maxiter), popsize=int(popsize))
+                opt = optimize.optimize(cfg, P, events=(LOG_COURSE,), maxiter=int(maxiter), popsize=int(popsize))
                 rob = optimize.robustness(cfg, opt["best_cfg"], events=(LOG_COURSE,)) if robust else None
                 table, ev, verdict = optimize.recommend(opt, P, rob)
             t0 = run(cfg).times[LOG_COURSE]
@@ -1736,7 +1732,7 @@ def log_optimise(car, text, keys, overrides=None, calibrate=True, objective="cou
                               "measured_time_s": _num(course["time_s"], 6)})
     else:
         with _full_car_events(runner, "Optimizing the calibrated car") as fc:
-            opt = optimize.optimise(cfg, P, events=tuple(events), maxiter=int(maxiter), popsize=int(popsize))
+            opt = optimize.optimize(cfg, P, events=tuple(events), maxiter=int(maxiter), popsize=int(popsize))
             rob = optimize.robustness(cfg, opt["best_cfg"], events=tuple(events)) if robust else None
             table, ev, verdict = optimize.recommend(opt, P, rob)
     hist = [h[1] - h[2] for h in opt["history"]]
@@ -1770,7 +1766,7 @@ def log_sensitivity(car, text, keys, overrides=None, calibrate=True):
             "table": _table(tab, index=False), "simulations": fc.n}
 
 
-# --------------------------------------------------------------------------- optimisation (fsae_vd.optimize / adjust)
+# --------------------------------------------------------------------------- optimization (fsae_vd.optimize / adjust)
 def _progress(text):
     """Tell the page what a long job is doing (in the browser's worker; a no-op elsewhere)."""
     try:
@@ -1783,7 +1779,7 @@ def _progress(text):
 
 class _full_car_events:
     """Make fsae_vd.optimize / adjust score cars with the full powertrain model (fsae_pt or fsae_ev) instead of the
-    vehicle-dynamics-only runner they import, so their sensitivity, optimiser and trackside tools work on this car."""
+    vehicle-dynamics-only runner they import, so their sensitivity, optimizer and trackside tools work on this car."""
 
     def __init__(self, runner, label=None):
         self.runner, self.label, self.n = runner, label, 0
@@ -1832,14 +1828,14 @@ def sensitivity(car, keys, overrides=None, events=("acceleration", "skidpad", "a
             "table": _table(tab, index=False), "simulations": fc.n, "events": list(events)}
 
 
-def optimise(car, keys, overrides=None, events=("acceleration", "skidpad", "autocross"), span=0.15, maxiter=4, popsize=4, robust=True):
-    """fsae_vd.optimize.optimise (differential evolution) + robustness + recommend on the full car."""
+def optimize(car, keys, overrides=None, events=("acceleration", "skidpad", "autocross"), span=0.15, maxiter=4, popsize=4, robust=True):
+    """fsae_vd.optimize.optimize (differential evolution) + robustness + recommend on the full car."""
     from fsae_vd import optimize
     objs, veh, runner = _car_and_runner(car, overrides)
     cfg = objs["vehicle"]
     P = _params(cfg, keys, float(span))
     with _full_car_events(runner, "Optimizing") as fc:
-        opt = optimize.optimise(cfg, P, events=tuple(events), maxiter=int(maxiter), popsize=int(popsize))
+        opt = optimize.optimize(cfg, P, events=tuple(events), maxiter=int(maxiter), popsize=int(popsize))
         rob = optimize.robustness(cfg, opt["best_cfg"], events=tuple(events)) if robust else None
         table, ev, verdict = optimize.recommend(opt, P, rob)
     hist = [h[1] - h[2] for h in opt["history"]]
@@ -1852,15 +1848,15 @@ def optimise(car, keys, overrides=None, events=("acceleration", "skidpad", "auto
 
 
 def trackside(car, overrides=None, events=("acceleration", "skidpad", "autocross")):
-    """fsae_vd.adjust.optimise_all_events on the full car: the best reachable setting of the adjustments the car
+    """fsae_vd.adjust.optimize_all_events on the full car: the best reachable setting of the adjustments the car
     has (springs, anti-roll bar blades, camber shims ...) for each event."""
     from fsae_vd import adjust
     objs, veh, runner = _car_and_runner(car, overrides)
     cfg = objs["vehicle"]
     with _full_car_events(runner, "Trackside adjustment") as fc:
-        r = adjust.optimise_all_events(cfg, events=tuple(events), max_exhaustive=80, restarts=1)
+        r = adjust.optimize_all_events(cfg, events=tuple(events), max_exhaustive=80, restarts=1)
     return {"summary": _table(r["summary"]), "settings": _table(r["settings_by_event"]) if len(r["settings_by_event"]) else None,
-            "not_optimised": _table(r["not_optimised"], index=False), "features": [f.name for f in r["features"]], "simulations": fc.n}
+            "not_optimized": _table(r["not_optimized"], index=False), "features": [f.name for f in r["features"]], "simulations": fc.n}
 
 
 # --------------------------------------------------------------------------- multibody: transient check
@@ -1910,14 +1906,14 @@ def transient(car, overrides=None, events=TRANSIENT_EVENTS, driver_level=0.98):
         tr = lr.track
         if tr.x is not None:
             j = _pick(len(tr.x), 500)
-            d["centre"] = {"x": _j(np.asarray(tr.x)[j], 5), "y": _j(np.asarray(tr.y)[j], 5)}
+            d["center"] = {"x": _j(np.asarray(tr.x)[j], 5), "y": _j(np.asarray(tr.y)[j], 5)}
         out["events"][e] = d
         out["notes"] += [str(n) for n in r.notes if "ESTIMATED" in n and str(n) not in out["notes"]]
     out["solve_s"] = _num(time.time() - t_start, 3)
     return out
 
 
-# --------------------------------------------------------------------------- topology optimisation
+# --------------------------------------------------------------------------- topology optimization
 TOPOLOGY_EVENTS = ("acceleration", "skidpad", "autocross")
 
 
@@ -1938,7 +1934,7 @@ def topology(car, overrides=None, part="rocker", axle="front", volfrac=0.3, thic
     def prog(it, c, change):
         if it % 5 == 0:
             _progress(f"Topology: iteration {it}, density change {change:.3f}…")
-    d = T.optimise(p, volfrac=float(volfrac), thickness=float(thickness_mm) / 1e3, material=material,
+    d = T.optimize(p, volfrac=float(volfrac), thickness=float(thickness_mm) / 1e3, material=material,
                    resolution=int(resolution), progress=prog)
     k = int(np.argmax([s["p99"] for s in d.stress]))
     vm = d.stress[k]["field"].reshape(d.x.shape) / 1e6
@@ -1977,7 +1973,7 @@ def topology(car, overrides=None, part="rocker", axle="front", volfrac=0.3, thic
 def topology_loads(car, overrides=None, axles=("front", "rear"), bump_factor=2.5, margin=1.0):
     """fsae_vd.topology.parts3d for both axles: every part's pickups (3-D, car axes, mm), local frame and per load case
     the 3-D forces [N] and moments [N m] on its pickups, from the lap with the inputs as they stand. The website's
-    3-D topology optimiser (a voxel design space from a CAD body or a box around the pickups) designs against these."""
+    3-D topology optimizer (a voxel design space from a CAD body or a box around the pickups) designs against these."""
     from fsae_vd import topology as T
     car = car.lower()
     objs = _load(car, overrides)
@@ -2059,7 +2055,7 @@ def tire_dynamics(car, overrides=None, event="autocross", brake_kph=100.0, ideal
 def suspension_loads(car, overrides=None, events=("acceleration", "skidpad", "autocross"), load_factor=1.5):
     """fsae_susp: forces in the six links of each corner (statics: four A-arm legs, tie rod, pull/push rod) along the
     simulated events, and each tube's yield and Euler-buckling safety factor under the peak x ``load_factor``.
-    Quasi-static lap loads only (no kerbs or bumps); A-arm / tie-rod tube sizes are ASSUMED until measured."""
+    Quasi-static lap loads only (no curbs or bumps); A-arm / tie-rod tube sizes are ASSUMED until measured."""
     import fsae_susp as FS
     from fsae_susp import loads as SL
     t_start = time.time()
@@ -2132,10 +2128,10 @@ def endurance_strategy(overrides=None, limits_kW=(80, 75, 70, 65, 60, 55, 50, 45
             "solve_s": _num(time.time() - t_start, 3)}
 
 
-# --------------------------------------------------------------------------- whole-car optimisation (design space)
+# --------------------------------------------------------------------------- whole-car optimization (design space)
 PSI, INCH_M, LBF_IN = 6894.757, 0.0254, 175.1268
 # What the team can actually choose, by subsystem. Measured properties (tire grip, engine VE, drag coefficients, mass)
-# are left out: an optimiser only learns "more is better" from them. Bounds are absolute (SI) or a share of the
+# are left out: an optimizer only learns "more is better" from them. Bounds are absolute (SI) or a share of the
 # current value ("rel"); "options" are the settings the car has; "int" rounds to whole teeth.
 DESIGN_SPACE = [
     # set-up: what changes at the track
@@ -2156,7 +2152,7 @@ DESIGN_SPACE = [
     ("Layout", "vehicle:geometry.track_rear", "Rear track", {"rel": 0.08}),
     ("Layout", "vehicle:mass.front_weight_fraction", "Front weight share", {"lo": 0.42, "hi": 0.58}),
     # anti-roll bar cross sections: J ~ OD^4 sets the stiffness, area ~ OD x wall the mass (a bar that would yield at
-    # the design roll angle is penalised in _objective)
+    # the design roll angle is penalized in _objective)
     ("Layout", "vehicle:front.arb_od", "Front ARB tube OD", {"lo": 0.375 * INCH_M, "hi": 1.0 * INCH_M}),
     ("Layout", "vehicle:front.arb_wall", "Front ARB tube wall", {"lo": 0.028 * INCH_M, "hi": 0.120 * INCH_M}),
     ("Layout", "vehicle:rear.arb_od", "Rear ARB tube OD", {"lo": 0.375 * INCH_M, "hi": 1.0 * INCH_M}),
@@ -2241,7 +2237,7 @@ def design_space(car, overrides=None):
 
 
 def _objective(car, base_ov, cand, events, objective):
-    """(value to maximise, result summary) for the car with base_ov + cand."""
+    """(value to maximize, result summary) for the car with base_ov + cand."""
     ov = dict(base_ov or {})
     ov.update(cand)
     objs = _load(car, ov)
@@ -2256,7 +2252,7 @@ def _objective(car, base_ov, cand, events, objective):
         val = -1e9
     arb_sf = None
     veh = getattr(res, "vehicle", None)
-    if veh is not None and hasattr(veh, "Af"):            # ARB cross sections: impossible or yielding bars are penalised
+    if veh is not None and hasattr(veh, "Af"):            # ARB cross sections: impossible or yielding bars are penalized
         from fsae_vd.optimize import arb_penalty
         val -= arb_penalty(veh, 1.5, 50.0)
         sfs = [A.arb_report().get("sf_min") for A in (veh.Af, veh.Ar) if A.ax.arb_od is not None]
@@ -2295,7 +2291,7 @@ def _snap(item, x):
     return float(round(x)) if item.get("int") else float(x)
 
 
-def optimise_screen(car, items, overrides=None, events=("acceleration", "skidpad", "autocross"), objective="points"):
+def optimize_screen(car, items, overrides=None, events=("acceleration", "skidpad", "autocross"), objective="points"):
     """One input at a time at the bottom and top of its range (everything else as the car is): how much each can
     move the objective. items = design_space entries. Returns the base and a row per input."""
     t_start = time.time()
@@ -2321,7 +2317,7 @@ def optimise_screen(car, items, overrides=None, events=("acceleration", "skidpad
             "simulations": 1 + 2 * len(items), "solve_s": _num(time.time() - t_start, 3)}
 
 
-def optimise_search(car, items, overrides=None, events=("acceleration", "skidpad", "autocross"), objective="points",
+def optimize_search(car, items, overrides=None, events=("acceleration", "skidpad", "autocross"), objective="points",
                     maxiter=4, popsize=3, seed=1):
     """Differential evolution over the chosen inputs inside their ranges (whole teeth and the car's settings kept),
     then the best set re-run. Returns the best values, the before / after and the search history."""
@@ -2377,7 +2373,7 @@ def optimise_search(car, items, overrides=None, events=("acceleration", "skidpad
 def wing_flow(names=("R1", "R2", "R3", "R4"), speed=15.0, rho=1.12, ground=True, nx=120, nz=70, pad=0.6, polys=None):
     """The air around a wing stack for the wing story on the site: the stack solved by the panel method (as
     wing_stack), then the velocity on a grid around it. Speeds are a ratio to the car's speed. Points inside an
-    element are flagged. Also each element's outline and pressure, and the stack's load per metre of span."""
+    element are flagged. Also each element's outline and pressure, and the stack's load per meter of span."""
     st = wing_stack(list(names), speed=speed, rho=rho, ground=ground, polys=polys)
     P = [np.asarray(q, float) for q in polys] if polys is not None else _stack_polys(list(names))
     P = [p[np.r_[True, np.hypot(*np.diff(p, axis=0).T) > 1e-9]] for p in P]      # no zero-length panels
@@ -2406,7 +2402,7 @@ def wing_flow(names=("R1", "R2", "R3", "R4"), speed=15.0, rho=1.12, ground=True,
 
 
 def _profile_drag(poly, speed, rho, nu=1.5e-5):
-    """Skin-friction drag of one section per metre of span, which the inviscid panel method leaves out: turbulent
+    """Skin-friction drag of one section per meter of span, which the inviscid panel method leaves out: turbulent
     flat-plate friction (0.074 Re^-0.2) on the wetted perimeter, times a thickness form factor 1 + 2 t/c + 60 (t/c)^4
     (Hoerner / Raymer). An estimate for comparing designs, not a measurement."""
     p = np.asarray(poly, float)
@@ -2751,7 +2747,7 @@ def series_k(a, b):
 
 def susp_studio(car="ic", settings=None, overrides=None, ay_max_g=1.8):
     """The suspension studio: each axle's linkage solved from the hardpoints through wheel travel (poses to animate,
-    camber / toe / roll centre / track / motion-ratio curves, instant centres, steering axis, anti geometry), the
+    camber / toe / roll center / track / motion-ratio curves, instant centers, steering axis, anti geometry), the
     springs, anti-roll bar, tires and dampers as rates, frequencies and roll stiffness, a quarter car over a bump, the
     body in roll and pitch, and the car in a steady corner: wheel loads, camber and grip at each corner, the load
     transfer split (geometric, elastic, unsprung) and the limit balance."""
@@ -2822,7 +2818,7 @@ def susp_studio(car="ic", settings=None, overrides=None, ay_max_g=1.8):
             for zt in grid:
                 p = poses[zt]
                 an = c.angles(p)
-                rc, ic = c.roll_centre_height(p)
+                rc, ic = c.roll_center_height(p)
                 coil = hp._rot_about_point(c.P["ROCK_CoiPnt"], c.rock_c, c.rock_ax, p.rocker)
                 q = {"travel_mm": _num(zt), "camber_deg": _num(cam_static + an["camber_deg"] - a0["camber_deg"], 5),
                      "toe_deg": _num(an["toe_deg"], 5), "rc_mm": _num(rc * 1e3), "track_half_mm": _num(an["track_half"] * 1e3),
@@ -2840,7 +2836,7 @@ def susp_studio(car="ic", settings=None, overrides=None, ay_max_g=1.8):
             d["poses"] = plist
             d["chassis"] = {k: _j(np.asarray(c.P[k]) * 1e3, 6) for k in SUSP_CHAS_PTS if k in c.P}
             d["wheel"] = {"radius_mm": _num(c.R * 1e3), "width_mm": _num((cfg.tires.tire_width or 0.18) * 1e3 if hasattr(cfg.tires, "tire_width") else 180.0)}
-            k_st = hp.analyse_corner(c, np.array([z0]), cfg.mass.cg_height, cfg.geometry.wheelbase, cfg.brakes.front_bias, d_rod=d_rod, d_tie=d_tie)
+            k_st = hp.analyze_corner(c, np.array([z0]), cfg.mass.cg_height, cfg.geometry.wheelbase, cfg.brakes.front_bias, d_rod=d_rod, d_tie=d_tie)
             st = k_st.static
             P = c.solve(z0, d_tie, d_rod)
             svic = c.side_view_ic(P)

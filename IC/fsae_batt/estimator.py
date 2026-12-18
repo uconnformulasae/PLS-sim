@@ -12,7 +12,7 @@ and cheap):
      R0 multiplier, driven by the offset-corrected current. The offset's
      uncertainty is added to the current noise, so cell covariances stay honest.
 
-Post-run (``estimate``) runs A forward, smooths it (RTS, re-linearised and
+Post-run (``estimate``) runs A forward, smooths it (RTS, re-linearized and
 re-run ``smoother_iterations`` times = iterated extended RTS / Gauss-Newton
 smoother), then runs B forward with the SMOOTHED offset (it uses the future
 data too) and smooths B. Smoothing removes the convergence transient at the
@@ -199,7 +199,7 @@ class PackEstimator:
             self.temp_measured = True
             return
         if self.u is None:
-            return                                   # no current yet: cannot initialise
+            return                                   # no current yet: cannot initialize
         if kind == "vc":
             self.v_cells = np.where(np.isfinite(val), val, self.v_cells)
             mode = "cells"
@@ -461,7 +461,7 @@ def _forward_fast(flt, tl, Y, c, x_lin=None, pack_mode=False, stage_a=None, reco
 
 
 def _choose_start(base, tl, Y, K, stage_a, pack_mode=False, bias=None, bias_var=None, min_std=0.02):
-    """Multiple-hypothesis initialisation.
+    """Multiple-hypothesis initialization.
 
     A single EKF started on a flat part of the OCV curve converges to the nearest
     local optimum and then believes it. Instead, run (in one batch) a grid of K
@@ -638,7 +638,7 @@ def _estimate_once(d, cfg, method=None, t_range=None, max_cells_per_chunk=None, 
 
     if mode == "cells":
         Yc = d.v_cells
-        # first row where every cell has a value, for initialisation
+        # first row where every cell has a value, for initialization
         v_init = np.array([Yc[np.flatnonzero(np.isfinite(Yc[:, j]) & (np.arange(len(Yc)) >= r0_row))[0], j]
                            for j in range(ns)])
         YA = Yc

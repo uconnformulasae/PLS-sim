@@ -26,7 +26,7 @@ KEY_ROWS = ["acceleration [s]", "skidpad [s]", "autocross [s]", "endurance lap [
             "limit balance at 20 m/s", "roll gradient [deg/g]", "front share of lateral load transfer at 1 g [%]",
             "understeer gradient 0.3-0.8 g [deg/g]", "autocross max roll [deg]", "autocross max front damper travel [mm]",
             "autocross max rear damper travel [mm]", "car mass with driver [kg]", "front rod peak force [N]", "rear rod peak force [N]"]
-KIN_ROWS = ["roll-centre height [mm]", "camber gain [deg per 25 mm bump]", "bump steer [deg per 25 mm bump]", "kingpin inclination [deg]",
+KIN_ROWS = ["roll-center height [mm]", "camber gain [deg per 25 mm bump]", "bump steer [deg per 25 mm bump]", "kingpin inclination [deg]",
             "caster [deg]", "scrub radius [mm]", "mechanical trail [mm]", "motion ratio wheel/damper", "rod angle from vertical [deg]",
             "wheel rate [N/mm]", "ride frequency [Hz]", "roll stiffness incl. tires [N*m/deg]", "anti-dive [%]", "anti-lift [%]",
             "anti-squat [%]", "unsprung mass per corner [kg]"]

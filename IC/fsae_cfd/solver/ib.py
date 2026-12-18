@@ -3,7 +3,7 @@
 Two methods, both driven by the same distance field:
 
 ``penalty`` (default; robust)
-    solid fraction chi = clip(1/2 - d / h_n, 0, 1) and implicit penalisation u <- u + chi (u_s - u)
+    solid fraction chi = clip(1/2 - d / h_n, 0, 1) and implicit penalization u <- u + chi (u_s - u)
     of cells and faces, with an explicit wall-stress sink (Spalding's law) in the first fluid
     layer when ``wall_model=True``. Faces crossing a sheet thinner than a cell (endplates,
     flaps) are blocked and get a one-sided pressure gradient, so a thin wing can carry a
@@ -11,7 +11,7 @@ Two methods, both driven by the same distance field:
 
 ``sharp`` (experimental; second order on simple shapes)
     * solid cells (d <= 0) are set to the body velocity;
-    * forcing points = fluid cells next to the body (d <= h_n, or a solid 6-neighbour). Their
+    * forcing points = fluid cells next to the body (d <= h_n, or a solid 6-neighbor). Their
       velocity is reconstructed from a probe one normal spacing further out: normal component
       linear in wall distance, tangential component linear (laminar) or from Spalding's law of
       the wall (``wall_model=True``, for high-Reynolds flow on coarse grids);
@@ -171,7 +171,7 @@ class ImmersedBoundary:
         fidx, fchi, fus, fblock, flabel = [], [], [], [], []
         lookup = -np.ones(grid.shape, np.int64)
         lookup[ci[:, 0], ci[:, 1], ci[:, 2]] = np.arange(len(ci))
-        centres = (grid.xc, grid.yc, grid.zc)
+        centers = (grid.xc, grid.yc, grid.zc)
         for a in range(3):
             n = grid.shape[a]
             empty = (np.zeros((0, 3), np.int32), np.zeros(0), np.zeros(0), np.zeros(0, bool), np.zeros(0, np.int64))
@@ -184,7 +184,7 @@ class ImmersedBoundary:
             sl_l[a] = slice(0, n - 1)
             sl_r[a] = slice(1, n)
             dl, dr = sdf[tuple(sl_l)], sdf[tuple(sl_r)]
-            gap = np.diff(centres[a]).reshape([-1 if b == a else 1 for b in range(3)])
+            gap = np.diff(centers[a]).reshape([-1 if b == a else 1 for b in range(3)])
             # a sheet thinner than a cell between two fluid cells: block the face. The sheet must lie
             # between them: each cell's distance gradient points away from the other cell (cells
             # alongside a sheet, on the same side, are close to it too but must stay open).
@@ -193,7 +193,7 @@ class ImmersedBoundary:
             if method == "penalty":
                 cf = 0.5 * (chi[tuple(sl_l)] + chi[tuple(sl_r)])
                 if wall_model:
-                    # wall-modelled: partly solid faces only block the wall-normal part of the flow
+                    # wall-modeled: partly solid faces only block the wall-normal part of the flow
                     na = 0.5 * (nrm[a][tuple(sl_l)] + nrm[a][tuple(sl_r)])
                     cf = np.where(cf < 1.0, cf * np.minimum(na * na * 1.0, 1.0), cf)
                 cf = np.maximum(cf, thin.astype(float))
@@ -281,7 +281,7 @@ class ImmersedBoundary:
                           + (nrm[2] * grid.dzs[None, None, :]) ** 2)
             hn2 = np.maximum(hn2, 1e-3 * min(grid.dxs.min(), grid.dys.min(), grid.dzs.min()))
             # forcing points: fluid cells next to a solid cell, plus cells within half a spacing of a
-            # sheet thinner than a cell (no solid cell centre on either side)
+            # sheet thinner than a cell (no solid cell center on either side)
             fmask = (~solid) & (nb | (sdf <= 0.5 * hn2))
             fi = np.argwhere(fmask).astype(np.int32)
             fn = n_(fi)
@@ -347,7 +347,7 @@ class ImmersedBoundary:
     @classmethod
     def hybrid(cls, grid: Grid, sdf_sharp, lab_sharp, sdf_pen, lab_pen, label_names, velocity_fn=None,
                wall_model=True, volume_fraction=None):
-        """Sharp interface for the parts in sdf_sharp (lifting surfaces, body), penalisation with
+        """Sharp interface for the parts in sdf_sharp (lifting surfaces, body), penalization with
         exact volume fractions for the parts in sdf_pen (wheels touching the ground, sub-cell
         tubes). Labels are global part indices."""
         a = cls.from_sdf(grid, sdf_sharp, lab_sharp, label_names, velocity_fn, wall_model, "sharp")
@@ -394,7 +394,7 @@ class ImmersedBoundary:
 @dataclass
 class PorousZone:
     """Directional inertial resistance (e.g. a radiator core). Pressure drop across a core of
-    thickness t is K * 0.5 rho u_n^2  ->  c_n = K / t per metre; c_t blocks cross-flow."""
+    thickness t is K * 0.5 rho u_n^2  ->  c_n = K / t per meter; c_t blocks cross-flow."""
     name: str
     idx: np.ndarray
     nrm: np.ndarray

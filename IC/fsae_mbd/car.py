@@ -11,15 +11,15 @@ Generalized coordinates                                  Generalized speeds u (1
                                                             W_i    wheel spin relative to the upright (4)
 plus the stretched-string carcass slip states u_x, u_y of each tire (8), as in the corner model.
 
-Each corner's wheel centre moves on a path fixed in the body, from the hard-point linkage solution
+Each corner's wheel center moves on a path fixed in the body, from the hard-point linkage solution
 (``chassis_corner_sym.KinematicMaps``):
     lateral   dy/dt = side * h_rc(t) / (track / 2)     (the contact patch swings about the front-view
-                                                        instant centre, so the roll centre is exact)
+                                                        instant center, so the roll center is exact)
     vertical  dz/dt = 1
-    longitudinal: the contact patch moves dx/dt = a_cp and the upright pitches beta' rad per metre,
+    longitudinal: the contact patch moves dx/dt = a_cp and the upright pitches beta' rad per meter,
     chosen so a braking force at the patch (outboard brakes) gives the configured anti-dive / anti-lift
     and a drive torque from the inboard differential gives the configured anti-squat.
-The roll-centre jacking, the anti forces and the unsprung inertia come out of Kane's equations through
+The roll-center jacking, the anti forces and the unsprung inertia come out of Kane's equations through
 the path slopes; none of them is imposed as a formula. Springs (with the motion ratio of the damper
 length curve), dampers (dyno curve or bump / rebound coefficients), bump stops and anti-roll bars act
 on the travel coordinates; tire forces act at the contact points; gravity acts on every mass; aero
@@ -29,7 +29,7 @@ Reused from the corner model so the two agree at small angles: mass split, inert
 spring preload, damping, tire vertical fit, carcass stiffness and relaxation, tire force model, aero
 fit and powertrain limits.
 
-Not yet modelled (next roadmap steps): wheel camber/steer inertia of the upright, steering system
+Not yet modeled (next roadmap steps): wheel camber/steer inertia of the upright, steering system
 compliance (B7), frame flexibility (B8), road profile (flat road only), tire temperature states.
 """
 from __future__ import annotations
@@ -65,18 +65,18 @@ class CornerGeom:
     name: str
     side: float                  # +1 left, -1 right
     front: bool
-    p0: np.ndarray               # static wheel centre in body axes, from the sprung CG
+    p0: np.ndarray               # static wheel center in body axes, from the sprung CG
     half_track: float
     rc_int: np.ndarray           # polynomial: integral of rc(t) dt (for the lateral path)
     rc: np.ndarray               # polynomial rc(t)
-    a_wc: float                  # longitudinal path slope of the wheel centre
-    beta: float                  # upright pitch per metre of travel [rad/m]
+    a_wc: float                  # longitudinal path slope of the wheel center
+    beta: float                  # upright pitch per meter of travel [rad/m]
     mu: float                    # unsprung mass
     I_axle: float                # spin inertia (wheel + share of driveline)
-    e_cg: np.ndarray = dc.field(default_factory=lambda: np.zeros(3))   # unsprung CG - wheel centre
+    e_cg: np.ndarray = dc.field(default_factory=lambda: np.zeros(3))   # unsprung CG - wheel center
 
     def path(self, t):
-        """Wheel-centre offset d(t), slope d'(t) and curvature d''(t) in body axes."""
+        """Wheel-center offset d(t), slope d'(t) and curvature d''(t) in body axes."""
         k = self.side / self.half_track
         d = np.array([self.a_wc * t, k * np.polyval(self.rc_int, t), t])
         d1 = np.array([self.a_wc, k * np.polyval(self.rc, t), 1.0])
@@ -140,7 +140,7 @@ class MultibodyCar:
         self.arbs = [AntiRollBar(cm.k_arb[0]), AntiRollBar(cm.k_arb[1])]
         self.c_tire = cm.c_tire if tire_damping is None else float(tire_damping)
         self.notes += ["mb car: 6-DOF sprung body (quaternion attitude, gyroscopic terms), Kane's equations",
-                       "mb car: wheel centres on hard-point paths; jacking and anti from the path slopes",
+                       "mb car: wheel centers on hard-point paths; jacking and anti from the path slopes",
                        f"mb car: dampers {self.dampers[0].source}; bump stops "
                        f"{'none' if self.bump[0] is None else 'ASSUMED rates'}"]
 
@@ -202,7 +202,7 @@ class MultibodyCar:
         geo = []
         for i, c in enumerate(self.corners):
             d, d1, d2 = c.path(trav[i])
-            s = c.p0 + d                                         # wheel centre, body axes
+            s = c.p0 + d                                         # wheel center, body axes
             v_wc = vb + cross(w, s) + d1 * td[i]               # body axes
             h_wc = r[2] + (R @ s)[2]
             hdot = (R @ v_wc)[2]
@@ -223,7 +223,7 @@ class MultibodyCar:
             d, d1, d2, s, v_wc, dz = geo[i]
             km = cm.km[0 if c.front else 1]
             t = trav[i]
-            # ---- unsprung mass part (CG at the configured unsprung height, moving with the wheel centre)
+            # ---- unsprung mass part (CG at the configured unsprung height, moving with the wheel center)
             su = s + c.e_cg
             Jv = np.zeros((3, NU)); Jv[:, 0:3] = np.eye(3); Jv[:, 3:6] = -skew(su); Jv[:, 6 + i] = d1
             av = (cross(w, vb) + cross(w, cross(w, su)) + 2 * cross(w, d1 * td[i]) + d2 * td[i] ** 2)
@@ -258,12 +258,12 @@ class MultibodyCar:
             Fz = Fz_all[i]
             Rl = cm.S.R0 - max(dz, 0.0)
             Re = cm.S.R0 - cm.rr_frac * max(dz, 0.0)
-            delta_c = -Rl * up_b                                   # wheel centre -> contact point
+            delta_c = -Rl * up_b                                   # wheel center -> contact point
             cpt = s + delta_c
             Jc = np.zeros((3, NU)); Jc[:, 0:3] = np.eye(3); Jc[:, 3:6] = -skew(cpt)
             Jc[:, 6 + i] = d1 + c.beta * cross(EY, delta_c)
             Jc[:, 10 + i] = cross(yw, delta_c)
-            # ground-plane wheel axes (world), wheel-centre velocity (world)
+            # ground-plane wheel axes (world), wheel-center velocity (world)
             xw_g = R @ xw; xw_g[2] = 0.0; xw_g /= max(np.linalg.norm(xw_g), 1e-9)
             yw_g = cross(EZ, xw_g)
             v_g = R @ v_wc

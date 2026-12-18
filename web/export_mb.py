@@ -102,8 +102,8 @@ def event_json(r, settings):
     x, y = racing_line(tr, s, n)
     tx, ty = np.asarray(tr.x, float), np.asarray(tr.y, float)
     hd = np.unwrap(np.arctan2(np.gradient(ty), np.gradient(tx)))
-    hw = 0.05 if settings.centre_line else (min(settings.half_width, 1.5) if r.event == "skidpad" else settings.half_width)
-    own = getattr(tr, "has_boundaries", False) and not settings.centre_line
+    hw = 0.05 if settings.center_line else (min(settings.half_width, 1.5) if r.event == "skidpad" else settings.half_width)
+    own = getattr(tr, "has_boundaries", False) and not settings.center_line
     wl = np.asarray(tr.w_left, float) if own else hw
     wr = np.asarray(tr.w_right, float) if own else hw
     j = np.unique(np.round(np.linspace(0, len(tx) - 1, min(len(tx), 600))).astype(int))
@@ -111,7 +111,7 @@ def event_json(r, settings):
     wr_j = wr[j] if np.ndim(wr) else wr
     edges = {"left": {"x": _a(tx[j] - wl_j * np.sin(hd[j])), "y": _a(ty[j] + wl_j * np.cos(hd[j]))},
              "right": {"x": _a(tx[j] + wr_j * np.sin(hd[j])), "y": _a(ty[j] - wr_j * np.cos(hd[j]))},
-             "centre": {"x": _a(tx[j]), "y": _a(ty[j])}}
+             "center": {"x": _a(tx[j]), "y": _a(ty[j])}}
     q = r.qss
     qj = np.unique(np.round(np.linspace(0, len(q.s) - 1, min(len(q.s), 700))).astype(int)) if q is not None else None
     log = r.log or {}

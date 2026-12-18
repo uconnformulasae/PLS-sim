@@ -132,9 +132,9 @@ Limits come from the `limits:` section of the config — **check them against th
 """)
 code("""
 rules = pd.DataFrame(res.rules)[["check", "status", "limit", "observed", "margin", "detail"]]
-colour = {"PASS": "color:#1baf7a;font-weight:bold", "WARN": "color:#eda100;font-weight:bold",
+color = {"PASS": "color:#1baf7a;font-weight:bold", "WARN": "color:#eda100;font-weight:bold",
           "FAIL": "color:#e34948;font-weight:bold"}
-display(rules.style.map(lambda v: colour.get(v, ""), subset=["status"]).hide(axis="index"))
+display(rules.style.map(lambda v: color.get(v, ""), subset=["status"]).hide(axis="index"))
 """)
 
 md("## Run overview: current, pack voltage, SOC, power")
@@ -208,8 +208,8 @@ display(need.head(15).round(4))
 md("""
 ## Estimator health
 
-How much to trust the numbers above. Normalised innovations should look like N(0, 1) (mean NIS ≈ 1),
-be white (autocorrelation inside the grey band), and the current-offset estimate should be steady.
+How much to trust the numbers above. Normalized innovations should look like N(0, 1) (mean NIS ≈ 1),
+be white (autocorrelation inside the gray band), and the current-offset estimate should be steady.
 """)
 code("""
 plots.diagnostics(res.elec); plt.show()

@@ -43,15 +43,15 @@ def test_ride_height_and_toe_adjustments():
     assert abs(toe_per_tie_length(c)) > 0.1
 
 
-def test_adjustment_optimiser_never_worse():
-    from fsae_vd.adjust import optimise_event, Feature
+def test_adjustment_optimizer_never_worse():
+    from fsae_vd.adjust import optimize_event, Feature
     from fsae_vd.units import parse_quantity as Q
     c = load_config(CFG)
     c.tires.mu0, c.tires.mu_fz = tire_from_two_points(222.4, 550, 1112, 2600)
     c.tires.lambda_mu, c.powertrain.max_power, c.aero.CdA = 0.6, 60e3, 1.2
     feats = [Feature("front spring", "front.spring_rate", [Q("300 lbf/in"), Q("350 lbf/in"), Q("400 lbf/in")], "lbf/in"),
              Feature("rear spring", "rear.spring_rate", [Q("200 lbf/in"), Q("250 lbf/in")], "lbf/in")]
-    r = optimise_event(c, "skidpad", feats)
+    r = optimize_event(c, "skidpad", feats)
     assert r["best_time"] <= r["baseline_time"] + 1e-9
 
 
@@ -84,7 +84,7 @@ def test_mf61_fit_on_real_ttc():
 
 def test_mf61_proxy_longitudinal_on_real_data():
     """Fx from the project-1654 drive/brake runs (other tires) transferred to the CT17 lateral fit:
-    peak mu_x = ratio x mu_y, centred at zero slip, physical peak slip and locked-wheel fall-off."""
+    peak mu_x = ratio x mu_y, centered at zero slip, physical peak slip and locked-wheel fall-off."""
     from fsae_vd import load_ttc, notebook_utils as nu
     from fsae_vd.mf61 import MF61Tire
     from fsae_vd.mf61_fit import fit_mf61, mux_over_muy_from_ttc, transfer_longitudinal

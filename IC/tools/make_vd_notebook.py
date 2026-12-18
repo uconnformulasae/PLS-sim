@@ -14,7 +14,7 @@ code = lambda s: C.append(nbf.v4.new_code_cell(s.strip()))
 md(r"""
 # CT17 vehicle-dynamics section — predictive lap simulation
 
-Runs the full chain: **car configuration → data in the folders → logged-data cleaning → parameter identification → vehicle model → four dynamic events → every track → sensitivity → optimisation → recommendation.**
+Runs the full chain: **car configuration → data in the folders → logged-data cleaning → parameter identification → vehicle model → four dynamic events → every track → sensitivity → optimization → recommendation.**
 
 * Edit the car in `configs/ct17_baseline.yaml` (every value is commented with its source) or with `cfg.set(...)` below.
 * Data used (all from `data/`): the track set chosen by `TRACK_SET` (default `configs/tracks/ic_2026.yaml` → `data/tracks/ic_tracks2026`, layouts in `data/tracks/trackpdfs`), the CT17 hardpoints (`data/hardpoints`), the Michigan 2026 logs (`data/logs`: autocross for cleaning / fusion / laps, skidpad + autocross for grip, accel for power), the real **TTC Round 8** tire data for the 43075 16×7.5-10 LC0 on an 8-inch rim (`data/ttc`), and the engine identified from the motor dyno + logs (`data/dyno`, via `fsae_pt`).
@@ -41,7 +41,7 @@ DATA = ROOT / "data"
 SKIDPAD_RESULT = 5.092       # s, grip calibration target: best CT-17 Michigan 2026 run (R 5.057 / L 5.126)
 USE_MF61 = True              # lap simulation with the MF 6.1 tire fitted to the TTC data (False: simple model)
 RUN_ADAPTATION = True        # section 8: best trackside adjustments per event
-RUN_OPTIMISATION = True      # section 9: sensitivity + continuous optimisation (~5-10 min)
+RUN_OPTIMIZATION = True      # section 9: sensitivity + continuous optimization (~5-10 min)
 OPT_MAXITER, OPT_POPSIZE = 25, 8
 """ + NC.run_setup("vehicle_dynamics"))
 
@@ -89,7 +89,7 @@ checks
 """)
 md("""
 ### CT17 hardpoints
-The OptimumK exports in `data/hardpoints/` drive the kinematics (roll centres, camber and bump-steer curves, motion ratios, anti geometry, ARB drop-link geometry). The rear file is titled *CT-16IC* inside the export but is the CT17 rear. Rows marked `agrees = False` are real differences between the files and the paper, listed in the README.
+The OptimumK exports in `data/hardpoints/` drive the kinematics (roll centers, camber and bump-steer curves, motion ratios, anti geometry, ARB drop-link geometry). The rear file is titled *CT-16IC* inside the export but is the CT17 rear. Rows marked `agrees = False` are real differences between the files and the paper, listed in the README.
 """)
 code(r"""
 hp_checks = vd.validate.hardpoint_checks(cfg)
@@ -125,7 +125,7 @@ if log is not None:
 """)
 
 md("""
-## 3. Clean the data (error minimisation)
+## 3. Clean the data (error minimization)
 Spike/range/stuck-sensor removal → anti-aliased resampling → Winter cut-off + zero-phase filter → IMU alignment → Kalman/RTS fusion → spline path curvature → laps → distance-domain ensemble. See README *Data processing* for the method and the reasons.
 """)
 code(r"""
@@ -296,12 +296,12 @@ code(r"""
 # cfg.adjustability.camber_shim_range = [Q("-0.06 in"), Q("0.06 in")]
 # cfg.adjustability.tie_rod_range, cfg.adjustability.tie_rod_step = [Q("-2 mm"), Q("2 mm")], Q("0.5 mm")
 feats, skipped = vd.adjust.build_space(cfg)
-print("optimised:", [f"{f.name} ({len(f.values)} settings)" for f in feats])
-display(pd.DataFrame(skipped, columns=["not optimised", "reason"]))
+print("optimized:", [f"{f.name} ({len(f.values)} settings)" for f in feats])
+display(pd.DataFrame(skipped, columns=["not optimized", "reason"]))
 """)
 code(r"""
 if RUN_ADAPTATION:
-    adapt = vd.adjust.optimise_all_events(cfg, tracks)
+    adapt = vd.adjust.optimize_all_events(cfg, tracks)
     display(save_table(adapt["summary"], "adaptation_summary"))
     display(save_table(adapt["settings_by_event"], "adaptation_settings"))
     save(plots.adaptation(adapt), "adaptation")
@@ -312,7 +312,7 @@ if RUN_ADAPTATION:
 """)
 
 md("""
-## 9. Sensitivity, continuous optimisation and recommendation
+## 9. Sensitivity, continuous optimization and recommendation
 Choose the parameters, their bounds or discrete settings. Rule/physical limits go in the bounds.
 """)
 code(r"""
@@ -323,21 +323,21 @@ PARAMS = [
     opt.Param("rear.static_camber_deg", (-3.0, -0.25), label="rear static camber", step=0.25),
     opt.Param("steering.ackermann_fraction", choices=[0.92, 0.99], label="Ackermann"),
 ]
-if RUN_OPTIMISATION:
+if RUN_OPTIMIZATION:
     base, sens = opt.sensitivity(cfg, PARAMS, tracks)
     display(save_table(sens.round(4), "sensitivity"))
     save(plots.sensitivity_tornado(sens), "sensitivity");
 """)
 code(r"""
-if RUN_OPTIMISATION:
+if RUN_OPTIMIZATION:
     t0 = time.time()
-    result = opt.optimise(cfg, PARAMS, tracks, maxiter=OPT_MAXITER, popsize=OPT_POPSIZE, freq_bounds=(1.5, 4.0))
+    result = opt.optimize(cfg, PARAMS, tracks, maxiter=OPT_MAXITER, popsize=OPT_POPSIZE, freq_bounds=(1.5, 4.0))
     rob = opt.robustness(cfg, result["best_cfg"], tracks)
     table, ev, verdict = opt.recommend(result, PARAMS, rob, units={
         "front.spring_rate": "lbf/in", "rear.spring_rate": "lbf/in"})
     display(save_table(table, "recommendation")); display(save_table(ev, "recommendation_events")); display(save_table(rob, "robustness"))
     print("\n".join(verdict)); print(f"({time.time() - t0:.0f} s)")
-    save(plots.optimisation_history(result), "optimisation")
+    save(plots.optimization_history(result), "optimization")
     vd.save_config(result["best_cfg"], RUN.file("recommended_setup.yaml"))
 """)
 

@@ -5,7 +5,7 @@ import dataclasses as dc
 
 import numpy as np
 
-# LHV [J/kg], stoichiometric AFR, density [kg/m^3], CO2 [kg per litre] (FSAE rules conversion)
+# LHV [J/kg], stoichiometric AFR, density [kg/m^3], CO2 [kg per liter] (FSAE rules conversion)
 FUELS = {
     "gasoline": {"lhv": 43.0e6, "afr": 14.7, "rho": 740.0, "co2_per_l": 2.31, "restrictor_rule": 0.020},
     "e85": {"lhv": 29.2e6, "afr": 9.8, "rho": 785.0, "co2_per_l": 1.65, "restrictor_rule": 0.019},

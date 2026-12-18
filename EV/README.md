@@ -92,7 +92,7 @@ ev.outputs.write_results(res, status)
 | `energy_sweep.csv`, `gearing_sweep.csv` | the two studies |
 | `figures/01…13_*.png` | powertrain envelope, acceleration, lap traces, track maps, energy breakdown, motor efficiency map, endurance per lap and against time, the two sweeps |
 
-## Not modelled yet
+## Not modeled yet
 
 * One motor driving the rear axle through a differential. Hub motors, AWD or torque vectoring need a new
   drive-split model.

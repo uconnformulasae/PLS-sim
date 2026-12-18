@@ -1,4 +1,4 @@
-"""Self-contained HTML report (figures embedded) for one analysed run."""
+"""Self-contained HTML report (figures embedded) for one analyzed run."""
 from __future__ import annotations
 
 import base64

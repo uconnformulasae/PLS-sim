@@ -1,0 +1,11 @@
+# =====================================================================
+#  CT-15 IC powertrain - OVERLAY on the CT-17 (ct17_powertrain.yaml): Yamaha R6, same engine as the CT-17
+#  (3-view drawing). Final drive from "A0-15IC Full Car Model.SLDASM": 311-02-15IC Drive Sprocket 62 mm OD
+#  = 11T, 352-04-15IC Driven Sprocket 161 mm OD = 30T, 520 chain.
+# =====================================================================
+name: CT15IC_powertrain
+base: ct17_powertrain.yaml
+confirmed: [final_drive.front_sprocket, final_drive.rear_sprocket]
+final_drive:
+  front_sprocket: 11                # CAD15
+  rear_sprocket: 30                 # CAD15

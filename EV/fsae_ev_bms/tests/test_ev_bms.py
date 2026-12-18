@@ -51,7 +51,7 @@ def test_rc_step_exact_for_ramp():
     assert abs(R * w1 * k * T - (k * R / tau) * (tau * T - tau ** 2 * (1 - np.exp(-T / tau)))) < 1e-12
 
 
-def test_thermal_discretisation_matches_fine_euler():
+def test_thermal_discretization_matches_fine_euler():
     cfg = _pack(ns=3)
     from fsae_ev_bms.thermal import _matrices
     Phi, Gam, _, _ = _matrices(cfg, 3, 1.0)
@@ -62,7 +62,7 @@ def test_thermal_discretisation_matches_fine_euler():
     for _ in range(1000):
         y = PhiF @ y + GamF @ q
     assert np.allclose(Phi @ x + Gam @ q, y, atol=1e-9)
-    # steady state: core - can = q * R_cs / Np, can - air = q * R_sa / Np (neighbours aside)
+    # steady state: core - can = q * R_cs / Np, can - air = q * R_sa / Np (neighbors aside)
     z = x.copy()
     for _ in range(20000):
         z = Phi @ z + Gam @ np.full(3, 4.0)
