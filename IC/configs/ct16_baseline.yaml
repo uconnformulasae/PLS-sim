@@ -2,20 +2,29 @@
 #  UConn FSAE CT-16 IC (FSAE Michigan 2025) - as built, for comparison
 #  OVERLAY on the CT-17 (ct17_baseline.yaml): every value NOT listed here is inherited, so the car runs on the CT-17's
 #  CG and weight split, springs/dampers/ARBs, aero loads, brakes and tire grip until those are known.
-#  Source: "A0-CT16IC Full Car Model-CL05Laptop.SLDASM" (frame-design assembly: spaceframe, engine, suspension sketch part), read with IC/tools/sw_read.py (2026-12-17).
+#  Sources: "A0-CT16IC Full Car Model-CL05Laptop.SLDASM" (frame-design assembly: spaceframe, engine, suspension sketch part),
+#           read with IC/tools/sw_read.py (2026-12-17), and the CT-16 IC full-car drawing ("CT16IC Full Car Drawing (#4)",
+#           3 sheets, 3/20/2025, draft): length 115.49 in, height 49.25 in, wheelbase 61 in, tracks 47 / 46 in.
 #  Tags: CAD15 = measured from the CAD below    TECH = weighed at tech    COMP = that competition's results
+#        DRW16 = the CT-16 IC full-car drawing
 #        ASSUMED = inferred, CHECK it.  Values listed here without a tag in `confirmed` count as placeholders.
 #  The assembly holds only the A10-16IC spaceframe (3700 cm^3 of tube = 29.0 kg as 4130, CT-17 28.5 kg), the R6 and
 #  its 11T sprocket; the suspension is a sketch part (16IC Suspension Geometry V1) whose sketch is not saved in the
-#  assembly. Wheelbase, tracks and suspension are the CT-17's until that part or a drawing is read.
+#  assembly. Wheelbase and tracks are from the drawing (the same as the CT-15's); the suspension hard points, motion
+#  ratios and anti geometry are still the CT-17's. The OptimumK export "CT-16IC Suspension Rear" is not used: it is the
+#  file data/hardpoints/CT17_rear.csv, which the team identified as the CT-17 rear despite its title.
 # =====================================================================
 name: CT16IC_as_built
 base: ct17_baseline.yaml
 
-confirmed: [mass.mass_no_driver]
+confirmed: [mass.mass_no_driver, geometry.wheelbase, geometry.track_front, geometry.track_rear]
 
 mass:
   mass_no_driver: 221.4 kg          # TECH: FSAE Michigan 2025
+geometry:
+  wheelbase: 61 in                  # DRW16: sheet 2
+  track_front: 47 in                # DRW16: sheet 2
+  track_rear: 46 in                 # DRW16: sheet 2
 events:
   tmin_accel: 4.169 s                # COMP: FSAE Michigan 2025 IC, best time of the class
   tmin_skidpad: 5.08 s

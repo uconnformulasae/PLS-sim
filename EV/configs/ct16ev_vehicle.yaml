@@ -17,7 +17,7 @@ confirmed: [mass.mass_no_driver]
 mass:
   mass_no_driver: 220 kg            # TECH: FSAE Michigan 2025
 geometry:
-  wheelbase: 61 in                  # ASSUMED: the CT-15 corners (CT-15 IC drawing)
+  wheelbase: 61 in                  # ASSUMED: the CT-15 corners (CT-15 IC drawing; the CT-16 IC drawing gives the same 61 / 47 / 46 in)
   track_front: 47 in                # ASSUMED
   track_rear: 46 in                 # ASSUMED
 front:                              # ASSUMED: the CT-15 corners the CT-16 EV frame was designed around
