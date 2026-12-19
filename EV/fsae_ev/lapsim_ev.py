@@ -125,6 +125,8 @@ def solve_ev(track: Track, veh: EVVehicle, tggv, tables: EVTables | None = None,
 
 # --------------------------------------------------------------------------- channels
 def ev_channels(veh: EVVehicle, T: EVTables, v, ax, ay, t, state: PackState):
+    if veh.ep.hub:
+        return _ev_channels_hub(veh, T, v, ax, ay, t, state)
     ep, m, evc = veh.ep, veh.ep.motor, veh.evc
     jv = np.clip(np.rint(v / T.dv).astype(int), 0, T.v.size - 1)
     ds_ = veh.diff_state(v, ax, ay)
@@ -157,7 +159,7 @@ def ev_channels(veh: EVVehicle, T: EVTables, v, ax, ay, t, state: PackState):
     F_fric_f = brake * bias
     loss_dl = np.where(drive, P_mech * (1 - ep.eta), F_regen * v * (1 - ep.eta))
     # motor winding temperature (lumped)
-    mc = evc.motor
+    mc = ep.mc
     Tm = np.empty_like(t)
     x = state.motor_temp
     dtv = np.diff(t, append=t[-1])
@@ -186,6 +188,107 @@ def ev_channels(veh: EVVehicle, T: EVTables, v, ax, ay, t, state: PackState):
         "motor_efficiency": np.where(P_mech > 100, P_mech / np.maximum(P_dc, 1e-9),
                                      np.where(P_dc < -100, P_dc / np.minimum(P_mech, -1e-9), np.nan)),
     }
+    out.update(pk)
+    out["E_acc_kWh"] = np.r_[0.0, np.cumsum((pk["V_pack"] * pk["I_pack"])[:-1] * np.diff(t))] / 3.6e6
+    return out, st, end
+
+
+WHEELS = ("fo", "fi", "ro", "ri")            # front / rear, outside / inside of the turn
+
+
+def _ev_channels_hub(veh: EVVehicle, T: EVTables, v, ax, ay, t, state: PackState):
+    """The lap channels with a motor at each driven wheel. Same keys as the single-motor car, where
+    ``motor_torque`` is the motor working hardest at each instant (the one that sets the peak, the rms against the
+    continuous rating and the temperature), plus each motor: ``motor_torque_<wheel>``, ``F_drive_<wheel>``.
+    Losses, powers and the accumulator are those of all motors together."""
+    ep, m, evc, h = veh.ep, veh.ep.motor, veh.evc, veh.evc.hub
+    mc = ep.mc
+    jv = np.clip(np.rint(v / T.dv).astype(int), 0, T.v.size - 1)
+    ds_ = veh.diff_state(v, ax, ay)
+    st = ds_["state"]
+    R = veh.resist_state(st)
+    F_req = T.meq * ax + R                                   # at the contact patches (+ drive, - brake)
+    drive = F_req > 0
+    bias = veh.bias if veh.bias is not None else 0.6
+    brake = np.maximum(-F_req, 0.0)
+    keys = WHEELS if ep.nf else WHEELS[2:]
+    # drive: the vehicle model's wheel-by-wheel split, each motor inside its own limit and all inside the accumulator's
+    tot = np.maximum(ds_["drive"], 1e-9)
+    k_t = ep.r / (ep.G * ep.eta)
+    target = np.minimum(np.maximum(F_req, 0.0) * k_t, ep.n * T.T[jv])      # motor torque, all motors together
+    cap_m = T.T_motor[jv]
+    Td = {k: np.minimum(target * ds_["drive_w"][k] / tot, cap_m) for k in keys}
+    short = target - sum(Td.values())                         # what a motor at its limit passes to the others
+    room = sum(cap_m - x for x in Td.values())
+    Td = {k: x + short * (cap_m - x) / np.maximum(room, 1e-9) for k, x in Td.items()}
+    # regen: each axle's motors take a share of that axle's braking force (friction brakes the rest)
+    cap = T.F_regen_wheel[jv]
+    Fr_f = np.minimum(brake * bias * h.front_regen_share, ep.nf * cap) if ep.nf else np.zeros_like(v)
+    Fr_r = np.minimum(brake * (1 - bias) * evc.regen.rear_brake_share, ep.nr * cap)
+    s_r = np.minimum(1.0, T.F_regen[jv] / np.maximum(Fr_f + Fr_r, 1e-9))
+    Fr_f, Fr_r = Fr_f * s_r, Fr_r * s_r
+    rpm = ep.rpm(v)
+    w = rpm * np.pi / 30
+    i_chg = ep.pack.charge_current_limit(state.soc, state.temp, evc.regen.max_soc)
+    power_trim = np.ones_like(v)
+    for it in range(3):
+        Tm = {k: np.where(drive, Td[k], -(Fr_f / max(ep.nf, 1) if k[0] == "f" else Fr_r / ep.nr) * ep.r * ep.eta / ep.G)
+              for k in keys}
+        loss = {k: m.losses(Tm[k], rpm, state.motor_temp) for k in keys}
+        cu, iron, inv = (sum(loss[k][j] for k in keys) for j in range(3))
+        P_mech = sum(Tm.values()) * w
+        P_dc = P_mech + cu + iron + inv
+        P_acc = P_dc + ep.p_aux
+        pk, end = ep.pack.simulate(t, P_acc, state)
+        over = -pk["I_pack"] > i_chg                         # as the single-motor car: regen above the cells' charge limit
+        hot = drive & (P_acc > T.p_limit)                    # the tables hold the power limit with every motor at one
+        if it == 2 or not (over.any() or hot.any()):         # torque; an uneven split costs a little more copper loss
+            break
+        trim = np.where(over, 0.995 * i_chg / np.maximum(-pk["I_pack"], 1e-9), 1.0)
+        Fr_f, Fr_r = Fr_f * trim, Fr_r * trim
+        f = np.where(hot, T.p_limit / np.maximum(P_acc, 1.0), 1.0)
+        power_trim = power_trim * f
+        Td = {k: x * f for k, x in Td.items()}
+    F_regen = Fr_f + Fr_r
+    F_fric_f, F_fric_r = brake * bias - Fr_f, brake * (1 - bias) - Fr_r
+    loss_dl = np.where(drive, P_mech * (1 - ep.eta), F_regen * v * (1 - ep.eta))
+    # winding temperature of every motor (lumped); the pack state carries the hottest
+    heat = np.stack([loss[k][0] + loss[k][1] for k in keys])
+    x = np.full(len(keys), float(state.motor_temp))
+    Tmot = np.empty((len(keys), t.size))
+    dtv = np.diff(t, append=t[-1])
+    for i in range(t.size):
+        Tmot[:, i] = x
+        x = x + dtv[i] * (heat[:, i] - mc.ua_coolant * (x - mc.coolant_temp)) / mc.thermal_mass
+    end.motor_temp = float(x.max())
+    Tall = np.stack([Tm[k] for k in keys])
+    T_hard = Tall[np.argmax(np.abs(Tall), axis=0), np.arange(t.size)]
+    z = np.zeros_like(v)
+    Fd = {k: (np.where(drive, Td[k] / k_t, 0.0) if k in keys else z) for k in WHEELS}
+    wheel_T = np.where(drive, F_req, -F_regen) * ep.r
+    rolling = (veh.crr + veh.toe_drag_coef) * (veh.m * 9.80665 + st["downforce"])
+    out = {
+        "motor_rpm": rpm, "motor_torque": T_hard, "motor_torque_max": T.T[jv], "regen_torque_max": T.T_regen[jv],
+        "I_phase": np.abs(T_hard) / mc.kt, "P_mech_kW": P_mech / 1e3, "P_dc_kW": P_dc / 1e3, "P_acc_kW": P_acc / 1e3,
+        "P_regen_kW": np.where(P_dc < 0, -P_dc, 0.0) / 1e3,
+        "throttle": 100 * np.clip(np.where(drive, sum(Td.values()) / np.maximum(ep.n * T.T[jv], 1e-6), 0.0), 0, 1),
+        "F_drive": np.maximum(F_req, 0.0), "F_regen": F_regen, "F_regen_front": Fr_f, "F_regen_rear": Fr_r,
+        "F_brake_front": F_fric_f, "F_brake_rear": F_fric_r,
+        "loss_copper_W": cu, "loss_iron_W": iron, "loss_inverter_W": inv, "loss_driveline_W": loss_dl,
+        "loss_pack_W": pk["cell_heat_W"] * ep.pack.ns * ep.pack.npar + pk["I_pack"] ** 2 * ep.pack.r_ic,
+        "P_aux_W": np.full_like(v, ep.p_aux), "P_brake_front_kW": F_fric_f * v / 1e3,
+        "P_brake_rear_kW": F_fric_r * v / 1e3, "P_drag_kW": st["drag"] * v / 1e3,
+        "P_rolling_kW": (rolling + st.get("cornering_drag", 0.0)) * v / 1e3,
+        "motor_temp_C": Tmot.max(0), "axle_torque": wheel_T, "chain_tension": ep.chain_tension(wheel_T),
+        "T_halfshaft_inner": Fd["ri"] * ep.r, "T_halfshaft_outer": Fd["ro"] * ep.r,       # no shafts: the wheel torques
+        "F_rear_inner": Fd["ri"], "F_rear_outer": Fd["ro"], "F_front_inner": Fd["fi"], "F_front_outer": Fd["fo"],
+        "power_trim": power_trim, "diff_Mz": ds_["Mz"], "front_drive_share": np.where(drive, (Fd["fi"] + Fd["fo"]) / np.maximum(F_req, 1e-9), 0.0),
+        "motor_efficiency": np.where(P_mech > 100, P_mech / np.maximum(P_dc, 1e-9),
+                                     np.where(P_dc < -100, P_dc / np.minimum(P_mech, -1e-9), np.nan)),
+    }
+    for j, k in enumerate(keys):
+        out[f"motor_torque_{k}"] = Tm[k]
+        out[f"motor_temp_{k}_C"] = Tmot[j]
     out.update(pk)
     out["E_acc_kWh"] = np.r_[0.0, np.cumsum((pk["V_pack"] * pk["I_pack"])[:-1] * np.diff(t))] / 3.6e6
     return out, st, end
@@ -372,7 +475,7 @@ def endurance(veh: EVVehicle, tggv, track: Track, distance=22000.0, p_limit=None
             break
         if i == n // 2 - 1 and change:
             state = ep.pack.rest(state, change)
-            mc = evc.motor
+            mc = ep.mc
             state.motor_temp = mc.coolant_temp + (state.motor_temp - mc.coolant_temp) * float(
                 np.exp(-change * mc.ua_coolant / mc.thermal_mass))
     df = pd.DataFrame(rows).set_index("lap")
@@ -403,9 +506,12 @@ def energy_sweep(veh: EVVehicle, tggv, track: Track, power_limits_kW=(80, 70, 60
 def gearing_sweep(cfg, evc, bcfg, tggv, tracks, ratios=None):
     """Acceleration and autocross time, top speed and autocross energy for each reduction ratio."""
     rows = []
-    for g in ratios or evc.drivetrain.ratio_options:
+    for g in ratios or (evc.hub.ratio_options if evc.is_hub else evc.drivetrain.ratio_options):
         e = evc.copy()
-        e.drivetrain.ratio = float(g)
+        if e.is_hub:
+            e.hub.ratio = float(g)
+        else:
+            e.drivetrain.ratio = float(g)
         veh = EVVehicle(cfg, e, bcfg)
         T = veh.tables0
         acc = accel_run(veh, tggv, T, cfg.events.accel_length)
@@ -417,3 +523,29 @@ def gearing_sweep(cfg, evc, bcfg, tggv, tracks, ratios=None):
                        autocross_traction_limited_pct=a.summary["time_traction_%"])
         rows.append(row)
     return pd.DataFrame(rows).set_index("ratio")
+
+
+def layout_study(cfg, evc, bcfg, layouts=None, events=("acceleration", "skidpad", "autocross", "endurance"), tracks=None):
+    """The same car with each drivetrain layout (single motor / rear hub motors / four hub motors): event times and
+    points, mass, endurance energy and regen, final SOC, hottest motor. Each layout is a full run with its own mass
+    changes, drive split and traction envelope. Returns (DataFrame indexed by layout, {layout: EVEventResults})."""
+    from .config import LAYOUTS
+    rows, runs = [], {}
+    for lay in layouts or LAYOUTS:
+        e = evc.copy()
+        e.drivetrain.layout = lay
+        res = run_events_ev(cfg, e, bcfg, tracks=tracks, events=events)
+        veh, T = res.vehicle, res.tables
+        row = {"layout": lay, "motors": veh.ep.n, "mass_kg": veh.m, "front_weight_%": 100 * veh.ff,
+               "peak_force_N": float(T.F.max()), "top_speed_kph": 3.6 * T.v_top,
+               **{f"{k}_s": v for k, v in res.times.items()}, **{f"{k}_pts": v for k, v in res.points.items()},
+               "points": float(sum(res.points.values()))}
+        if res.endurance is not None:
+            d = res.endurance
+            row.update(endurance_kWh=float(d["energy_kWh"].sum()), regen_kWh=float(d["regen_kWh"].sum()),
+                       final_soc=float(d["soc_end"].iloc[-1]), motor_temp_max_C=float(d["motor_temp_end_C"].max()),
+                       rms_motor_torque_Nm=float(d["rms_motor_torque_Nm"].max()),
+                       continuous_torque_Nm=float(veh.ep.mc.continuous_torque), finished=bool(d.attrs["finished"]))
+        rows.append(row)
+        runs[lay] = res
+    return pd.DataFrame(rows).set_index("layout"), runs

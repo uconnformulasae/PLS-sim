@@ -58,6 +58,7 @@ accumulator:
   sag_branches: r0+r1               # resistance used for the instantaneous power limit: 'r0', 'r0+r1' or 'r0+r1+r2'
 
 drivetrain:
+  layout: single                    # 'single' (this car) | 'rear_hub' | 'awd_hub': hub motors, see ev_hub_rear_powertrain.yaml
   type: chain                       # 'chain' or 'gear' (text only; the losses are in `efficiency`)
   front_sprocket: 12                # teeth (motor)  -> ratio = rear / front
   rear_sprocket: 42                 # teeth (differential)

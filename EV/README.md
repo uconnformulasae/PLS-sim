@@ -92,10 +92,106 @@ ev.outputs.write_results(res, status)
 | `energy_sweep.csv`, `gearing_sweep.csv` | the two studies |
 | `figures/01…13_*.png` | powertrain envelope, acceleration, lap traces, track maps, energy breakdown, motor efficiency map, endurance per lap and against time, the two sweeps |
 
+## Hub motors (the planned change of layout)
+
+`drivetrain.layout` in the powertrain file picks the driveline. Everything else (accumulator, chassis, tires,
+aero, tracks, scoring) is the same car, so two runs differ only by the layout.
+
+| layout | what it is |
+|---|---|
+| `single` | one motor, chain, limited-slip differential, rear drive (the CT-17EV / CT-18EV as built) |
+| `rear_hub` | a motor, inverter and planetary reduction at each rear wheel; no chain, no differential |
+| `awd_hub` | the same at all four wheels |
+
+```bash
+python tools/ev_lapsim.py --compare-layouts            # the three layouts on this car, side by side
+python tools/ev_lapsim.py --layout awd_hub             # a full run (results, figures, sweeps) with four hub motors
+python tools/ev_lapsim.py --vehicle configs/ct18ev_vehicle.yaml --powertrain configs/ev_hub_awd_powertrain.yaml
+```
+
+```python
+df, runs = ev.layout_study(cfg, evc, bcfg)             # times, points, mass, energy, regen, motor temperature
+evc.set("drivetrain.layout", "rear_hub"); evc.set("hub.ratio", 14); evc.set("hub.torque_vectoring", 0.5)
+```
+
+The hub option's inputs are the `hub:` section (`configs/ev_hub_rear_powertrain.yaml` lists every one):
+`hub.motor.*` and `hub.inverter.*` (per motor), `hub.ratio`, `hub.efficiency`, the controller
+(`hub.torque_vectoring`, `hub.front_torque_share`, `hub.regen_max_torque`, `hub.front_regen_share`) and the mass
+changes (`hub.removed_mass`, `hub.corner_mass`, `hub.inverter_mass` and where they sit). **All are placeholders**
+(a 21 N m / 20 000 rpm class motor, 13 : 1 planetary) until a motor and gearbox are chosen.
+
+What the model does with a hub layout:
+
+* **Mass** (`config.apply_layout_mass`): the single-motor driveline comes out, a motor and planetary go in at each
+  driven corner as unsprung mass, an inverter per motor as sprung mass. Total mass, front weight fraction, CG
+  height, unsprung masses and yaw inertia follow, and with them load transfer and the tire loads.
+* **Powertrain limits** (`EVTables`): all motors on one accumulator. The 80 kW rule, cell current and voltage sag
+  limit the motors together; each motor also has its own torque, speed and field-weakening limit.
+* **Drive at each wheel** (`EVVehicle._wheel_fx_hub`): front / rear by axle load (or a fixed share), left / right
+  between equal torque and load-proportional. A wheel that would need more than its motor can give passes the
+  excess to the others. The left-right difference is a yaw moment in the axle balance. Each tire's combined
+  slip is checked with its own drive force, so all-wheel drive raises the traction limit and the corner-exit limit.
+* **Regen**: each driven axle's motors take a share of that axle's braking force, so four motors also recover the
+  front axle's braking energy. The cells' charge limit is still the ceiling.
+* **Anti-squat**: the motor reacts on the upright, so the drive force acts along the outboard (brake) force line.
+* **Channels**: per-motor torque and temperature (`motor_torque_ro`, ...), per-wheel drive force, front share,
+  regen by axle. `motor_torque` is the motor working hardest (checked against the continuous rating).
+* **Transient models** (the time-domain chassis `fsae_vd.multibody`, the corner model and the multibody car
+  `fsae_mbd`): the same split (`hub_torques`), each driven wheel carries its own motor's reflected inertia,
+  the powertrain envelope and accumulator power are those of all motors. So the optimal-control lap and the
+  multibody car predict the layout change as well as the quasi-steady lap.
+* **Website**: the e-drive studio has the layout as a setting, a Layout chapter that compares the three, the hub
+  ratio and controller options, and the layout in its setup sweep. Its 3-D model is rebuilt for the layout: a motor
+  and planetary in each driven wheel, an inverter per motor, no chain or differential. "Put into the car" carries it to every run.
+
+First result, with placeholder inputs only (it shows the shape of the trade, not a decision):
+
+| | single | rear hub | four hub |
+|---|---|---|---|
+| mass with driver [kg] | 308 | 297 | 315 |
+| acceleration [s] | 3.83 | 4.25 | 3.60 |
+| skidpad [s] | 5.26 | 5.19 | 5.20 |
+| autocross [s] | 40.48 | 41.28 | 40.02 |
+| endurance energy [kWh] | 6.60 | 6.44 | 6.01 |
+| regen over endurance [kWh] | 1.11 | 1.07 | 1.60 |
+| hottest motor [degC] | 67 | 103 | 69 |
+
+Two motors of this size have less torque than the single motor, so the rear-hub car is slower in a straight line
+and its motors run close to their thermal limit; four of them reach the 80 kW limit with all four tires driving.
+
+Plan, in order (what turns the placeholder study into a prediction):
+
+1. Choose candidate motors and enter each data sheet in `hub.motor` / `hub.inverter` (peak and continuous torque,
+   speed, kt, phase resistance, a measured torque curve and loss map if the supplier gives one). One powertrain
+   file per candidate.
+2. Enter the mass budget from CAD: `hub.corner_mass`, `hub.inverter_mass`, `hub.removed_mass` and their positions.
+   Re-run `--compare-layouts`.
+3. Size the planetary with the gearing sweep (`hub.ratio_options`) against top speed and launch traction.
+4. Check the accumulator: four inverters raise the peak dc current and the regen current; run the endurance power
+   sweep for the hub layout and the BMS tools on its duty cycle.
+5. Suspension: the upright and the hard points change with a motor in the wheel. Put the new hard points in the
+   vehicle file; the unsprung mass already moves the ride and load-transfer numbers.
+6. Controller: replace the static split with the team's torque-vectoring law (see below) and tune it on the
+   multibody car.
+7. Validate against the first hub-motor test data (the log pipeline is the same as the CT-17's).
+
+Not modeled yet for hub motors:
+
+* Torque vectoring is a static split by wheel load. A yaw-rate controller, per-wheel traction control with
+  slip targets, and power-limited torque allocation are the next model step (the transient models have the wheel
+  speeds and yaw rate it needs).
+* The force tables hold the accumulator limit with every motor at the same torque; an uneven split costs slightly
+  more copper loss, trimmed in the channels (`power_trim`, under 3 %).
+* Motor loss is the analytic model; a measured efficiency map is not read yet.
+* The heavier unsprung corner changes ride and tire-load variation on bumps. The multibody car carries the
+  unsprung mass; the quasi-steady lap does not see road roughness.
+* Front drive forces are not rotated by the steer angle in the quasi-steady lap.
+* The split-axle (halfshaft) driveline option does not apply; hub layouts use the rigid driveline.
+
 ## Not modeled yet
 
-* One motor driving the rear axle through a differential. Hub motors, AWD or torque vectoring need a new
-  drive-split model.
+* Hub motors: see the list at the end of "Hub motors" below (closed-loop torque vectoring, a measured hub
+  motor, unsprung-mass ride effects on grip).
 * Motor losses are an analytic model (copper + iron). A measured efficiency map is not read yet.
 * The pack is the mean cell times the series count; cell-to-cell spread is in the BMS tools only.
 * No lift-and-coast or driver model: the car is always at a limit, so the endurance energy is the upper bound

@@ -31,8 +31,10 @@ ALPHA_CU = 0.00393       # 1/K copper resistance temperature coefficient
 
 # --------------------------------------------------------------------------- motor + inverter
 class Motor:
+    """One motor with its inverter: the central motor, or one hub motor (``evc.drive_motor``)."""
+
     def __init__(self, evc: EVConfig):
-        self.c, self.inv, self.st = evc.motor, evc.inverter, evc.strategy
+        self.c, self.inv, self.st = evc.drive_motor, evc.drive_inverter, evc.strategy
         self.curve = None
         if self.c.torque_curve_file:
             d = pd.read_csv(self.c.torque_curve_file)
@@ -208,19 +210,43 @@ class Pack:
 
 # --------------------------------------------------------------------------- whole powertrain
 class EVPowertrain:
+    """Motor(s), reduction and accumulator. ``layout`` single: one motor through the chain and differential;
+    rear_hub / awd_hub: ``n`` identical hub motors, each with its own inverter and planetary reduction, on one
+    accumulator. ``motor`` is ONE motor; torques in EVTables and the lap channels are per motor."""
+
     def __init__(self, evc: EVConfig, bcfg, tire_radius: float, mass: float):
         self.evc = evc
+        self.layout = evc.layout
+        self.hub = evc.is_hub
+        self.nf, self.nr = evc.motors                     # motors on the front / rear axle
+        self.n = self.nf + self.nr
+        self.mc, self.ic = evc.drive_motor, evc.drive_inverter
         self.motor = Motor(evc)
         self.pack = Pack(bcfg, evc)
-        self.G = evc.drivetrain.overall
-        self.eta = evc.drivetrain.efficiency
         self.r = tire_radius * evc.wheels.rolling_radius_factor
         self.m = mass
         w = evc.wheels
-        j = 2 * w.front_corner_inertia + 2 * w.rear_corner_inertia + evc.drivetrain.inertia \
-            + evc.motor.rotor_inertia * self.G ** 2
+        if self.hub:
+            h = evc.hub
+            self.G, self.eta = float(h.ratio), h.efficiency
+            self.I_dl = self.n * (h.inertia + self.mc.rotor_inertia * self.G ** 2)   # all motors, at the wheels
+            self.regen_torque = h.regen_max_torque
+        else:
+            self.G, self.eta = evc.drivetrain.overall, evc.drivetrain.efficiency
+            self.I_dl = evc.drivetrain.inertia + self.mc.rotor_inertia * self.G ** 2
+            self.regen_torque = evc.regen.max_torque
+        j = 2 * w.front_corner_inertia + 2 * w.rear_corner_inertia + self.I_dl
         self.meq = mass + j / self.r ** 2
         self.p_aux = evc.lv.aux_power / max(evc.lv.dcdc_efficiency, 1e-6)
+
+    @property
+    def max_dc_current(self):
+        """Inverter dc current limit of all motors together [A]."""
+        return self.n * self.ic.max_dc_current
+
+    def wheel_force(self, torque):
+        """Force at ONE driven wheel's contact patch for a motor torque (hub layouts: one motor per wheel)."""
+        return np.asarray(torque, float) * self.G * self.eta / self.r
 
     def rpm(self, v):
         return np.asarray(v, float) / self.r * self.G * 30 / np.pi
@@ -242,7 +268,7 @@ class EVPowertrain:
 
     def chain_tension(self, axle_torque):
         d = self.evc.drivetrain
-        if d.type != "chain" or not d.rear_sprocket:
+        if self.hub or d.type != "chain" or not d.rear_sprocket:
             return np.full(np.shape(axle_torque), np.nan)
         radius = d.chain_pitch / (2 * np.sin(np.pi / d.rear_sprocket))
         return np.abs(axle_torque) / radius
@@ -258,18 +284,23 @@ class EVTables:
         self.dv = dv
         v = self.v = np.arange(0.0, v_max + dv, dv)
         rpm = self.rpm = ep.rpm(v)
-        self.T, self.code, self.P_acc = self._max_drive(rpm, st)
-        self.F = self.T * ep.G * ep.eta / ep.r
+        self.T, self.code, self.P_acc = self._max_drive(rpm, st)          # T: per motor, all motors at one torque
+        self.F = ep.n * self.T * ep.G * ep.eta / ep.r
+        # one motor's own limit (no accumulator limit): what a single wheel can get when the others give it up
+        e0 = float(ep.pack.voc(st.soc, st.temp)) - st.v1 - st.v2
+        self.T_motor = np.minimum(ep.motor.torque_limit(rpm, e0, st.motor_temp)[0], ep.motor.torque_cap(st.motor_temp))
+        self.F_wheel = self.T_motor * ep.G * ep.eta / ep.r
         self.R = resist(np.maximum(v, 0.0))
         self.meq = ep.meq
         self.A = (self.F - self.R) / self.meq
         self.T_regen, self.P_regen = self._max_regen(rpm, st)
-        self.F_regen = self.T_regen * ep.G / (ep.eta * ep.r)
+        self.F_regen = ep.n * self.T_regen * ep.G / (ep.eta * ep.r)
+        self.F_regen_wheel = self.T_regen_cap * ep.G / (ep.eta * ep.r)   # one motor's regen limit at its wheel(s)
         neg = np.flatnonzero((self.A <= 0) & (v > 5))
         v_top = float(v[neg[0]]) if neg.size else float(v[-1])
         if ep.evc.strategy.max_speed:
             v_top = min(v_top, ep.evc.strategy.max_speed)
-        self.v_top = min(v_top, ep.v_at(ep.evc.motor.max_rpm))
+        self.v_top = min(v_top, ep.v_at(ep.mc.max_rpm))
 
     def idx(self, v):
         return min(int(v / self.dv + 0.5), self.v.size - 1)
@@ -277,7 +308,7 @@ class EVTables:
     # -- drive: largest torque inside every limit, by bisection (all speeds at once)
     def _drive_ok(self, T, rpm, st, e, r, i_max, v_floor):
         ep, m = self.ep, self.ep.motor
-        p = m.p_dc(T, rpm, st.motor_temp) + ep.p_aux
+        p = ep.n * m.p_dc(T, rpm, st.motor_temp) + ep.p_aux
         i, real = ep.pack.current(p, e, r)
         vdc = e - i * r
         t_lim, mcode = m.torque_limit(rpm, vdc, st.motor_temp)
@@ -290,8 +321,8 @@ class EVTables:
     def _max_drive(self, rpm, st):
         ep, pk = self.ep, self.ep.pack
         e, r = float(pk.voc(st.soc, st.temp)) - st.v1 - st.v2, pk.r_sag(st.temp)
-        i_max = min(pk.discharge_current_limit(st.temp), ep.evc.inverter.max_dc_current)
-        v_floor = max(pk.ns * pk.v_min, ep.evc.inverter.min_dc_voltage)
+        i_max = min(pk.discharge_current_limit(st.temp), ep.max_dc_current)
+        v_floor = max(pk.ns * pk.v_min, ep.ic.min_dc_voltage)
         args = (rpm, st, e, r, i_max, v_floor)
         lo, hi = np.zeros_like(rpm), np.full_like(rpm, ep.motor.torque_cap(st.motor_temp) * 1.0001)
         for _ in range(36):
@@ -306,6 +337,7 @@ class EVTables:
     def _max_regen(self, rpm, st):
         ep, pk, rg = self.ep, self.ep.pack, self.ep.evc.regen
         i_chg = pk.charge_current_limit(st.soc, st.temp, rg.max_soc)
+        self.T_regen_cap = np.zeros_like(rpm)
         if not rg.enabled or i_chg <= 0:
             return np.zeros_like(rpm), np.zeros_like(rpm)
         e, r = float(pk.voc(st.soc, st.temp)) - st.v1 - st.v2, pk.r_sag(st.temp)
@@ -313,12 +345,13 @@ class EVTables:
         v_ceil = pk.ns * pk.v_max
 
         def ok(T):
-            p_dc = ep.motor.p_dc(-T, rpm, st.motor_temp)
+            p_dc = ep.n * ep.motor.p_dc(-T, rpm, st.motor_temp)
             i, _ = pk.current(p_dc + ep.p_aux, e, r)
             vdc = e - i * r
             t_lim, _ = ep.motor.torque_limit(rpm, vdc, st.motor_temp)
             return (-p_dc <= rg.max_power) & (-i <= i_chg) & (vdc <= v_ceil) & (T <= t_lim), p_dc
-        lo, hi = np.zeros_like(rpm), rg.max_torque * fade
+        lo, hi = np.zeros_like(rpm), ep.regen_torque * fade
+        self.T_regen_cap = np.minimum(hi, ep.motor.torque_limit(rpm, e, st.motor_temp)[0])
         full = ok(hi)[0]
         lo = np.where(full, hi, lo)
         for _ in range(30):

@@ -45,8 +45,8 @@ def summary_text(res, status=None, sweep=None, gearing=None) -> str:
               "  See inputs_status.csv for the list.", "!" * 78, ""]
     L += [f"{veh.cfg.name}  /  {evc.name}",
           f"  mass with driver {veh.m:.1f} kg, {100 * veh.ff:.0f} % front, CG {1e3 * veh.h:.0f} mm",
-          f"  motor {evc.motor.peak_torque:.0f} N m, {evc.motor.max_rpm:.0f} rpm; reduction {ep.G:.3f}:1 "
-          f"({evc.drivetrain.type}); top speed {3.6 * res.tables.v_top:.0f} km/h",
+          f"  layout {ep.layout}: {ep.n} x motor {evc.drive_motor.peak_torque:.0f} N m, {evc.drive_motor.max_rpm:.0f} rpm; "
+          f"reduction {ep.G:.3f}:1 ({'planetary at each wheel' if ep.hub else evc.drivetrain.type}); top speed {3.6 * res.tables.v_top:.0f} km/h",
           f"  accumulator {pk.ns}s{pk.npar}p, {pk.nominal_energy / 3.6e6:.2f} kWh, "
           f"{float(pk.voc(1.0)):.0f} V full; power limit {ep.power_limit() / 1e3:.0f} kW "
           f"(endurance {ep.power_limit(True) / 1e3:.0f} kW)",
@@ -79,7 +79,7 @@ def summary_text(res, status=None, sweep=None, gearing=None) -> str:
               f"  SOC at the end {100 * d['soc_end'].iloc[-1]:.1f} %, cells {d['cell_temp_end_C'].max():.1f} degC max, "
               f"motor {d['motor_temp_end_C'].max():.1f} degC max",
               f"  rms motor torque {np.sqrt((d['rms_motor_torque_Nm'] ** 2 * d['lap_time_s']).sum() / d['lap_time_s'].sum()):.0f} N m "
-              f"(continuous rating {evc.motor.continuous_torque:.0f} N m)"]
+              f"(continuous rating {evc.drive_motor.continuous_torque:.0f} N m)"]
         if not fin:
             L.append(f"  ** DOES NOT FINISH at this power limit: accumulator empty on lap {d.attrs['dnf_lap']} **")
     if sweep is not None:

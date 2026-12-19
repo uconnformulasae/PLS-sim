@@ -368,14 +368,18 @@ def cool_studio(car="ic", overrides=None):
 
 # --------------------------------------------------------------------------- electric drive (EV)
 def edrive_studio(car="ev", overrides=None):
-    """The EV motor and inverter: torque and power against motor speed at full, half and low charge (the corner speed
-    moves with the pack voltage), the inverter current limit and the strategy's torque and power limits, the
-    efficiency map, and the tractive force each reduction ratio gives against the road load."""
+    """The EV motor(s) and inverter(s): torque and power against motor speed at full, half and low charge (the corner
+    speed moves with the pack voltage), the inverter current limit and the strategy's torque and power limits, the
+    efficiency map, and the tractive force each reduction ratio gives against the road load. The drivetrain layout
+    (one motor through the chain and differential, two rear hub motors, four hub motors) is a setting: motor, inverter,
+    ratio and efficiency are those of the layout in use (one motor of it), and ``layouts`` compares the three on this
+    car (mass, the force all motors give together, top speed, the weight on the driven wheels)."""
+    import fsae_ev as ev
     car, objs, cfg, veh = _setup("ev", overrides)
     evc = objs["ev"]
     ep = veh.ep
     mo, pack = ep.motor, ep.pack
-    mc = evc.motor
+    mc, ic, hub = ep.mc, ep.ic, ep.hub
     rpm = np.linspace(0.0, float(mc.max_rpm), 131)
     env = {}
     for s in (1.0, 0.5, 0.15):
@@ -385,9 +389,10 @@ def edrive_studio(car="ev", overrides=None):
     p = W.preview("ev", overrides, blocks=("powertrain",))["blocks"].get("powertrain", {})
     st = evc.strategy
     plim = float(ep.power_limit())
-    # tractive force at the wheels for each ratio option (full charge, power limit at the accumulator ~ motor + inverter losses ignored)
+    # tractive force at the wheels for each ratio option, all motors together (full charge, power limit at the
+    # accumulator ~ motor + inverter losses ignored)
     v = np.linspace(0.5, 40.0, 80)
-    ratios = sorted(set(list(evc.drivetrain.ratio_options or []) + [float(ep.G)]))
+    ratios = sorted(set([float(x) for x in ((evc.hub.ratio_options if hub else evc.drivetrain.ratio_options) or [])] + [float(ep.G)]))
     vdc = float(pack.voc(0.9, 25.0))
     trac = []
     for G_ in ratios:
@@ -395,20 +400,47 @@ def edrive_studio(car="ev", overrides=None):
         tq = np.where(r_ <= mc.max_rpm, np.asarray(mo.torque_limit(np.minimum(r_, mc.max_rpm), vdc)[0], float), 0.0)
         if st.torque_limit:
             tq = np.minimum(tq, float(st.torque_limit))
-        F = tq * G_ * ep.eta / ep.r
+        F = ep.n * tq * G_ * ep.eta / ep.r
         F = np.minimum(F, plim * 0.9 * ep.eta / v)
         trac.append({"ratio": _num(G_), "force": _j(F), "v_top_kph": _num(mc.max_rpm * math.pi / 30 / G_ * ep.r * 3.6)})
     res = np.array([float(veh.resist(x)) for x in v]) if hasattr(veh, "resist") else None
-    return {"car": "ev", "motor": {k: (getattr(mc, k) if isinstance(getattr(mc, k), str) else _num(getattr(mc, k))) for k in
-                                    ("name", "peak_torque", "continuous_torque", "peak_power", "max_rpm", "corner_rpm", "rated_voltage", "kt", "phase_resistance",
-                                     "rotor_inertia", "derate_start_temp", "derate_end_temp", "coolant_temp")},
-            "inverter": {k: (getattr(evc.inverter, k) if isinstance(getattr(evc.inverter, k), str) else _num(getattr(evc.inverter, k)))
+    # the three layouts on this car: the lap simulation's own force table and mass changes for each
+    lays = []
+    for lay in ev.LAYOUTS:
+        if lay == ep.layout:
+            vh = veh
+        else:
+            e2 = evc.copy()
+            e2.drivetrain.layout = lay
+            vh = ev.EVVehicle(objs["vehicle"], e2, objs["pack"])
+        T = vh.tables0
+        nf, nr = vh.ep.nf, vh.ep.nr
+        lays.append({"layout": lay, "name": ev.LAYOUT_NAMES[lay], "front_motors": nf, "rear_motors": nr, "mass_kg": _num(vh.m),
+                     "front_weight_%": _num(100 * vh.ff), "cg_height_mm": _num(1e3 * vh.h),
+                     "unsprung_front_kg": _num(vh.mu_f), "unsprung_rear_kg": _num(vh.mu_r),
+                     "driven_weight_%": _num(100.0 if nf else 100 * (1 - vh.ff)), "ratio": _num(vh.ep.G),
+                     "motor": str(vh.ep.mc.name), "motor_peak_torque": _num(vh.ep.mc.peak_torque),
+                     "force": _j(np.interp(v, T.v, T.F)), "peak_force_N": _num(float(T.F.max())),
+                     "peak_power_kW": _num(float(np.max(T.P_acc)) / 1e3), "v_top_kph": _num(3.6 * T.v_top),
+                     "regen_force_N": _num(float(vh.tables(ev.PackState(0.6, 25.0)).F_regen.max()))})
+    h = evc.hub
+    return {"car": "ev", "layout": ep.layout, "motors": ep.n, "front_motors": ep.nf, "rear_motors": ep.nr, "hub": bool(hub),
+            "layouts": lays, "layout_notes": [str(x) for x in veh.layout_notes], "mass_kg": _num(veh.m),
+            "torque_vectoring": _num(h.torque_vectoring), "front_torque_share": _num(h.front_torque_share),
+            "motor": {k: (getattr(mc, k) if isinstance(getattr(mc, k), str) else _num(getattr(mc, k))) for k in
+                      ("name", "peak_torque", "continuous_torque", "peak_power", "max_rpm", "corner_rpm", "rated_voltage", "kt", "phase_resistance",
+                       "rotor_inertia", "derate_start_temp", "derate_end_temp", "coolant_temp")},
+            "inverter": {k: (getattr(ic, k) if isinstance(getattr(ic, k), str) else _num(getattr(ic, k)))
                          for k in ("name", "max_phase_current", "max_dc_current", "min_dc_voltage", "loss_const", "loss_per_amp")},
             "ratio": _num(ep.G), "efficiency": _num(ep.eta), "tire_radius": _num(ep.r), "power_limit_kW": _num(plim / 1e3),
-            "torque_limit": _num(st.torque_limit), "regen": {"enabled": bool(evc.regen.enabled), "max_torque": _num(evc.regen.max_torque), "max_power_kW": _num(evc.regen.max_power / 1e3)},
-            "rpm": _j(rpm), "envelope": env, "inverter_torque": _num(mc.kt * evc.inverter.max_phase_current),
+            "torque_limit": _num(st.torque_limit),
+            "regen": {"enabled": bool(evc.regen.enabled), "max_torque": _num(ep.regen_torque), "max_power_kW": _num(evc.regen.max_power / 1e3)},
+            "rpm": _j(rpm), "envelope": env, "inverter_torque": _num(mc.kt * ic.max_phase_current),
             "efficiency_map": p.get("efficiency_map"), "v": _j(v, 4), "traction": trac, "resistance": _j(res) if res is not None else None,
-            "options": {"ratio": _j(ratios), "torque_limit": [None, 120, 150, 180, 200, 230], "regen_torque": [0, 40, 60, 80, 100, 120]}}
+            "options": {"ratio": _j(ratios), "layout": list(ev.LAYOUTS),
+                        "torque_limit": [None, 10, 12, 15, 18, 21] if hub else [None, 120, 150, 180, 200, 230],
+                        "regen_torque": [0, 5, 10, 15, 21] if hub else [0, 40, 60, 80, 100, 120],
+                        "torque_vectoring": [0, 0.25, 0.5, 0.75, 1.0], "front_torque_share": [None, 0.2, 0.3, 0.4, 0.5]}}
 
 
 # --------------------------------------------------------------------------- accumulator (EV)

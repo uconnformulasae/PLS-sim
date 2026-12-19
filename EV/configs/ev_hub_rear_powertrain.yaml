@@ -1,0 +1,70 @@
+# =====================================================================
+#  UConn FSAE EV with HUB MOTORS — electric powertrain configuration (concept study)
+#
+#  OVERLAY on the CT-18EV (`base`): the same accumulator, LV, strategy and scoring, with a motor,
+#  inverter and planetary reduction at each driven wheel instead of one motor, a chain and a differential.
+#  This file: two REAR hub motors. ev_hub_awd_powertrain.yaml: four (it overlays this file).
+#  Use it with the CT-18EV vehicle file:
+#    python tools/ev_lapsim.py --vehicle configs/ct18ev_vehicle.yaml --powertrain configs/ev_hub_rear_powertrain.yaml
+#  or switch any EV powertrain file:   --layout rear_hub | awd_hub     (the `hub` defaults are these values)
+#
+#  EVERY VALUE BELOW IS A PLACEHOLDER (a small high-speed PMSM of the class FSAE hub-motor cars run, a
+#  two-stage planetary in the upright) until its dotted key is in `confirmed`. Replace them with the
+#  chosen motor's data sheet, the gearbox design and weighed parts.
+#
+#  Torques, currents, losses and temperatures in `hub.motor` / `hub.inverter` are PER MOTOR.
+#  strategy.torque_limit is also per motor; the accumulator power limit is for all motors together.
+#  The `motor`, `inverter`, `differential` sections and drivetrain sprockets of the base are not used.
+# =====================================================================
+name: EV_hub_rear_powertrain
+base: ct18ev_powertrain.yaml
+
+confirmed: []
+
+drivetrain:
+  layout: rear_hub                  # 'rear_hub': 2 motors, rear wheels | 'awd_hub': 4 motors | 'single': the base car
+
+hub:
+  motor:
+    name: PLACEHOLDER hub PMSM
+    peak_torque: 21                 # N m at the shaft (short-time rating)
+    continuous_torque: 9.8          # N m (the endurance rms torque of the hardest-working motor is checked against it)
+    peak_power: 35 kW               # mechanical
+    max_rpm: 20000
+    corner_rpm: 13000               # speed up to which peak torque is available AT rated_voltage
+    rated_voltage: 520              # V dc
+    kt: 0.26                        # N m per A rms
+    phase_resistance: 135 mOhm      # per phase at 20 degC
+    iron_loss_1: 0.05               # W per rad/s
+    iron_loss_2: 0.00012            # W per (rad/s)^2
+    rotor_inertia: 0.000274         # kg m^2 (x ratio^2 at the wheel)
+    thermal_mass: 1600              # J/K
+    ua_coolant: 25                  # W/K winding to coolant
+    coolant_temp: 40
+    start_temp: 40
+    derate_start_temp: 110
+    derate_end_temp: 130
+  inverter:                         # one per motor
+    name: PLACEHOLDER
+    max_phase_current: 105          # A rms -> torque limit kt * I
+    max_dc_current: 80              # A dc per inverter
+    min_dc_voltage: 300
+    loss_const: 40                  # W per inverter
+    loss_per_amp: 2.0               # W per A rms
+  ratio: 13.0                       # planetary reduction, motor : wheel
+  efficiency: 0.95                  # motor shaft -> wheel
+  inertia: 0.002                    # kg m^2 at the wheel, per corner (carrier, planets)
+  ratio_options: [11, 12, 13, 14, 15, 16]
+  regen_max_torque: 15              # N m per motor
+  # the torque controller
+  torque_vectoring: 1.0             # left/right split: 0 = equal torque (as an open differential), 1 = by wheel load
+  front_torque_share: null          # awd_hub: fixed share of the drive on the front axle; null = by axle load
+  front_regen_share: 1.0            # awd_hub: share of the FRONT axle's braking the motors may supply
+  # mass against the single-motor car
+  removed_mass: 29 kg               # taken out (sprung): motor, inverter, chain, sprockets, differential, halfshafts, mounts
+  removed_x: 0.85                   # where it sat along the wheelbase: 0 = front axle, 1 = rear axle
+  removed_height: 250 mm
+  corner_mass: 6 kg                 # added UNSPRUNG at each driven corner: motor, planetary, heavier upright
+  inverter_mass: 3 kg               # added (sprung) per motor: its inverter, cables, cooling
+  inverter_x: 0.75
+  inverter_height: 300 mm

@@ -211,7 +211,10 @@ class MultibodyCar:
             Fz = max(fz_spring - self.c_tire * hdot, 0.0) if dz > 0 else 0.0
             Fz_all.append(Fz)
             geo.append((d, d1, d2, s, v_wc, dz))
-        if getattr(cm, "diff", None) is not None:        # the car's Drexler LSD on the spinning rear wheels
+        if getattr(cm, "hub", None) is not None:         # a motor at each driven wheel (fsae_ev hub layouts)
+            from fsae_vd.chassis_corner_sym import hub_torques
+            Tdrv = hub_torques(cm.hub, T_ax, Fz_all)
+        elif getattr(cm, "diff", None) is not None:      # the car's Drexler LSD on the spinning rear wheels
             from fsae_vd.chassis_corner_sym import drexler_torques
             Tdrv = drexler_torques(cm.diff, T_ax, Om[2], Om[3], math.sqrt, math.tanh)
         else:
@@ -241,10 +244,10 @@ class MultibodyCar:
                 sysk.add(Part(f"wheel_{c.name}", 0.0, Iw, np.zeros((3, NU)), Jw, np.zeros(3), cross(w, spin), w + spin))
             else:
                 sysk.add(Part(f"wheel_{c.name}", 0.0, Iw, np.zeros((3, NU)), Jw, np.zeros(3), np.zeros(3), spin))
-            if not c.front and I_dl:
+            if cm.dl_share[i] and I_dl:
                 # driveline reflected inertia: adds to the spin only (the crank spins at another speed,
                 # so its gyroscopic moment is not that of a wheel)
-                sysk.M_add[10 + i, 10 + i] += I_dl / 2
+                sysk.M_add[10 + i, 10 + i] += I_dl * cm.dl_share[i]
             # ---- suspension force elements (generalized forces on the travel)
             L = km.damper_len(t)
             mr = km.mr(t)

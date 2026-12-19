@@ -40,6 +40,18 @@ from .track import Track
 from .units import G0
 
 
+def hub_torques(hub, T_ax, Fz):
+    """Wheel torques [FL, FR, RL, RR] of a car with a motor at each driven wheel (fsae_ev hub layouts), for the total
+    drive torque T_ax (negative = regen). hub = (front share or None for the front axle's share of the load,
+    torque vectoring 0..1): in each axle the left wheel takes 0.5 + tv * (its share of the axle load - 0.5).
+    Plain arithmetic, so it works on floats and on CasADi symbols."""
+    phi, tv = hub
+    f, r = Fz[0] + Fz[1] + 1.0, Fz[2] + Fz[3] + 1.0
+    ph = f / (f + r) if phi is None else phi
+    wf, wr = 0.5 + tv * (Fz[0] / f - 0.5), 0.5 + tv * (Fz[2] / r - 0.5)
+    return [T_ax * ph * wf, T_ax * ph * (1 - wf), T_ax * (1 - ph) * wr, T_ax * (1 - ph) * (1 - wr)]
+
+
 @dc.dataclass
 class TransientResult:
     name: str
@@ -117,20 +129,25 @@ class Chassis:
         # rear differential: the car's own (fsae_pt: the Drexler ramp-and-plate LSD, preload + ramp locking), as the
         # quasi-steady lap uses it; a plain fsae_vd car keeps the grip-proportional split
         self.diff = getattr(veh, "diff", None)
+        hd = getattr(veh, "hub_drive", None)           # fsae_ev hub layouts: (front share or None = by load, torque vectoring)
+        self.hub = (hd["front_share"], hd["torque_vectoring"]) if hd else None
+        if hd:
+            self._hub_torques = hub_torques
+            self.notes.append(f"multibody: hub motors ({hd['front_motors']} front, {hd['rear_motors']} rear), no differential")
         self.r_drive = float(veh.dt.r) if hasattr(veh, "dt") else float(c.tires.tire_radius)
         self._dlast = (0.0, 0.0, 0.0)                  # torque moved to the left rear wheel [N m], lock torque, kappa_t
         # drive-force limit (best gear, WOT) on a speed grid
         vg = np.linspace(0.0, 45.0, 451)
         try:
-            if hasattr(veh, "dt"):        # fsae_pt car: per-gear WOT force / equivalent mass (clutch slip at launch)
+            if hasattr(veh, "tables0"):   # fsae_ev car: motor force at the start-of-event state / equivalent mass
+                T = veh.tables0           # (checked first: the EV also has a ``dt``, its EVPowertrain, which PTTables
+                vg = T.v                  # cannot read, so it used to fall through to tire-limited drive)
+                Fd = T.F * veh.m / T.meq
+            elif hasattr(veh, "dt"):      # fsae_pt car: per-gear WOT force / equivalent mass (clutch slip at launch)
                 from fsae_pt.lapsim_pt import PTTables
                 T = PTTables(veh)
                 vg = T.v
                 Fd = np.max(T.F * veh.m / T.meq_v, axis=0)
-            elif hasattr(veh, "tables0"):  # fsae_ev car: motor force at the start-of-event state / equivalent mass
-                T = veh.tables0           # (PLS main decision record 5; it fell back to tire-limited drive before)
-                vg = T.v
-                Fd = T.F * veh.m / T.meq
             else:
                 Fd = np.asarray(veh.pt.force(np.maximum(vg, 0.5)), float)
         except Exception:     # no powertrain data: tire-limited
@@ -265,7 +282,9 @@ class Chassis:
             w.append((fy0, Dmax, fxmax, fx_lim))
         # longitudinal demand per wheel: drive shared by the rear wheels in proportion to the grip
         # they have left (locked / limited-slip diff); brakes by the fixed bias
-        if Fx_cmd >= 0 and self.diff is not None:
+        if Fx_cmd >= 0 and self.hub is not None:       # a motor at each driven wheel: by load, inside the grip left
+            fx_d = tuple(t / self.r_drive for t in self._hub_torques(self.hub, Fx_cmd * self.r_drive, Fz))
+        elif Fx_cmd >= 0 and self.diff is not None:
             # the differential: inside wheel = the one on the side the car turns to (left for yaw rate > 0)
             kap_t = self.tr * abs(r) / max(u, 1.0)
             ii, io = (2, 3) if r >= 0 else (3, 2)
@@ -294,7 +313,7 @@ class Chassis:
             Fxb += fbx; Fyb += fby
             Mz += xi * fby - yi * fbx
             ftire.append((fx, fy, Fz[i], fy0, Dmax))
-        if Fx_cmd >= 0 and self.diff is not None:      # torque difference as applied (after the per-wheel grip clip)
+        if Fx_cmd >= 0 and self.diff is not None and self.hub is None:      # torque difference as applied (after the per-wheel grip clip)
             self._dlast = ((ftire[2][0] - ftire[3][0]) * self.r_drive, self._dlast[1], self._dlast[2])
         dy, info = self._body(y, Fxb, Fyb, Mz, aero, Sf, Sr, Jf, Jr, u, vy, r, ph, self.crr)
         return dy + dal, (Fz, ftire, Fxb, info[0], info[1], Fy_front, Sf, Sr, None)
@@ -306,7 +325,10 @@ class Chassis:
         ux, uy, om = y[16:20], y[20:24], y[24:28]
         # driver torque demand per wheel from the force command (loaded radius as the lever)
         Rl = [self.tstruct.radii(self.tstruct.deflection(Fz[i], corners[i].p))[0] for i in range(4)]
-        if Fx_cmd >= 0 and self.diff is not None:      # the differential on the spinning wheels
+        if Fx_cmd >= 0 and self.hub is not None:       # a motor at each driven wheel
+            Td = tuple(self._hub_torques(self.hub, Fx_cmd * 0.25 * sum(Rl), Fz))
+            Tb = (0.0, 0.0, 0.0, 0.0)
+        elif Fx_cmd >= 0 and self.diff is not None:    # the differential on the spinning wheels
             T_ax = Fx_cmd * 0.5 * (Rl[2] + Rl[3])
             tl, tr_, dT = self.diff.torque_split(T_ax, y[26], y[27])
             Td, Tb = (0.0, 0.0, tl, tr_), (0.0, 0.0, 0.0, 0.0)

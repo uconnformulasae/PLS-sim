@@ -13,17 +13,17 @@ energy / state-of-charge / temperature bookkeeping.
     ev.outputs.write_results(res, status)              # EV/results/lapsim/<date_time>/
 """
 from ._paths import EV_ROOT, LAPSIM_ROOT, BMS_ROOT
-from .config import (EVConfig, load_ev_config, load_ev_vehicle, load_car, input_status, status_counts,
+from .config import (EVConfig, load_ev_config, load_ev_vehicle, load_car, input_status, status_counts, apply_layout_mass, LAYOUTS, LAYOUT_NAMES,
                      VEHICLE_FILE, POWERTRAIN_FILE, TRACK_SET)
 from .powertrain import Motor, Pack, PackState, EVPowertrain, EVTables, CODES
 from .vehicle_ev import EVVehicle
 from .lapsim_ev import (LapEV, EVEventResults, solve_ev, run_events_ev, endurance, accel_run, make_tracks,
-                        energy_sweep, gearing_sweep, energy_breakdown, lap_summary, LIMITS, LIMIT_COLORS,
+                        energy_sweep, gearing_sweep, layout_study, energy_breakdown, lap_summary, LIMITS, LIMIT_COLORS,
                         LIMIT_HELP)
 from . import plots_ev, outputs
 
 __all__ = ["EV_ROOT", "LAPSIM_ROOT", "BMS_ROOT", "EVConfig", "load_ev_config", "load_ev_vehicle", "load_car",
-           "input_status", "status_counts", "VEHICLE_FILE", "POWERTRAIN_FILE", "TRACK_SET", "Motor", "Pack",
+           "input_status", "status_counts", "apply_layout_mass", "LAYOUTS", "LAYOUT_NAMES", "VEHICLE_FILE", "POWERTRAIN_FILE", "TRACK_SET", "Motor", "Pack",
            "PackState", "EVPowertrain", "EVTables", "CODES", "EVVehicle", "LapEV", "EVEventResults", "solve_ev",
-           "run_events_ev", "endurance", "accel_run", "make_tracks", "energy_sweep", "gearing_sweep",
+           "run_events_ev", "endurance", "accel_run", "make_tracks", "energy_sweep", "gearing_sweep", "layout_study",
            "energy_breakdown", "lap_summary", "LIMITS", "LIMIT_COLORS", "LIMIT_HELP", "plots_ev", "outputs"]

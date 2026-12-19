@@ -295,6 +295,10 @@ class MBChassisModel:
             d_dl = [(T_ax - T_hs[0] - T_hs[1]) / (cm.J_carrier + I_dl + 2 * cm.J_gear),
                     (-(TL - T_hs[0]) + (TR - T_hs[1])) / (2 * cm.J_gear),
                     wo[0] - om[2], wo[1] - om[3]]
+        elif cm.hub is not None:                         # a motor at each driven wheel (fsae_ev hub layouts)
+            from fsae_vd.chassis_corner_sym import hub_torques
+            Td = hub_torques(cm.hub, T_ax, Fz)
+            d_dl = []
         elif cm.diff is not None:                        # the car's Drexler LSD (smooth form)
             Td = drexler_torques(cm.diff, T_ax, om[2], om[3], ca.sqrt, ca.tanh)
             d_dl = []
@@ -321,11 +325,11 @@ class MBChassisModel:
             spin = R @ (c["beta"] * trd[i] * ca.DM([0.0, 1.0, 0.0]) + om[i] * yw_b)
             W_w = (W_b + spin) if self.gyroscopic else spin
             add_rot(R @ Iw_b @ R.T, W_w, ca.DM.zeros(3))
-            if not c["front"] and not self.split:
+            if cm.dl_share[i] and not self.split:
                 # driveline reflected inertia acts on the spin only (the crank turns at another speed,
                 # so its gyroscopic moment is not that of a wheel), as in car.MultibodyCar
                 e = ca.DM.zeros(NS); e[10 + i] = 1.0
-                resid = resid + e * (I_dl / 2) * zacc[10 + i]
+                resid = resid + e * (I_dl * cm.dl_share[i]) * zacc[10 + i]
             # suspension force elements on the travel coordinate
             L = km.damper_len(t)
             mr = km.mr(t)

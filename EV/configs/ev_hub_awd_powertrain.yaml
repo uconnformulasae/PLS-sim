@@ -1,0 +1,18 @@
+# =====================================================================
+#  UConn FSAE EV with FOUR HUB MOTORS (all-wheel drive) — concept study
+#
+#  OVERLAY on ev_hub_rear_powertrain.yaml: the same hub motor, inverter, planetary and mass values
+#  (all PLACEHOLDERS, see that file), on all four wheels.
+#    python tools/ev_lapsim.py --vehicle configs/ct18ev_vehicle.yaml --powertrain configs/ev_hub_awd_powertrain.yaml
+# =====================================================================
+name: EV_hub_awd_powertrain
+base: ev_hub_rear_powertrain.yaml
+
+confirmed: []
+
+drivetrain:
+  layout: awd_hub
+
+# hub:
+#   front_torque_share: 0.4         # a fixed front share instead of the axle-load split
+#   front_regen_share: 1.0

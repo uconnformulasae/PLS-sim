@@ -435,14 +435,14 @@ def _ev_powertrain(veh, T):
     code = np.asarray(T.code)[idx]
     names = [ev.CODES[int(c)] if np.issubdtype(code.dtype, np.integer) and 0 <= int(c) < len(ev.CODES) else str(c) for c in code]
     m = ep.motor
-    rg = np.linspace(100, ep.evc.motor.max_rpm, 40)
+    rg = np.linspace(100, ep.mc.max_rpm, 40)
     tg = np.linspace(1, float(np.nanmax(T.T)), 30)
     return {"envelope": {"v": _j(T.v[idx]), "rpm": _j(T.rpm[idx]), "torque": _j(T.T[idx]), "force": _j(T.F[idx]),
                          "P_acc_kW": _j(np.asarray(T.P_acc)[idx] / 1e3), "regen_torque": _j(T.T_regen[idx]),
                          "regen_force": _j(T.F_regen[idx]), "P_regen_kW": _j(np.asarray(T.P_regen)[idx] / 1e3),
                          "resistance": _j(T.R[idx]), "limit": names, "v_top": _num(T.v_top)},
             "efficiency_map": {"rpm": _j(rg), "torque": _j(tg), "eta": _j(100 * m.efficiency_map(rg, tg), 4)},
-            "overall_ratio": _num(ep.G), "power_limit_kW": _num(_val(ep.power_limit) / 1e3),
+            "layout": ep.layout, "motors": ep.n, "overall_ratio": _num(ep.G), "power_limit_kW": _num(_val(ep.power_limit) / 1e3),
             "pack_energy_kWh": _num(_val(ep.pack.nominal_energy) / 3.6e6)}
 
 

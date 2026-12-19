@@ -39,6 +39,23 @@ def test_edrive_envelope_is_one_curve_per_charge():
     assert t[3.0]["v_top_kph"] > t[4.0]["v_top_kph"]
 
 
+def test_edrive_hub_motor_layouts():
+    base = lapsim_web.edrive_studio("ev", {})
+    assert base["layout"] == "single" and base["motors"] == 1 and [x["layout"] for x in base["layouts"]] == base["options"]["layout"]
+    L = {x["layout"]: x for x in base["layouts"]}
+    assert L["awd_hub"]["peak_force_N"] == pytest.approx(2 * L["rear_hub"]["peak_force_N"], rel=0.02)
+    assert L["awd_hub"]["driven_weight_%"] == 100 and L["awd_hub"]["regen_force_N"] > L["rear_hub"]["regen_force_N"]
+    r = lapsim_web.edrive_studio("ev", {"ev:drivetrain.layout": "awd_hub", "ev:hub.ratio": 14.0})
+    assert r["hub"] and r["motors"] == 4 and r["ratio"] == 14.0 and r["motor"]["peak_torque"] < 50 and _finite(r)
+    assert r["mass_kg"] == L["awd_hub"]["mass_kg"] and r["layout_notes"]
+    t = {round(x["ratio"], 3): x for x in r["traction"]}
+    assert t[11.0]["force"][0] < t[16.0]["force"][0]
+    sw = lapsim_web.studio_sweep("ev", {}, "ev:drivetrain.layout", ["single", "awd_hub"], events=("acceleration",))
+    assert sw["rows"][1]["value"] == "awd_hub" and sw["rows"][1]["acceleration"] < sw["rows"][0]["acceleration"]
+    run = lapsim_web.run("ev", {"ev:drivetrain.layout": "rear_hub"}, events=["acceleration"])
+    assert run["subsystems"]["powertrain"]["motors"] == 2 and "motor_torque_ro" in run["laps"]["acceleration"]["channels"]
+
+
 def test_studio_values_reads_overrides():
     v = lapsim_web.studio_values("ic", {"vehicle:brakes.front_bias": 0.62}, ["vehicle:brakes.front_bias", "pt:final_drive.rear_sprocket"])
     assert v["vehicle:brakes.front_bias"] == pytest.approx(0.62) and v["pt:final_drive.rear_sprocket"] > 0

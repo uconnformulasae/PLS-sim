@@ -6,6 +6,8 @@
     python tools/ev_lapsim.py --power-limit 55        # endurance (and every event) at 55 kW
     python tools/ev_lapsim.py --set drivetrain.rear_sprocket=40 --set mass.mass_no_driver="245 kg"
     python tools/ev_lapsim.py --no-sweeps --events acceleration autocross
+    python tools/ev_lapsim.py --layout awd_hub        # hub motors on all four wheels (or rear_hub)
+    python tools/ev_lapsim.py --compare-layouts       # single motor against rear and four hub motors
 """
 import argparse
 import sys
@@ -31,6 +33,9 @@ def main(argv=None):
     ap.add_argument("--endurance-power-limit", type=float, help="accumulator power limit [kW], endurance only")
     ap.add_argument("--sweep", nargs="+", type=float, default=[80, 70, 60, 50, 40, 30], metavar="KW",
                     help="power limits for the endurance energy sweep")
+    ap.add_argument("--layout", choices=list(ev.LAYOUTS), help="drivetrain layout: one motor, or hub motors (rear / all four)")
+    ap.add_argument("--compare-layouts", action="store_true",
+                    help="run every layout on this car, print the comparison and write layout_study.csv, then stop")
     ap.add_argument("--no-sweeps", action="store_true")
     ap.add_argument("--no-figures", action="store_true")
     ap.add_argument("--status", action="store_true", help="print the input-status table and stop")
@@ -44,6 +49,8 @@ def main(argv=None):
             evc.set(k, v)
         except AttributeError:
             cfg.set(k, v)
+    if a.layout:
+        evc.drivetrain.layout = a.layout
     if a.power_limit:
         evc.strategy.power_limit = a.power_limit * 1e3
     if a.endurance_power_limit:
@@ -51,6 +58,16 @@ def main(argv=None):
     if a.status:
         print(status[~status["status"].str.startswith("ASSUMED")].to_string(index=False))
         print("\n", ev.status_counts(status))
+        return 0
+
+    if a.compare_layouts:
+        import datetime
+        df, _ = ev.layout_study(cfg, evc, bcfg, events=tuple(a.events))
+        out = Path(a.out) if a.out else ev.EV_ROOT / "results" / "lapsim" / datetime.datetime.now().strftime("%Y-%m-%d_%H%M%S_layouts")
+        out.mkdir(parents=True, exist_ok=True)
+        df.to_csv(out / "layout_study.csv")
+        print(df.T.to_string(float_format=lambda x: f"{x:.3f}"))
+        print(f"\n{ev.outputs.placeholder_note(status) or ''}\nhub.* values are placeholders unless confirmed\nresults: {out}")
         return 0
 
     res = ev.run_events_ev(cfg, evc, bcfg, events=tuple(a.events), verbose=True)

@@ -73,6 +73,9 @@ SIDE_GEAR_INERTIA = 0.001      # kg m^2 per side gear, ASSUMED (Drexler V3 side 
 
 
 
+from .multibody import hub_torques  # noqa: E402,F401  (plain arithmetic: floats or CasADi symbols)
+
+
 def drexler_torques(diff, T_ax, w_l, w_r, sqrt, tanh, k_couple=60.0):
     """Rear wheel torques [0, 0, left, right] through a Drexler ramp-and-plate LSD, smooth so that CasADi can
     differentiate it (``sqrt``/``tanh`` from math or casadi). diff = (preload, L_drive, L_coast): the plate pack moves
@@ -357,6 +360,19 @@ class CornerChassisModel:
         d = getattr(veh, "diff", None)
         self.diff = (float(d.c.preload), float(d.locking_coef(False)), float(d.locking_coef(True))) \
             if d is not None and d.type == "drexler" else None
+        # hub motors (fsae_ev layouts rear_hub / awd_hub): a motor at each driven wheel, no differential. The drive
+        # torque is placed by hub_torques; each driven wheel carries its own motor's reflected inertia; the motor
+        # reacts on the upright, so the rear drive force acts along the outboard (brake) force line, not the
+        # inboard-differential anti-squat line.
+        hd = getattr(veh, "hub_drive", None)
+        self.hub = (hd["front_share"], hd["torque_vectoring"]) if hd else None
+        self.dl_share = (0.0, 0.0, 0.5, 0.5)             # share of the reflected driveline inertia on each wheel
+        if hd:
+            n = hd["front_motors"] + hd["rear_motors"]
+            self.dl_share = (hd["front_motors"] / 2 / n,) * 2 + (hd["rear_motors"] / 2 / n,) * 2
+            self.tan_squat = self.tan_lift
+            self.notes.append(f"corner model: hub motors ({hd['front_motors']} front, {hd['rear_motors']} rear), no differential; "
+                              "drive reacted at the uprights (outboard force line)")
         # ---- tires
         td = c.tire_dynamics
         self.S = S = TireStructure(c)
@@ -436,6 +452,9 @@ class CornerChassisModel:
     def _setup_driveline(self, driveline):
         if driveline not in ("rigid", "halfshafts"):
             raise ValueError(f"driveline must be 'rigid' or 'halfshafts', not {driveline!r}")
+        if driveline == "halfshafts" and getattr(self, "hub", None) is not None:
+            driveline = "rigid"
+            self.notes.append("corner model: hub motors have no split axle - driveline='rigid' used")
         self.driveline = driveline
         if driveline == "rigid":
             return
@@ -575,12 +594,14 @@ class CornerChassisModel:
                     (-(TL - T_hs[0]) + (TR - T_hs[1])) / (2 * self.J_gear),
                     wo[0] - om[2], wo[1] - om[3]]
         else:
-            if self.diff is not None:
+            if self.hub is not None:
+                Td = hub_torques(self.hub, T_ax, Fz)
+            elif self.diff is not None:
                 Td = drexler_torques(self.diff, T_ax, om[2], om[3], ca.sqrt, ca.tanh)
             else:
                 sh = Fz[2] / (Fz[2] + Fz[3] + 1.0) if self.diff_load else 0.5
                 Td = [0.0, 0.0, T_ax * sh, T_ax * (1 - sh)]
-            inertia = [self.inertia[0], self.inertia[1], self.inertia[2] + I_dl / 2, self.inertia[3] + I_dl / 2]
+            inertia = [self.inertia[i] + I_dl * self.dl_share[i] for i in range(4)]
             d_dl = []
 
         # ---- tires: carcass slip, wheel spin, forces

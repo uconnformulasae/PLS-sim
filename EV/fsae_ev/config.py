@@ -21,7 +21,11 @@ import fsae_vd as vd
 from fsae_vd.units import parse_quantity
 from fsae_pt.config import Differential as DifferentialCfg, Wheels as WheelsCfg
 
-_TEXT = {"name", "type", "model", "config_file", "sag_branches", "torque_curve_file"}
+_TEXT = {"name", "type", "model", "config_file", "sag_branches", "torque_curve_file", "layout"}
+LAYOUTS = ("single", "rear_hub", "awd_hub")     # drivetrain.layout -> (front motors, rear motors)
+LAYOUT_MOTORS = {"single": (0, 1), "rear_hub": (0, 2), "awd_hub": (2, 2)}
+LAYOUT_NAMES = {"single": "one motor, chain, differential (rear drive)", "rear_hub": "two rear hub motors",
+                "awd_hub": "four hub motors (all-wheel drive)"}
 VEHICLE_FILE = EV_ROOT / "configs" / "ct17ev_vehicle.yaml"
 POWERTRAIN_FILE = EV_ROOT / "configs" / "ct17ev_powertrain.yaml"
 TRACK_SET = EV_ROOT / "configs" / "tracks" / "ev_2026.yaml"
@@ -71,6 +75,7 @@ class Accumulator:
 
 @dc.dataclass
 class Drivetrain:
+    layout: str = "single"                   # 'single' | 'rear_hub' | 'awd_hub' (the hub layouts use the `hub` section)
     type: str = "chain"
     front_sprocket: Optional[float] = 12
     rear_sprocket: Optional[float] = 42
@@ -87,6 +92,43 @@ class Drivetrain:
         if not (self.front_sprocket and self.rear_sprocket):
             raise ValueError("drivetrain: give ratio, or front_sprocket and rear_sprocket")
         return float(self.rear_sprocket) / float(self.front_sprocket)
+
+
+def _hub_motor():
+    """Placeholder hub motor: a small high-speed PMSM of the class FSAE hub-motor cars run."""
+    return Motor(name="PLACEHOLDER hub PMSM", peak_torque=21.0, continuous_torque=9.8, peak_power=35e3,
+                 max_rpm=20000.0, corner_rpm=13000.0, rated_voltage=520.0, kt=0.26, phase_resistance=0.135,
+                 iron_loss_1=0.05, iron_loss_2=1.2e-4, rotor_inertia=2.74e-4, thermal_mass=1600.0, ua_coolant=25.0)
+
+
+def _hub_inverter():
+    return Inverter(name="PLACEHOLDER (one per motor)", max_phase_current=105.0, max_dc_current=80.0,
+                    min_dc_voltage=300.0, loss_const=40.0, loss_per_amp=2.0)
+
+
+@dc.dataclass
+class Hub:
+    """The hub-motor option (drivetrain.layout = rear_hub / awd_hub): one motor, inverter and planetary
+    reduction per driven wheel, no chain and no differential. Unused with layout = single."""
+    motor: Motor = dc.field(default_factory=_hub_motor)
+    inverter: Inverter = dc.field(default_factory=_hub_inverter)
+    ratio: float = 13.0                      # planetary reduction, motor : wheel
+    efficiency: float = 0.95                 # motor shaft -> wheel
+    inertia: float = 0.002                   # kg m^2 at the wheel, per corner: planet carrier and gears
+    ratio_options: list = dc.field(default_factory=lambda: [11.0, 12.0, 13.0, 14.0, 15.0, 16.0])
+    regen_max_torque: float = 15.0           # N m per motor
+    # torque distribution (the controller)
+    torque_vectoring: float = 1.0            # left/right: 0 = equal torque, 1 = in proportion to wheel load
+    front_torque_share: Optional[float] = None   # awd_hub: share of the drive on the front axle; None = by axle load
+    front_regen_share: float = 1.0           # awd_hub: share of the FRONT axle's braking force the motors may supply
+    # mass against the single-motor car (taken out: motor, inverter, chain, sprockets, differential, halfshafts)
+    removed_mass: float = 29.0               # kg, sprung
+    removed_x: float = 0.85                  # where it sat: 0 = front axle, 1 = rear axle
+    removed_height: float = 0.25             # m
+    corner_mass: float = 6.0                 # kg UNSPRUNG added per driven corner: motor, planetary, upright changes
+    inverter_mass: float = 3.0               # kg sprung added per motor: its inverter, cables, cooling
+    inverter_x: float = 0.75
+    inverter_height: float = 0.30            # m
 
 
 @dc.dataclass
@@ -135,6 +177,7 @@ class EVConfig:
     inverter: Inverter = dc.field(default_factory=Inverter)
     accumulator: Accumulator = dc.field(default_factory=Accumulator)
     drivetrain: Drivetrain = dc.field(default_factory=Drivetrain)
+    hub: Hub = dc.field(default_factory=Hub)
     differential: DifferentialCfg = dc.field(default_factory=DifferentialCfg)
     wheels: WheelsCfg = dc.field(default_factory=WheelsCfg)
     regen: Regen = dc.field(default_factory=Regen)
@@ -164,6 +207,68 @@ class EVConfig:
 
     def copy(self):
         return copy.deepcopy(self)
+
+    # -- the active drive: the central motor (layout single) or the hub motors
+    @property
+    def layout(self) -> str:
+        lay = str(self.drivetrain.layout or "single").strip().lower()
+        if lay not in LAYOUTS:
+            raise ValueError(f"drivetrain.layout must be one of {LAYOUTS}, not '{self.drivetrain.layout}'")
+        return lay
+
+    @property
+    def is_hub(self) -> bool:
+        return self.layout != "single"
+
+    @property
+    def motors(self) -> tuple:
+        """(motors on the front axle, motors on the rear axle)."""
+        return LAYOUT_MOTORS[self.layout]
+
+    @property
+    def drive_motor(self) -> Motor:
+        return self.hub.motor if self.is_hub else self.motor
+
+    @property
+    def drive_inverter(self) -> Inverter:
+        return self.hub.inverter if self.is_hub else self.inverter
+
+
+def apply_layout_mass(cfg, evc):
+    """The vehicle config with the hub layout's mass changes: the single-motor driveline taken out, a motor and
+    planetary added at each driven corner (unsprung) and an inverter per motor (sprung). Mass, front weight
+    fraction, CG height, unsprung masses and (when given) the yaw inertia follow. Returns (cfg copy, notes);
+    layout = single returns cfg unchanged."""
+    if not evc.is_hub:
+        return cfg, []
+    h, m = evc.hub, cfg.mass
+    nf, nr = evc.motors
+    cfg = cfg.copy()
+    m = cfg.mass
+    M0, ff0, z0 = m.total, m.front_weight_fraction, m.cg_height
+    z_u = m.unsprung_cg_height or cfg.tires.tire_radius
+    # (mass, x as a fraction of the wheelbase behind the front axle, height, half track for the yaw inertia)
+    parts = [(-h.removed_mass, h.removed_x, h.removed_height, 0.0),
+             (nf * h.corner_mass, 0.0, z_u, cfg.geometry.track_front / 2),
+             (nr * h.corner_mass, 1.0, z_u, cfg.geometry.track_rear / 2),
+             ((nf + nr) * h.inverter_mass, h.inverter_x, h.inverter_height, 0.0)]
+    M1 = M0 + sum(p[0] for p in parts)
+    ff1 = (M0 * ff0 + sum(p[0] * (1 - p[1]) for p in parts)) / M1
+    m.mass_no_driver = m.mass_no_driver + (M1 - M0)
+    m.front_weight_fraction = ff1
+    m.cg_height = (M0 * z0 + sum(p[0] * p[2] for p in parts)) / M1
+    if nf:
+        m.unsprung_mass_front = (m.unsprung_mass_front or 0.0) + h.corner_mass
+    m.unsprung_mass_rear = (m.unsprung_mass_rear or 0.0) + h.corner_mass
+    if m.yaw_inertia is not None:                         # point masses about the new CG
+        L = cfg.geometry.wheelbase
+        x0, x1 = (1 - ff0) * L, (1 - ff1) * L
+        iz = m.yaw_inertia + M0 * (x0 - x1) ** 2 + sum(p[0] * ((p[1] * L - x1) ** 2 + p[3] ** 2) for p in parts)
+        m.yaw_inertia = max(iz, 0.1 * m.yaw_inertia)
+    notes = [f"layout {evc.layout} ({LAYOUT_NAMES[evc.layout]}): mass {M0:.1f} -> {M1:.1f} kg, front weight "
+             f"{100 * ff0:.1f} -> {100 * ff1:.1f} %, CG height {1e3 * z0:.0f} -> {1e3 * m.cg_height:.0f} mm, "
+             f"+{h.corner_mass:.1f} kg unsprung per driven corner (hub.* mass values are PLACEHOLDERS)"]
+    return cfg, notes
 
 
 def _conv(key, v):
@@ -268,7 +373,7 @@ def input_status(cfg, overlay, evc: EVConfig, bcfg=None) -> pd.DataFrame:
         rows.append({"file": Path(overlay["source"]).name, "key": k, "value_SI": v, "status": st})
     for k in evc.listed:
         v = evc.get(k)
-        optional = v is None or k.split(".")[0] in ("strategy", "scoring") or k.endswith(("name", "type", "_options"))
+        optional = v is None or k.split(".")[0] in ("strategy", "scoring") or k.endswith(("name", "type", "_options", "layout"))
         st = "confirmed" if k in evc.confirmed else ("setting" if optional else "PLACEHOLDER")
         rows.append({"file": Path(evc.source or "powertrain").name, "key": k, "value_SI": v, "status": st})
     if bcfg is not None:

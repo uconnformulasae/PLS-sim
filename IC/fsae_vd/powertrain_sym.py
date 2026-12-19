@@ -158,12 +158,13 @@ class PowertrainSym:
         s = self.store
         sq = (lambda v: ca.sqrt(v * v + 1e-6)) if isinstance(T, (ca.SX, ca.MX, ca.DM)) else (lambda v: np.sqrt(v * v + 1e-6))
         drive = _sigmoid(T, 0.5)
-        Tm = T / s["G"] * (drive / s["eta"] + (1 - drive) * s["eta"])      # motor shaft torque
+        n = s.get("n", 1)                                                 # motors sharing T equally (hub layouts)
+        Tm = T / (n * s["G"]) * (drive / s["eta"] + (1 - drive) * s["eta"])   # one motor's shaft torque
         wm = w * s["G"]
         i_ph = sq(Tm) / s["kt"]
         p = Tm * wm + 3 * s["R"] * i_ph ** 2 + s["iron1"] * sq(wm) + s["iron2"] * wm ** 2 \
             + s["inv0"] + s["inv1"] * i_ph
-        return p + s["p_aux"]
+        return n * p + s["p_aux"]
 
     # -------------------------------------------------------------- construction
     @classmethod
@@ -255,9 +256,10 @@ class PowertrainSym:
         R = m.c.phase_resistance * (1 + 0.00393 * ((m.c.start_temp if st.motor_temp is None else st.motor_temp) - 20.0))
         store = {"G": ep.G, "eta": ep.eta, "kt": m.c.kt, "R": R, "iron1": m.c.iron_loss_1, "iron2": m.c.iron_loss_2,
                  "inv0": m.inv.loss_const, "inv1": m.inv.loss_per_amp, "p_aux": ep.p_aux,
-                 "p_limit": T.p_limit, "motor_temp": st.motor_temp}
-        I_dl = np.full_like(v, ep.evc.drivetrain.inertia + ep.evc.motor.rotor_inertia * ep.G ** 2)
-        notes = [f"powertrain: EV limits at SOC {st.soc:.2f}, cells {st.temp:.0f} C, power limit {T.p_limit / 1e3:.0f} kW",
+                 "p_limit": T.p_limit, "motor_temp": st.motor_temp, "n": ep.n}
+        I_dl = np.full_like(v, ep.I_dl)
+        lay = f"powertrain: EV layout {ep.layout}, {ep.n} motor(s); T_drive is the total over the driven wheels"
+        notes = [lay, f"powertrain: EV limits at SOC {st.soc:.2f}, cells {st.temp:.0f} C, power limit {T.p_limit / 1e3:.0f} kW",
                  "powertrain: accumulator power from motor + inverter losses (pack sag not in P_source)"]
         obj = cls("ev", r, w, T_max, T_min, I_dl, notes, store)
         obj.ep = ep
@@ -277,5 +279,5 @@ class PowertrainSym:
         elif self.kind == "ev":
             s = self.store
             out["rpm"] = w * s["G"] * 30 / math.pi
-            out["motor_torque"] = np.where(T >= 0, T / (s["G"] * s["eta"]), T * s["eta"] / s["G"])
+            out["motor_torque"] = np.where(T >= 0, T / (s["G"] * s["eta"]), T * s["eta"] / s["G"]) / s.get("n", 1)
         return out

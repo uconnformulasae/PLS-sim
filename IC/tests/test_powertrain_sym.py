@@ -158,6 +158,61 @@ def test_ev_corner_model_drive_and_regen(ev_veh):
     assert C2[-1]["ax"][0] < -2.0
 
 
+# ------------------------------------------------------------------ hub motors (fsae_ev layouts)
+def _hub_veh(layout, **sets):
+    if str(EV_ROOT) not in sys.path:
+        sys.path.insert(0, str(EV_ROOT))
+    ev = pytest.importorskip("fsae_ev")
+    cfg, evc, bcfg, _ = ev.load_car()
+    evc.drivetrain.layout = layout
+    for k, v in sets.items():
+        evc.set(k.replace("__", "."), v)
+    return ev.EVVehicle(cfg, evc, bcfg)
+
+
+def test_hub_motors_envelope_is_all_motors():
+    veh = _hub_veh("awd_hub")
+    P = PowertrainSym.from_vehicle(veh)
+    T, ep = veh.tables0, veh.ep
+    assert P.store["n"] == 4 and float(P.I_driveline(40.0)) == pytest.approx(ep.I_dl, rel=1e-6)
+    for v in (8.0, 15.0, 25.0):
+        i = T.idx(v)
+        w, Tax = v / P.r, T.F[i] * ep.r
+        assert float(P.T_max(w)) == pytest.approx(Tax, rel=0.02)
+        assert float(P.P_source(w, Tax)) == pytest.approx(T.P_acc[i], rel=1e-3)     # four motors' losses
+        assert float(P.operating_point(w, Tax)["motor_torque"]) == pytest.approx(T.T[i], rel=1e-6)
+
+
+def test_hub_motors_corner_model_drives_the_right_wheels():
+    from fsae_vd.multibody import hub_torques
+    assert hub_torques((0.0, 1.0), 100.0, [900.0, 700.0, 1200.0, 400.0]) == pytest.approx([0, 0, 75.0, 25.0], abs=0.1)
+    assert hub_torques((0.3, 0.0), 100.0, [900.0, 700.0, 1200.0, 400.0]) == pytest.approx([15.0, 15.0, 35.0, 35.0])
+    for layout, front in (("rear_hub", False), ("awd_hub", True)):
+        veh = _hub_veh(layout)
+        st = veh.ep.initial_state()
+        st.soc = 0.6
+        M = CornerChassisModel(veh, powertrain=PowertrainSym.from_vehicle(veh, ev_state=st), driveline="halfshafts")
+        assert M.driveline == "rigid" and M.diff is None and M.tan_squat == M.tan_lift
+        assert sum(M.dl_share) == pytest.approx(1.0) and (M.dl_share[0] > 0) == front
+        t, X, U, C = simulate(M, M.static_state(10.0), _slip_limited(), 1.5, dt=0.01)
+        assert max(c["P_source"][0] for c in C) <= M.pt.store["p_limit"] * 1.01
+        assert X[-1, 2] > 14.0
+        fx = np.array([c["Fx"] for c in C[20:]])
+        assert (fx[:, :2].mean() > 200.0) == front                     # the front tires pull only with front motors
+        assert fx[:, 2:].mean() > 200.0
+        t, X2, U2, C2 = simulate(M, X[-1], _slip_limited(drive=False), 0.6, dt=0.01)
+        assert C2[-1]["P_source"][0] < 0 and C2[-1]["ax"][0] < -1.0     # regen at the driven wheels
+        assert (C2[-1]["Fx"][0] < -50.0) == front
+
+
+def test_hub_motors_time_domain_chassis():
+    from fsae_vd.multibody import Chassis
+    C = Chassis(_hub_veh("awd_hub"))
+    assert C.hub == (None, 1.0) and not any("no powertrain limit" in n for n in C.notes)
+    assert C._Fd.max() < 6000.0                                          # the motors' force, not the 1e5 fallback
+    assert not any("no powertrain limit" in n for n in Chassis(_hub_veh("single")).notes)
+
+
 # ------------------------------------------------------------------ interface
 def test_simple_powertrain_and_constraints():
     cfg = vd.load_config(CFG)
