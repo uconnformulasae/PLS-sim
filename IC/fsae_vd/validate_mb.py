@@ -38,7 +38,7 @@ class ReplayResult:
     error: str = ""             # why the integration stopped early, if it did
 
 
-def _path_stepper(model, dt):
+def _path_stepper(model, dt, tol=1e-6):
     nx, nu, nz = model.nx, model.nu, model.nz
     x = ca.SX.sym("x", nx)
     s = ca.SX.sym("s")
@@ -50,12 +50,19 @@ def _path_stepper(model, dt):
         xd, g = model.f_time(x, p[:nu], z, p[nu])
     sdot = model.outputs(x, p[:nu], z, p[nu])[model.outputs.name_out().index("s_dot")]
     dae = {"x": ca.vertcat(x, s), "z": z, "p": p, "ode": ca.vertcat(xd, sdot), "alg": g}
-    return ca.integrator("path_step", "idas", dae, 0.0, dt, {"abstol": 1e-6, "reltol": 1e-6})
+    return ca.integrator("path_step", "idas", dae, 0.0, dt, {"abstol": tol, "reltol": tol})
 
 
 def replay(model, track, res, dt=0.01, feedback=True, k_n=0.2, k_xi=1.0, k_v=None, t_max=None, k_slip=3000.0,
-           start_speed=None):
-    """Forward time simulation of ``res`` (an OCPResult of ``model`` on ``track``).
+           start_speed=None, driver="predictive", steer_max_deg=25.0, dt_ctrl=0.05, predictive=None):
+    """Forward time simulation of ``res`` (an OCPResult of ``model`` on ``track``): the drivability check.
+
+    ``driver="predictive"`` (the standard): ``predictive_driver.PredictiveDriver`` re-plans a 20 m look-ahead
+    on the car's own model from its actual state every ``dt_ctrl`` seconds, tracking the optimal lap within
+    the steering, brake and powertrain limits (``predictive``: its keyword arguments). It drives the 2026
+    autocross on the full multibody model within 0.8 % of the optimum, where the simple driver spins at
+    ~300 m. ``driver="simple"``: the feedback driver below (seconds instead of minutes; fine for the axle and
+    corner models on a skidpad, not for a lap that runs the tires on their peak through fast transients).
 
     Inputs are the optimizer's piecewise-constant values at the current distance s; with
     ``feedback`` the steering gets  - k_n (n - n_ref) - k_xi (xi - xi_ref), the drive / brake get a
@@ -76,14 +83,20 @@ def replay(model, track, res, dt=0.01, feedback=True, k_n=0.2, k_xi=1.0, k_v=Non
     k_v = k_v if k_v is not None else (150.0 if torque else 600.0)
     xn = list(model.x_names)
     i_n, i_xi, i_u = xn.index("n"), xn.index("xi"), xn.index("u")
+    mpc = None
+    if driver == "predictive":
+        from .predictive_driver import PredictiveDriver
+        mpc = PredictiveDriver(model, track, res, steer_max_deg=steer_max_deg, **(predictive or {}))
+        u_hold, t_next = None, -1.0
     S, X, U = res.s_mesh, res.x_mesh, res.u_mesh
     L = float(S[-1])
     h = L / U.shape[1]
     closed = bool(getattr(res, "closed", track.closed))
     per = L if closed else None
     step = _path_stepper(model, dt)
-    if start_speed is None:
-        start_speed = 5.0 if (not closed and not torque) else 0.0
+    fine = loose = None                              # finer steppers, built on the first failed step
+    if start_speed is None:              # (the predictive driver: its 2 m look-ahead model is too coarse for the
+        start_speed = 5.0 if (not closed and (not torque or driver == "predictive")) else 0.0   # 1 m/s launch)
     k0 = int(np.argmax(X[i_u] >= start_speed)) if np.any(X[i_u] >= start_speed) else 0
     x = X[:, k0].copy()
     s = float(S[k0])
@@ -108,7 +121,16 @@ def replay(model, track, res, dt=0.01, feedback=True, k_n=0.2, k_xi=1.0, k_v=Non
         n_ref = float(np.interp(s, S, X[i_n]))
         xi_ref = float(np.interp(s, S, X[i_xi]))
         u_ref = float(np.interp(s, S, X[i_u]))
-        if feedback:
+        if mpc is not None:                               # predictive driver: re-plan every dt_ctrl, hold between
+            if t >= t_next - 1e-9:
+                u_hold = mpc(x, s, u if u_hold is None else u_hold)
+                t_next = t + dt_ctrl
+            u = u_hold.copy()
+            if "T_drive_max" in oname:
+                outs = model.outputs(x, u, z, 0.0)
+                u[i_dr] = float(np.clip(u[i_dr], float(outs[oname.index("T_drive_min")]),
+                                        float(outs[oname.index("T_drive_max")])))
+        elif feedback:
             u[i_d] += -k_n * (x[i_n] - n_ref) - k_xi * (x[i_xi] - xi_ref)
             dv = u_ref - x[i_u]
             if dv > 0:
@@ -131,8 +153,32 @@ def replay(model, track, res, dt=0.01, feedback=True, k_n=0.2, k_xi=1.0, k_v=Non
         try:
             r = step(x0=np.r_[x, s], z0=z, p=np.r_[u, kap, road(s)])
         except RuntimeError as e:
-            err = f"integration failed at t = {t:.3f} s, s = {s:.1f} m: {str(e).splitlines()[-1]}"
-            break
+            # an input change the integrator's own initialization cannot follow (IDACalcIC): re-solve the
+            # algebraic states for the new input with the model's Newton solve, then retry once
+            try:
+                z = np.asarray(model.solve_algebraic(x, u, kap, **({"road": road(s)} if on_road else {}))).ravel()
+                r = step(x0=np.r_[x, s], z0=z, p=np.r_[u, kap, road(s)])
+            except Exception:
+                # a stiffness spike inside the step (IDASolve error-test failures, e.g. the halfshafts' smoothed
+                # differential lock): the same step in ten pieces, each one re-initialized
+                try:
+                    fine = fine or _path_stepper(model, dt / 10)
+                    xa_, za_ = np.r_[x, s], z
+                    for _ in range(10):
+                        rr = fine(x0=xa_, z0=za_, p=np.r_[u, kap, road(float(xa_[-1]))])
+                        xa_, za_ = np.asarray(rr["xf"]).ravel(), np.asarray(rr["zf"]).ravel()
+                    r = {"xf": xa_, "zf": za_}
+                except Exception:
+                    try:                                 # last resort: the ten pieces at looser tolerances
+                        loose = loose or _path_stepper(model, dt / 10, tol=1e-4)
+                        xa_, za_ = np.r_[x, s], z
+                        for _ in range(10):
+                            rr = loose(x0=xa_, z0=za_, p=np.r_[u, kap, road(float(xa_[-1]))])
+                            xa_, za_ = np.asarray(rr["xf"]).ravel(), np.asarray(rr["zf"]).ravel()
+                        r = {"xf": xa_, "zf": za_}
+                    except Exception:
+                        err = f"integration failed at t = {t:.3f} s, s = {s:.1f} m: {str(e).splitlines()[-1]}"
+                        break
         xa = np.asarray(r["xf"]).ravel()
         z = np.asarray(r["zf"]).ravel()
         s_new = float(xa[-1])

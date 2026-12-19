@@ -111,3 +111,24 @@ def test_panel_headless(car):
     assert "the car here" in p.state_html.value
     p.compare_selected()
     assert len(p.cmp_out.outputs) == 2
+
+
+def test_replay_grading_setting_for_multibody_laps():
+    """The predictive replay is graded by default; MBSettings.replay_grades_mbd=False reports a multibody lap's
+    replay shortfall without lowering the grade (other models are always graded)."""
+    from types import SimpleNamespace as NS
+    from fsae_vd import mb_study as MB
+    ocp = NS(success=True, time=40.0, constr_viol=1e-7, optimal=True, status="Solve_Succeeded")
+    rp = NS(completed=False, error="left the track or stopped at t = 20 s, s = 300 m", time=float("nan"),
+            max_offset_error=1.0)
+
+    def grade(**kw):
+        r = NS(ocp=ocp, replay=rp, settings=MB.MBSettings(**kw), mesh_time=None, qss=None, independent=None,
+               log=None, track=None)
+        return MB.assess(r)
+
+    a = grade(model="mbd")
+    assert a.grade == "B" and any(lv == "warn" and "predictive driver" in t for lv, t in a.checks)
+    b = grade(model="mbd", replay_grades_mbd=False)
+    assert b.grade == "A" and any(lv == "info" and "replay" in t for lv, t in b.checks)
+    assert grade(model="corner", replay_grades_mbd=False).grade == "B"

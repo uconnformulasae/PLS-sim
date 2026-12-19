@@ -16,11 +16,13 @@ What a run does
        same event (any setup), else from the model's steady-state trims along the quasi-steady lap
     3. solves (IPOPT), reporting progress every iteration; a stop request ends it cleanly
     4. checks the answer (``assess``): constraint violation, IPOPT optimality, a time-domain replay of the
-       optimal inputs, optionally the same lap on a mesh twice as fine and the independent numpy transient
+       optimal lap by the model-predictive driver (``predictive_driver``: the drivability check), optionally the same lap on a mesh twice as fine and the independent numpy transient
        model, the time against the quasi-steady lap, and the logged runs of the event
 
 Grades
-    A  dynamically consistent, optimal, replay within 2 % (and the finer mesh within 0.5 % when run)
+    A  dynamically consistent, optimal, the predictive driver's replay within 2 % and 0.3 m of the line (and
+       the finer mesh within 0.5 % when run); ``MBSettings.replay_grades_mbd=False`` reports a multibody lap's
+       replay without grading it
     B  consistent, with one warning
     C  consistent, with two or more warnings: read the checks before using the number
     F  not dynamically consistent (or no lap): do not use the number
@@ -100,7 +102,13 @@ class MBSettings:
     driveline: str = "rigid"         # "mbd" / "corner": "halfshafts" = split rear axle (carrier, side gears, two
                                      # torsional shafts, the Drexler between them); "rigid" = one axle speed
     max_iter: int = 3000
-    replay: bool = True              # replay the optimal inputs in the time domain
+    replay: bool = True              # replay the optimal lap in the time domain (the drivability check)
+    replay_driver: str = "predictive"  # "predictive": the standard - a model-predictive driver re-plans a 20 m
+                                     # look-ahead on the car's own model every 0.05 s (predictive_driver); "simple":
+                                     # the line / speed / wheel-slip feedback driver (quick, but it cannot hold a
+                                     # lap that runs the tires on their peak through fast transients)
+    replay_grades_mbd: bool = True   # False: on the full multibody model a replay that does not finish or is off
+                                     # by more than 2 % is reported ("info") but does not lower the grade
     mesh_check: bool = False         # re-solve on a mesh twice as fine (doubles the time)
     independent_check: bool = False  # numpy transient model on the speed profile (center-line runs, skidpad)
     compare_logs: bool = True        # logged runs of the event (data/logs)
@@ -187,13 +195,21 @@ def assess(r: MBResult) -> MBResult:
                            "(the true optimum is this fast or faster)"))
     rp = r.replay
     if rp is not None:
+        st = r.settings
+        drv = getattr(st, "replay_driver", "simple")
+        who = "predictive" if drv == "predictive" else "simple"
+        # the user may keep a multibody lap's replay out of the grade (reported, not counted)
+        bad = "info" if (st.model == "mbd" and not getattr(st, "replay_grades_mbd", True)) else "warn"
         if not rp.completed:
-            ch.append(("warn", f"time-domain replay did not finish ({rp.error or 'left the track'}): the simple replay "
-                               "driver could not follow the optimal inputs - usually a very aggressive transient"))
+            ch.append((bad, f"time-domain replay ({who} driver) did not finish ({rp.error or 'left the track'}): "
+                            + ("the lap may not be drivable - check the transient where it stopped"
+                               if who == "predictive" else
+                               "the simple driver could not follow the optimal inputs - usually a very aggressive "
+                               "transient; the predictive driver is the standard check")))
         else:
             e = abs(rp.time / o.time - 1)
-            lvl = "ok" if e <= 0.02 and rp.max_offset_error <= 0.3 else "warn"
-            ch.append((lvl, f"time-domain replay {rp.time:.3f} s ({100 * e:.1f} % from the optimum), "
+            lvl = "ok" if e <= 0.02 and rp.max_offset_error <= 0.3 else bad
+            ch.append((lvl, f"time-domain replay ({who} driver) {rp.time:.3f} s ({100 * e:.1f} % from the optimum), "
                             f"max {rp.max_offset_error:.2f} m off the line"))
     if r.mesh_time is not None and np.isfinite(r.mesh_time):
         e = abs(r.mesh_time / o.time - 1)
@@ -529,7 +545,7 @@ class Study:
         if res.success and settings.replay:
             say("time-domain replay")
             try:
-                r.replay = replay(ocp.model, tr, res, dt=0.005)
+                r.replay = replay(ocp.model, tr, res, dt=0.005, driver=settings.replay_driver)
             except Exception as e:                       # the check must not lose the result
                 r.checks.append(("warn", f"replay error: {e}"))
         if res.success and settings.mesh_check:

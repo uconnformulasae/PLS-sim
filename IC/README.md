@@ -38,6 +38,7 @@ fsae_mbd/            full-car multibody core (roadmap B4-B6): 6-DOF sprung body,
     powertrain_sym.py      drive / engine-braking / regen limits, driveline inertia, fuel / accumulator power
     ocp.py                 Radau collocation in s + IPOPT, steady-state-trim warm start, progress / stop hook
     validate_mb.py         time-domain replay, numpy transient check, logged accel / autocross helpers
+    predictive_driver.py   model-predictive replay driver (20 m look-ahead on the car's own model): the drivability check
     mb_study.py            runs with setup changes, caching, robustness checks and grades, sweeps
     mb_panel.py            the multibody panel (ipywidgets + plotly)
     plots_mb.py            interactive figures of a multibody lap

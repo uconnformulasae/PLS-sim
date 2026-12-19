@@ -1,0 +1,267 @@
+"""Predictive (model-predictive) driver: follows an optimal lap in the time domain.
+
+The time-domain replay checks that an optimal lap can be driven: the optimizer's inputs, run forward in time
+from its start, with a driver correcting the drift. A minimum-time lap runs the tires on their force peak and
+the torques on their limits, so it is open-loop unstable and any single-channel feedback (line, heading, speed,
+wheel slip) either tips a tire over its peak or asks for torque the car does not have (2026 autocross, full
+multibody model: the simple driver spins in the 290 m weave at every gain setting tried; a time-varying LQR
+fails at 70 m, its corrections clipped at the torque limits).
+
+This driver does what a driver at the limit does: it looks ahead. Every ``dt_ctrl`` seconds it solves a short
+optimal-control problem from the car's actual state - the same model, Radau collocation and scaling as the lap
+optimizer (``ocp.LapOCP``), over the next ``horizon`` metres - that keeps the car on the optimal lap (state and
+input tracking) within the steering, brake and powertrain limits, and applies its first input until the next
+update (a receding horizon). Its inputs are the optimal lap's wherever the car is on it, so a replay that
+finishes close to the optimal time shows the lap is drivable, not only consistent.
+
+    drv = PredictiveDriver(model, track, res)          # res: ocp.OCPResult (s_mesh, x_mesh, u_mesh)
+    u = drv(x, s, u_prev)                              # input to hold for the next dt_ctrl seconds
+"""
+from __future__ import annotations
+
+import math
+import time
+
+import casadi as ca
+import numpy as np
+
+# tracking weights per state (name or prefix), in the lap optimizer's scaled units (ocp._SCALES); other states 0
+# (2026 autocross, multibody: n 10 / xi 5 drives it within 0.8 % and 0.51 m; n 40 / xi 10 pulls harder on the line
+#  and does worse, 2.2 % and 1.0 m - the plan fights the tire limit)
+TRACK_WEIGHTS = {"n": 10.0, "xi": 5.0, "u": 2.0, "v": 1.0, "r": 1.0, "omega": 0.1}
+INPUT_WEIGHT = 0.1        # deviation from the optimal input (scaled)
+RATE_WEIGHT = 0.05        # input change per interval (scaled), the first against the input being held
+PEDAL_OVERLAP = 0.05      # drive x brake (scaled; the lap optimizer's w_both_pedals): one pedal at a time
+TERMINAL = 10.0           # end-of-horizon state weight, times TRACK_WEIGHTS
+
+
+class PredictiveDriver:
+    """Receding-horizon tracking of an optimal lap (``res``: ``ocp.OCPResult`` of ``model`` on ``track``).
+
+    ``horizon`` [m] look-ahead, split into intervals of the lap's own mesh spacing; ``degree`` Radau points per
+    interval; ``steer_max_deg`` / ``steer_rate`` [rad/s] as the lap optimizer; ``weights`` override
+    ``TRACK_WEIGHTS``; ``max_iter`` IPOPT iterations per update (warm-started from the last plan)."""
+
+    def __init__(self, model, track, res, horizon=20.0, degree=3, steer_max_deg=25.0, steer_rate=2.0,
+                 weights=None, max_iter=80, v_min=1.0):
+        from .ocp import _scale
+        t0 = time.time()
+        self.model, self.track = model, track
+        self.S, self.X, self.U = (np.asarray(a, float) for a in (res.s_mesh, res.x_mesh, res.u_mesh))
+        self.L = float(self.S[-1])
+        self.closed = bool(getattr(res, "closed", track.closed))
+        h = float(np.mean(np.diff(self.S)))
+        N = max(2, int(round(horizon / h)))
+        self.N, self.h, self.d = N, h, degree
+        nx, nu, nz = model.nx, model.nu, model.nz
+        xn, un = list(model.x_names), list(model.u_names)
+        self.xn, self.un = xn, un
+        self.sx, self.su, self.sz = _scale(xn), _scale(un), _scale(model.z_names)
+        tau = np.r_[0.0, ca.collocation_points(degree, "radau")]
+        C, D = np.zeros((degree + 1, degree + 1)), np.zeros(degree + 1)
+        for j in range(degree + 1):
+            p = np.poly1d([1.0])
+            for r in range(degree + 1):
+                if r != j:
+                    p *= np.poly1d([1.0, -tau[r]]) / (tau[j] - tau[r])
+            D[j] = p(1.0)
+            dp = np.polyder(p)
+            for r in range(degree + 1):
+                C[j, r] = dp(tau[r])
+        self.tau = tau
+        nc = N * degree
+        self.road = hasattr(model, "f_space_road")
+        # ---- parameters: start state, references, curvature / road at the collocation points, held input
+        P_x0 = ca.MX.sym("x0", nx)
+        P_xr = ca.MX.sym("xr", nx, N + 1)
+        P_ur = ca.MX.sym("ur", nu, N)
+        P_k = ca.MX.sym("k", 1, nc)
+        P_rd = ca.MX.sym("rd", 3, nc)
+        P_up = ca.MX.sym("up", nu)
+        P_dt = ca.MX.sym("dt", 1, N)                      # time per interval along the reference (rate limit)
+        # ---- variables (scaled)
+        Xk = ca.MX.sym("Xk", nx, N + 1)
+        Xc = ca.MX.sym("Xc", nx, nc)
+        Zc = ca.MX.sym("Zc", nz, nc)
+        Uv = ca.MX.sym("U", nu, N)
+        sx, su, sz = (ca.DM(v) for v in (self.sx, self.su, self.sz))
+        Xk_, Xc_, Zc_, U_ = ca.diag(sx) @ Xk, ca.diag(sx) @ Xc, ca.diag(sz) @ Zc, ca.diag(su) @ Uv
+        Ucol = ca.horzcat(*[ca.repmat(U_[:, k], 1, degree) for k in range(N)])
+        if self.road:
+            dxds, _dtds, g = model.f_space_road.map(nc)(Xc_, Ucol, Zc_, P_k, P_rd)
+        else:
+            dxds, _dtds, g = model.f_space.map(nc)(Xc_, Ucol, Zc_, P_k)
+        cons, lbg, ubg = [], [], []
+
+        def add(e, lo, hi):
+            e = ca.vec(e)
+            cons.append(e)
+            lbg.append(np.full(e.shape[0], lo, float))
+            ubg.append(np.full(e.shape[0], hi, float))
+
+        add(Xk[:, 0] - P_x0 / sx, 0.0, 0.0)
+        for k in range(N):
+            xs = [Xk_[:, k]] + [Xc_[:, k * degree + j] for j in range(degree)]
+            for j in range(1, degree + 1):
+                xp = sum(C[r, j] * xs[r] for r in range(degree + 1))
+                add((xp - h * dxds[:, k * degree + j - 1]) / sx, 0.0, 0.0)
+            add((sum(D[r] * xs[r] for r in range(degree + 1)) - Xk_[:, k + 1]) / sx, 0.0, 0.0)
+        add(g / ca.repmat(sz, 1, nc), 0.0, 0.0)
+        if getattr(model, "h_path", None) is not None:
+            hp = (model.h_path_road.map(nc)(Xc_, Ucol, Zc_, P_k, P_rd) if self.road and hasattr(model, "h_path_road")
+                  else model.h_path.map(nc)(Xc_, Ucol, Zc_, P_k))
+            add(hp / 300.0, -np.inf, 0.0)
+        elif hasattr(model, "drive_limit"):              # lumped axle model: force limit from the powertrain
+            add(model.drive_limit(Xc_, Ucol) / 1000.0, -np.inf, 0.0)
+        i_d = un.index("delta")
+        dU = ca.horzcat(U_[:, :1] - P_up, U_[:, 1:] - U_[:, :-1])
+        add((dU[i_d, :] - steer_rate * P_dt) / 0.05, -np.inf, 0.0)
+        add((-dU[i_d, :] - steer_rate * P_dt) / 0.05, -np.inf, 0.0)
+        # ---- tracking cost
+        w = {**TRACK_WEIGHTS, **(weights or {})}
+        q = ca.DM([w.get(nm, w.get(nm.split("_")[0], 0.0)) for nm in xn])
+        J = 0
+        for k in range(1, N + 1):
+            e = Xk[:, k] - P_xr[:, k] / sx
+            J += (TERMINAL if k == N else 1.0) * ca.sum1(q * e * e)
+        eu = Uv - ca.diag(1.0 / su) @ P_ur
+        J += INPUT_WEIGHT * ca.sumsqr(eu)
+        J += RATE_WEIGHT * ca.sumsqr(ca.diag(1.0 / su) @ dU)
+        i_dr = un.index("T_drive") if "T_drive" in un else un.index("F_drive")
+        i_br = un.index("T_brake") if "T_brake" in un else un.index("F_brake")
+        Ud = Uv[i_dr, :]
+        J += PEDAL_OVERLAP * ca.sum2(0.5 * (Ud + ca.sqrt(Ud * Ud + 1e-4)) * Uv[i_br, :])
+        wv = ca.vertcat(ca.vec(Xk), ca.vec(Xc), ca.vec(Zc), ca.vec(Uv))
+        pv = ca.vertcat(P_x0, ca.vec(P_xr), ca.vec(P_ur), ca.vec(P_k), ca.vec(P_rd), P_up, ca.vec(P_dt))
+        self.lbg, self.ubg = np.concatenate(lbg), np.concatenate(ubg)
+        # ---- bounds
+        xlo, xhi = np.full(nx, -np.inf), np.full(nx, np.inf)
+        xlo[xn.index("u")] = v_min
+        ulo, uhi = np.full(nu, -np.inf), np.full(nu, np.inf)
+        dmax = math.radians(steer_max_deg)
+        ulo[i_d], uhi[i_d] = -dmax, dmax
+        brk = un.index("T_brake") if "T_brake" in un else un.index("F_brake")
+        drv = un.index("T_drive") if "T_drive" in un else un.index("F_drive")
+        ulo[brk] = 0.0
+        if un[drv] == "F_drive":
+            ulo[drv] = 0.0
+        self.i_d, self.i_br, self.i_dr = i_d, brk, drv
+        self.lbw = np.concatenate([np.tile(xlo / self.sx, N + 1), np.tile(xlo / self.sx, nc),
+                                   np.full(nz * nc, -np.inf), np.tile(ulo / self.su, N)])
+        self.ubw = np.concatenate([np.tile(xhi / self.sx, N + 1), np.tile(xhi / self.sx, nc),
+                                   np.full(nz * nc, np.inf), np.tile(uhi / self.su, N)])
+        self.ulo, self.uhi = ulo, uhi
+        expand = True                                  # a short horizon expands to SX in ~0.5 GB even for the multibody model (the lap optimizer cannot: ~45 MB per interval)
+        self.solver = ca.nlpsol("mpc", "ipopt", {"x": wv, "f": J, "g": ca.vertcat(*cons), "p": pv},
+                                {"expand": expand, "print_time": False,
+                                 "ipopt": {"max_iter": max_iter, "print_level": 0, "tol": 1e-4,
+                                           "acceptable_tol": 1e-2, "acceptable_iter": 2,
+                                           "mu_strategy": "adaptive", "warm_start_init_point": "yes",
+                                           "mu_init": 1e-3, "sb": "yes"}})
+        self.nw = wv.shape[0]
+        self._w = None
+        self._s_last = None
+        self._lam = None
+        self._u_next = None
+        self.solves, self.failures, self.seconds = 0, 0, 0.0
+        self.build_seconds = time.time() - t0
+
+    # ------------------------------------------------------------------ references
+    def _wrap(self, s):
+        s = np.asarray(s, float)
+        return np.mod(s, self.L) if self.closed else np.clip(s, 0.0, self.L)
+
+    def _ref(self, s0):
+        sk = self._wrap(s0 + self.h * np.arange(self.N + 1))
+        per = self.L if self.closed else None
+        xr = np.array([np.interp(sk, self.S, self.X[i], period=per) for i in range(self.X.shape[0])])
+        ki = np.minimum((sk[:-1] / self.h).astype(int), self.U.shape[1] - 1)
+        ur = self.U[:, ki]
+        s_col = self._wrap((s0 + self.h * np.arange(self.N))[:, None] + self.h * self.tau[None, 1:]).ravel()
+        kc = np.interp(s_col, self.track.s, self.track.kappa, period=per)
+        if self.road:
+            from .ocp import road_at
+            rd = road_at(self.track, s_col, self.closed)
+        else:
+            rd = np.tile(np.array([[0.0], [0.0], [1.0]]), (1, s_col.size))
+        i_u = self.xn.index("u")
+        dt = self.h / np.maximum(0.5 * (xr[i_u, :-1] + xr[i_u, 1:]), 1.0)
+        return xr, ur, kc, rd, dt, s_col
+
+    def _guess(self, x0, xr, ur, kc, rd):
+        """Cold start: the reference itself, started from the car's state, with the algebraic states solved."""
+        nx, nz, N, d = self.model.nx, self.model.nz, self.N, self.d
+        Xk = xr.copy()
+        Xk[:, 0] = x0
+        Xc = np.repeat(xr[:, 1:], d, axis=1)
+        Zc = np.zeros((nz, N * d))
+        for c in range(N * d):
+            kw = {"road": rd[:, c]} if self.road else {}
+            try:
+                Zc[:, c] = np.asarray(self.model.solve_algebraic(Xc[:, c], ur[:, c // d], float(kc[c]), **kw)).ravel()
+            except Exception:
+                pass
+        return np.concatenate([(Xk / self.sx[:, None]).ravel("F"), (Xc / self.sx[:, None]).ravel("F"),
+                               (Zc / self.sz[:, None]).ravel("F"), (ur / self.su[:, None]).ravel("F")])
+
+    def _shift(self, w, ds):
+        """The last plan moved on by ``ds`` metres: every trajectory interpolated along the horizon (the inputs
+        taken from the interval each new one starts in); past the end, the last point held."""
+        f = ds / self.h
+        if f <= 1e-9:
+            return w
+        nx, nz, nu, N, d = self.model.nx, self.model.nz, self.model.nu, self.N, self.d
+        a = 0
+        Xk = w[a:a + nx * (N + 1)].reshape(nx, N + 1, order="F"); a += nx * (N + 1)
+        Xc = w[a:a + nx * N * d].reshape(nx, N * d, order="F"); a += nx * N * d
+        Zc = w[a:a + nz * N * d].reshape(nz, N * d, order="F"); a += nz * N * d
+        Uv = w[a:a + nu * N].reshape(nu, N, order="F")
+        pk = np.arange(N + 1, dtype=float)
+        pc = (np.arange(N)[:, None] + self.tau[None, 1:]).ravel()
+
+        def move(A, pos):
+            return np.array([np.interp(pos + f, pos, row) for row in A])
+
+        Xk, Xc, Zc = move(Xk, pk), move(Xc, pc), move(Zc, pc)
+        Uv = Uv[:, np.minimum((np.arange(N) + f).astype(int), N - 1)]
+        return np.concatenate([Xk.ravel("F"), Xc.ravel("F"), Zc.ravel("F"), Uv.ravel("F")])
+
+    # ------------------------------------------------------------------ one update
+    def __call__(self, x, s, u_prev):
+        """Input to hold from state ``x`` at distance ``s`` (``u_prev``: the input held until now)."""
+        xr, ur, kc, rd, dt, _ = self._ref(s)
+        x = np.asarray(x, float)
+        p = np.concatenate([x, xr.ravel("F"), ur.ravel("F"), kc, rd.ravel("F"), np.asarray(u_prev, float), dt])
+        t0 = time.time()
+        sol = None
+        if self._w is not None:                        # warm start: the last plan moved on, with its multipliers
+            w0 = self._shift(self._w, s - self._s_last)
+            w0[:self.model.nx] = x / self.sx
+            sol = self._solve(w0, p, self._lam)
+        if sol is None:                                # cold start: the optimal lap from the car's state
+            sol = self._solve(self._guess(x, xr, ur, kc, rd), p, None)
+        self.seconds += time.time() - t0
+        self.solves += 1
+        if sol is None:
+            # no converged plan: never apply an unconverged one - keep the last plan's next input, else the lap's
+            self.failures += 1
+            self._w = None
+            if self._u_next is not None:
+                u, self._u_next = self._u_next, None
+                return u
+            return np.clip(ur[:, 0], self.ulo, self.uhi)
+        w = np.asarray(sol["x"]).ravel()
+        self._w, self._s_last = w, s
+        self._lam = (np.asarray(sol["lam_x"]).ravel(), np.asarray(sol["lam_g"]).ravel())
+        nx, nz, nu, N, d = self.model.nx, self.model.nz, self.model.nu, self.N, self.d
+        a = nx * (N + 1) + nx * N * d + nz * N * d
+        self._u_next = w[a + nu:a + 2 * nu] * self.su
+        return w[a:a + nu] * self.su
+
+    def _solve(self, w0, p, lam):
+        """One IPOPT solve; None unless it converged (an unconverged plan is never driven)."""
+        kw = {"lam_x0": lam[0], "lam_g0": lam[1]} if lam is not None else {}
+        sol = self.solver(x0=w0, p=p, lbx=self.lbw, ubx=self.ubw, lbg=self.lbg, ubg=self.ubg, **kw)
+        st = self.solver.stats()
+        ok = st["success"] or st["return_status"] == "Solved_To_Acceptable_Level"
+        return sol if ok and np.all(np.isfinite(np.asarray(sol["x"]))) else None

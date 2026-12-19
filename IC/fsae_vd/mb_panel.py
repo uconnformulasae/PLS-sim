@@ -157,7 +157,12 @@ class MBPanel:
         tab_setup = W.VBox([self.w_design, W.HBox([W.VBox(rows[:half]), W.VBox(rows[half:])]),
                             W.HBox([self.b_apply, self.b_reset_setup]), self.w_setup_note])
         # checks
-        self.w_replay = W.Checkbox(value=st.replay, description="time-domain replay of the optimal inputs (seconds)", indent=False)
+        self.w_replay = W.Checkbox(value=st.replay, description="time-domain replay of the optimal lap (the drivability check)", indent=False)
+        self.w_rdrv = W.Dropdown(options=[("predictive driver: re-plans a 20 m look-ahead (standard; ~40 min on a multibody autocross)", "predictive"),
+                                          ("simple feedback driver (seconds; cannot hold a lap at the tire limit)", "simple")],
+                                 value=st.replay_driver, description="replay driver", style=sty, layout=lay("520px"))
+        self.w_rgrade = W.Checkbox(value=st.replay_grades_mbd, indent=False,
+                                   description="full multibody laps: a replay shortfall lowers the grade (off: reported only)")
         self.w_mesh = W.Checkbox(value=st.mesh_check, description="re-solve on a mesh twice as fine (about doubles the run)", indent=False)
         self.w_indep = W.Checkbox(value=st.independent_check, description="independent numpy transient model (skidpad / center-line runs)",
                                   indent=False)
@@ -168,7 +173,7 @@ class MBPanel:
                                           ("last solution of this event", "last")],
                                  value=st.warm_start, description="warm start", style=sty, layout=lay("520px"))
         tab_checks = W.VBox([W.HTML("<b>What to check after the solve.</b> Each check feeds the grade (A best, F unusable)."),
-                             self.w_replay, self.w_mesh, self.w_indep, self.w_logs, self.w_warm])
+                             self.w_replay, self.w_rdrv, self.w_rgrade, self.w_mesh, self.w_indep, self.w_logs, self.w_warm])
         # sweep
         opts = [(lab, p) for lab, p, _, _ in MB.SETUP if p in self.setup_box]
         self.w_sw_par = W.Dropdown(options=opts, value="rear.spring_rate", description="setting", style=sty, layout=lay("520px"))
@@ -283,7 +288,8 @@ class MBPanel:
                              center_line=bool(self.w_cl.value), margin=float(self.w_margin.value),
                              steer_rate=float(self.w_srate.value), steer_max_deg=float(self.w_smax.value),
                              v0=float(self.w_v0.value), tire_temp_C=tt, max_iter=int(self.w_iter.value),
-                             replay=bool(self.w_replay.value), mesh_check=bool(self.w_mesh.value),
+                             replay=bool(self.w_replay.value), replay_driver=self.w_rdrv.value,
+                             replay_grades_mbd=bool(self.w_rgrade.value), mesh_check=bool(self.w_mesh.value),
                              independent_check=bool(self.w_indep.value), compare_logs=bool(self.w_logs.value),
                              warm_start=self.w_warm.value)
 

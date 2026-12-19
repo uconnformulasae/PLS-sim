@@ -41,7 +41,7 @@ def axle(setup):
 def test_replay_axle_model(setup, axle):
     veh, tr, qss = setup
     m, ocp, res = axle
-    rp = replay(m, tr, res, dt=0.01)
+    rp = replay(m, tr, res, dt=0.01, driver="simple")
     assert rp.completed
     assert rp.time == pytest.approx(res.time, rel=0.005)
     assert rp.max_offset_error < 0.05
@@ -51,10 +51,41 @@ def test_replay_corner_model(setup):
     veh, tr, qss = setup
     m = CornerChassisModel(vd.for_model(veh, "corner"), saturate_drive=False)   # its own lambda_mu
     res = LapOCP(m, tr, OCPOptions(ds=1.0, half_width=0.75)).solve(qss)
-    rp = replay(m, tr, res, dt=0.01)
+    rp = replay(m, tr, res, dt=0.01, driver="simple")
     assert rp.completed
     assert rp.time == pytest.approx(res.time, rel=0.01)
     assert rp.max_offset_error < 0.05 and rp.max_speed_error < 0.02
+
+
+def test_predictive_driver_reproduces_the_optimum_on_the_lap(setup, axle):
+    """On the optimal lap the look-ahead plan is the optimal lap: its first input is the optimal input."""
+    from fsae_vd.predictive_driver import PredictiveDriver
+    veh, tr, qss = setup
+    m, ocp, res = axle
+    d = PredictiveDriver(m, tr, res)
+    k = 10
+    u = d(res.x_mesh[:, k], float(res.s_mesh[k]), res.u_mesh[:, k - 1])
+    assert d.failures == 0
+    assert u == pytest.approx(res.u_mesh[:, k], rel=0.05, abs=0.01 * np.abs(res.u_mesh[:, k]).max())
+
+
+def test_replay_predictive_axle_model(setup, axle):
+    veh, tr, qss = setup
+    m, ocp, res = axle
+    rp = replay(m, tr, res, dt=0.01, driver="predictive")
+    assert rp.completed
+    assert rp.time == pytest.approx(res.time, rel=0.01)
+    assert rp.max_offset_error < 0.05
+
+
+def test_replay_predictive_corner_model(setup):
+    veh, tr, qss = setup
+    m = CornerChassisModel(vd.for_model(veh, "corner"), saturate_drive=False)
+    res = LapOCP(m, tr, OCPOptions(ds=1.0, half_width=0.75)).solve(qss)
+    rp = replay(m, tr, res, dt=0.01, driver="predictive")
+    assert rp.completed
+    assert rp.time == pytest.approx(res.time, rel=0.01)
+    assert rp.max_offset_error < 0.05
 
 
 def test_independent_chassis_drives_the_optimal_profile(setup, axle):
