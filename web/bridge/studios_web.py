@@ -320,14 +320,38 @@ def gear_studio(car="ic", overrides=None):
         ten = T_cs / r_cs
         chain.append({"gear": k, "T_countershaft_Nm": _num(T_cs), "tension_N": _num(ten),
                       "safety_factor": _num(float(fd.chain_tensile_strength) / ten if fd.chain_tensile_strength else None, 3)})
+    # the upshifts: the rpm each one is made at (gearbox.shift_rpm: one for all, one each, or the optimum), the optimum
+    # beside it, the road speed, the rpm the next gear picks up at and the pull at the tires just before and after
+    shifts = []
+    try:
+        resist = getattr(veh, "resist_drive", veh.resist)
+        used = dt.shift_rpms(veh.m, lambda v: resist(v))
+        best = dt.optimal_shift_rpm(veh.m, lambda v: resist(v))
+        for k, (ru, rb) in enumerate(zip(used, best), start=1):
+            v = float(dt.v_at(ru, k))
+            f0, f1 = (float(np.asarray(dt.wheel_force_wot(np.array([v]), g, None, launch=False)).ravel()[0]) for g in (k, k + 1))
+            shifts.append({"from": k, "to": k + 1, "rpm": _num(ru), "best_rpm": _num(rb), "v": _num(v), "v_best": _num(float(dt.v_at(rb, k))),
+                           "rpm_after": _num(float(ru) * gb.gear_ratios[k] / gb.gear_ratios[k - 1]), "pull_before_N": _num(f0), "pull_after_N": _num(f1)})
+    except Exception as e:  # noqa: BLE001
+        shifts = [{"error": f"{type(e).__name__}: {e}"}]
+    rl = float(ptc.engine.rev_limit)
+    shift_opts = sorted({float(x) for x in range(8000, int(rl) + 1, 500)} | {rl})
     return {"car": "ic", "primary": _num(gb.primary_ratio), "gears": _j(gb.gear_ratios), "front_sprocket": int(fd.front_sprocket), "rear_sprocket": int(fd.rear_sprocket),
+            "shifts": shifts,
             "final": _num(fd.rear_sprocket / fd.front_sprocket, 5), "rev_limit": _num(ptc.engine.rev_limit), "tire_radius": _num(dt.r),
-            "upshift_time": _num(gb.upshift_time), "downshift_time": _num(gb.downshift_time), "shift_rpm": _num(gb.shift_rpm), "lowest_running_gear": int(gb.lowest_running_gear),
+            "upshift_time": _num(gb.upshift_time), "downshift_time": _num(gb.downshift_time), "shift_rpm": _shift_setting(gb.shift_rpm), "lowest_running_gear": int(gb.lowest_running_gear),
             "chain_pitch": _num(pitch), "chain_tensile_N": _num(fd.chain_tensile_strength), "r_countershaft": _num(r_cs),
             "engine": {k: eng.get(k) for k in ("rpm", "torque", "power")}, "engine_summary": es, "gears_table": p.get("gears"), "traction": p.get("traction"),
             "stages": stages, "chain": chain,
             "options": {"front_sprocket": list(fd.front_sprocket_options or [fd.front_sprocket]), "rear_sprocket": sorted(set(list(fd.rear_sprocket_options or []) + list(range(28, 37)))),
-                        "upshift_time": [0.05, 0.07, 0.09, 0.12, 0.15], "lowest_running_gear": [1, 2]}}
+                        "upshift_time": [0.05, 0.07, 0.09, 0.12, 0.15], "lowest_running_gear": [1, 2], "shift_rpm": shift_opts}}
+
+
+def _shift_setting(s):
+    """gearbox.shift_rpm as JSON: None, a number, or a list with one entry per upshift (None = that shift's optimum)."""
+    if isinstance(s, (list, tuple, np.ndarray)):
+        return [None if x is None else _num(x) for x in s]
+    return _num(s)
 
 
 # --------------------------------------------------------------------------- cooling and fuel (IC)
@@ -502,6 +526,8 @@ def studio_values(car="ic", overrides=None, keys=()):
             out[k] = v
         elif isinstance(v, (int, float, np.floating, np.integer)):
             out[k] = _num(float(v), 7)
+        elif isinstance(v, (list, tuple)) and all(x is None or isinstance(x, (int, float, np.floating, np.integer)) for x in v):
+            out[k] = [None if x is None else _num(float(x), 7) for x in v]     # a setting with one value per item (the shift rpm of each upshift)
         else:
             out[k] = None
     return out

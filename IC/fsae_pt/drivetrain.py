@@ -333,10 +333,27 @@ class Drivetrain:
         return out
 
     def shift_rpms(self, m, resist=lambda v: 0.0):
+        """Upshift rpm of each gear change (1-2, 2-3, ...), capped at the rev limit. gearbox.shift_rpm is
+        None (the optimal rpm for every change), one number (that rpm for every change) or a list with one
+        entry per change, where None keeps that change at its optimum and a short list is filled the same way."""
         s = self.pt.gearbox.shift_rpm
+        if isinstance(s, str):      # "12000, , 11500" typed into an input field
+            s = [float(x) if x.strip() and x.strip().lower() not in ("none", "null", "best") else None for x in s.split(",")]
+            s = s[0] if len(s) == 1 else s
         if s is None:
             return self.optimal_shift_rpm(m, resist)
-        return [min(float(s), self.pt.engine.rev_limit)] * (self.n_gears - 1)
+        rl = self.pt.engine.rev_limit
+        if isinstance(s, (list, tuple, np.ndarray)):
+            best, out = None, []
+            for k in range(self.n_gears - 1):
+                x = s[k] if k < len(s) else None
+                if x is None:
+                    best = self.optimal_shift_rpm(m, resist) if best is None else best
+                    out.append(float(best[k]))
+                else:
+                    out.append(min(float(x), rl))
+            return out
+        return [min(float(s), rl)] * (self.n_gears - 1)
 
     # ------------------------------------------------------------ chain & shafts
     def sprocket_pitch_radius(self, z):
