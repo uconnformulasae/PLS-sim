@@ -11,7 +11,8 @@ when someone builds it.
 
 ```
 IC/                 the combustion car and the shared vehicle model (start here; IC/README.md)
-  fsae_vd/            vehicle dynamics: tires (MF 6.1), suspension, aero, quasi-steady lap sim, events, scoring
+  fsae_vd/            vehicle dynamics: tires (MF 6.1), suspension, aero, multibody laps, events, scoring
+  legacy/qss/         the archived quasi-steady lap sim (IC and EV): history, verification and the website's live runs
   fsae_mbd/           full-car multibody core (6-DOF body, Kane's method)
   fsae_pt/            powertrain (Yamaha R6): engine, drivetrain, fuel, thermal
   fsae_susp/          editable suspension design (hard points, uprights, rods, rockers) run through the lap

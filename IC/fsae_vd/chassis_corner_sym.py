@@ -76,7 +76,12 @@ SIDE_GEAR_INERTIA = 0.001      # kg m^2 per side gear, ASSUMED (Drexler V3 side 
 from .multibody import hub_torques  # noqa: E402,F401  (plain arithmetic: floats or CasADi symbols)
 
 
-def drexler_torques(diff, T_ax, w_l, w_r, sqrt, tanh, k_couple=60.0):
+K_LOCK = 200.0   # N m/(rad/s): stands in for the plate pack's stiction. Against a pack that locks, yaw rate is within 3 % turning
+                 # in and 1 % settled (60: up to 7 % and 3 %). Stiffer is closer still, but the lap optimizer then converges
+                 # slowly (300), to a slower lap (400) or not at all (600)
+
+
+def drexler_torques(diff, T_ax, w_l, w_r, sqrt, tanh, k_couple=K_LOCK):
     """Rear wheel torques [0, 0, left, right] through a Drexler ramp-and-plate LSD, smooth so that CasADi can
     differentiate it (``sqrt``/``tanh`` from math or casadi). diff = (preload, L_drive, L_coast): the plate pack moves
     torque to the slower wheel, up to preload + L |T_ax| (L of the drive ramp on power, of the coast ramp off it);
@@ -384,7 +389,7 @@ class CornerChassisModel:
         pr = Th.pressure(veh.p_r if veh.p_r is not None else S.p_nom, T)
         self.p = (pf, pf, pr, pr)
         from .wheel import spin_inertias
-        I_f, I_r = spin_inertias(c)
+        I_f, I_r = spin_inertias(c, veh)
         self.inertia = (I_f, I_f, I_r, I_r)
         self.crr = veh.crr
         self.Fz0 = tuple(self.W_s[i] + self.mu[i] * G0 for i in range(4))
@@ -460,13 +465,17 @@ class CornerChassisModel:
             return
         from fsae_pt.config import Differential, FinalDrive, Halfshaft, Wheels
         ptc = getattr(self.veh, "ptc", None)
-        hs = ptc.halfshaft if ptc is not None else Halfshaft()
+        ev = hasattr(self.veh, "ep")                     # fsae_ev car: no shaft data of its own, the same part is assumed
+        hs = getattr(ptc, "halfshaft", None) or Halfshaft()
         df = ptc.differential if ptc is not None else Differential()
-        fd = ptc.final_drive if ptc is not None else FinalDrive()
+        fd = getattr(ptc, "final_drive", None) or FinalDrive()
         wh = ptc.wheels if ptc is not None else Wheels()
         self.hs_k, self.hs_c = float(hs.torsional_stiffness), float(hs.damping)
         self.J_gear = SIDE_GEAR_INERTIA + 0.5 * float(hs.inertia)          # side gear + inboard half of the shaft
-        self.J_carrier = float(df.inertia) + float(fd.sprocket_inertia)    # + the reflected engine / gearbox (I_dl)
+        if ev:       # its I_dl (drivetrain.inertia) already holds the sprocket, diff and halfshafts: take the parts below out
+            self.J_carrier = -(2 * self.J_gear + float(hs.inertia))
+        else:
+            self.J_carrier = float(df.inertia) + float(fd.sprocket_inertia)    # + the reflected engine / gearbox (I_dl)
         from .wheel import pt_corner_inertia
         J_wr = pt_corner_inertia(self.veh.cfg, wh, front=False) + 0.5 * float(hs.inertia)   # wheel, hub, rotor + outboard half
         self.inertia = (self.inertia[0], self.inertia[1], J_wr, J_wr)
@@ -476,8 +485,9 @@ class CornerChassisModel:
         self.notes.append(
             f"corner model: split rear axle - halfshafts {self.hs_k:.0f} N m/rad, {self.hs_c:.1f} N m s/rad "
             f"(wheel-on-shaft mode ~{f_hs:.0f} Hz), side gears {self.J_gear:.4f} kg m^2, carrier "
-            f"{self.J_carrier:.3f} kg m^2 + driveline, rear wheels {J_wr:.3f} kg m^2"
-            + ("" if ptc is not None else " (fsae_pt defaults: no powertrain config)")
+            f"{'EV drivetrain' if ev else f'{self.J_carrier:.3f} kg m^2 + driveline'}, rear wheels {J_wr:.3f} kg m^2"
+            + (" (halfshafts: the IC car's ASSUMED values)" if ev else
+               "" if ptc is not None else " (fsae_pt defaults: no powertrain config)")
             + ("; Drexler LSD between the side gears" if self.diff is not None else
                "; open diff (no Drexler data): the side gears share the torque equally"))
 

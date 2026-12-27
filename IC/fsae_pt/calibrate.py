@@ -18,13 +18,14 @@ from fsae_vd.units import parse_quantity as Q
 
 from . import identify as idf
 from .config import load_pt_config
-from .lapsim_pt import skidpad_time
 from .vehicle_pt import PTVehicle
 
 
 def grip_to_skidpad(cfg, pt, t_target, lo=0.3, hi=1.5):
     """Tire grip scale (tires.lambda_mu) for which the quasi-steady skidpad lap equals t_target. Retired as the
     calibration (build_car fits with the corner multibody model): history and verification only."""
+    from .lapsim_pt import skidpad_time
+
     def f(lam):
         c = cfg.copy()
         c.tires.lambda_mu = lam
@@ -68,6 +69,11 @@ def build_car(root, log_dir=None, skidpad_time=None, use_logs=True, verbose=True
         idf.apply_gearing(pt, gid, front=pt.final_drive.front_sprocket, rear=pt.final_drive.rear_sprocket,
                           tire_radius=cfg.tires.tire_radius)
         info["gearing"] = gid
+        v0 = PTVehicle(cfg, pt)
+        rr = idf.rolling_radius_factor(logs, pt, cfg.tires.tire_radius, v0.m, v0.resist)
+        if rr:                                    # at zero tire force: the median above still holds drive slip
+            pt.wheels.rolling_radius_factor = rr["factor"]
+            info["rolling_radius"] = rr
         _, sh = idf.shift_events(logs)
         if sh["upshift_time_s"]:
             pt.gearbox.upshift_time = float(np.clip(sh["upshift_time_s"], 0.04, 0.25))

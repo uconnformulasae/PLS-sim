@@ -16,7 +16,7 @@ from ._paths import LAPSIM_ROOT  # noqa: F401
 from fsae_pt.plots_pt import CAT, INK, INK2, GRID, SEQ          # also applies the shared rcParams
 from fsae_vd.units import G0
 
-from .lapsim_ev import LIMITS, LIMIT_COLORS, LIMIT_HELP, energy_breakdown
+from . import lapsim_ev
 from .powertrain import CODES, PackState
 
 DRIVE, REGEN = CAT[0], CAT[2]
@@ -31,16 +31,16 @@ def _limit_band(ax, lr, frac=0.045):
     """Thin strip along the bottom of an axes, colored by what limits the car."""
     y0, y1 = ax.get_ylim()
     h = (y1 - y0) * frac
-    idx = np.array([LIMITS.index(c) if c in LIMITS else len(LIMITS) - 1 for c in lr.limit])
+    idx = np.array([lapsim_ev.LIMITS.index(c) if c in lapsim_ev.LIMITS else len(lapsim_ev.LIMITS) - 1 for c in lr.limit])
     cuts = np.r_[0, np.flatnonzero(np.diff(idx)) + 1, len(idx) - 1]
     for a, b in zip(cuts[:-1], cuts[1:]):
-        ax.fill_between([lr.s[a], lr.s[b]], y0, y0 + h, color=LIMIT_COLORS[LIMITS[idx[a]]], lw=0)
+        ax.fill_between([lr.s[a], lr.s[b]], y0, y0 + h, color=lapsim_ev.LIMIT_COLORS[lapsim_ev.LIMITS[idx[a]]], lw=0)
     ax.set_ylim(y0, y1)
 
 
 def _limit_legend(ax_or_fig, lr=None, **kw):
-    used = [k for k in LIMITS if lr is None or np.any(lr.limit == k)]
-    return ax_or_fig.legend(handles=[Patch(color=LIMIT_COLORS[k], label=f"{k.replace('_', ' ')}: {LIMIT_HELP[k]}")
+    used = [k for k in lapsim_ev.LIMITS if lr is None or np.any(lr.limit == k)]
+    return ax_or_fig.legend(handles=[Patch(color=lapsim_ev.LIMIT_COLORS[k], label=f"{k.replace('_', ' ')}: {lapsim_ev.LIMIT_HELP[k]}")
                                      for k in used], fontsize=8, **kw)
 
 
@@ -71,7 +71,7 @@ def powertrain_envelope(veh, tggv, socs=(0.98, 0.50, 0.15), note=None):
     ax[1].set(title="Accumulator power at full throttle", xlabel="speed [km/h]", ylabel="power [kW]")
     vv = np.linspace(1.0, min(float(tggv.v[-1]), T.v_top), 80)
     f_trac = (np.array([tggv.acc(v, 0.0) for v in vv]) * veh.m + veh.resist(vv))
-    ax[2].plot(3.6 * vv, f_trac, color=LIMIT_COLORS["traction"], ls="--", lw=1.4, label="rear tire traction limit")
+    ax[2].plot(3.6 * vv, f_trac, color=lapsim_ev.LIMIT_COLORS["traction"], ls="--", lw=1.4, label="rear tire traction limit")
     ax[2].plot(3.6 * T.v[ok], T.R[ok], color=INK2, lw=1.4, label="drag + rolling resistance")
     ax[2].set(title="Tractive force at the wheels", xlabel="speed [km/h]", ylabel="force [N]")
     for a in ax:
@@ -150,12 +150,12 @@ def track_maps(lr, note=None):
         fig, ax = plt.subplots(3, 1, figsize=(15, 3 * max(15 * asp, 1.6) + 1.5))
     else:
         fig, ax = plt.subplots(1, 3, figsize=(18, 5.4))
-    li = {k: i for i, k in enumerate(LIMITS)}
-    lc = LineCollection(seg, cmap=ListedColormap([LIMIT_COLORS[k] for k in LIMITS]),
-                        norm=BoundaryNorm(np.arange(-0.5, len(LIMITS) + 0.5), len(LIMITS)), linewidths=4)
-    lc.set_array(np.array([li.get(c, len(LIMITS) - 1) for c in lr.limit[:n - 1]]))
+    li = {k: i for i, k in enumerate(lapsim_ev.LIMITS)}
+    lc = LineCollection(seg, cmap=ListedColormap([lapsim_ev.LIMIT_COLORS[k] for k in lapsim_ev.LIMITS]),
+                        norm=BoundaryNorm(np.arange(-0.5, len(lapsim_ev.LIMITS) + 0.5), len(lapsim_ev.LIMITS)), linewidths=4)
+    lc.set_array(np.array([li.get(c, len(lapsim_ev.LIMITS) - 1) for c in lr.limit[:n - 1]]))
     ax[0].add_collection(lc)
-    ax[0].legend(handles=[Patch(color=LIMIT_COLORS[k], label=k.replace("_", " ")) for k in LIMITS
+    ax[0].legend(handles=[Patch(color=lapsim_ev.LIMIT_COLORS[k], label=k.replace("_", " ")) for k in lapsim_ev.LIMITS
                           if np.any(lr.limit == k)], fontsize=8, loc="center left", bbox_to_anchor=(1.01, 0.5))
     ax[0].set_title("What limits the car")
     for a, val, lab, cmap in ((ax[1], 3.6 * lr.v, "speed [km/h]", SEQ),
@@ -179,7 +179,7 @@ def track_maps(lr, note=None):
 
 def energy_flow(lr, title=None, note=None):
     """Where the energy taken from the cells goes over one lap."""
-    e = energy_breakdown(lr).sort_values()
+    e = lapsim_ev.energy_breakdown(lr).sort_values()
     tot = e.sum()
     fig, ax = plt.subplots(figsize=(9.5, 4.4))
     ax.barh(e.index, 1e3 * e.values, color=CAT[0], height=0.62)

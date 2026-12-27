@@ -90,7 +90,7 @@ class Tires:
     cornering_stiffness_per_load: Optional[float] = F(None, "C_alpha/Fz (for understeer gradient)", "TTC", "1/rad")
     pneumatic_trail: Optional[float] = F(None, "pneumatic trail", "MISSING", "m")
     lambda_mu: float = F(1.0, "track/rig grip scaling, calibrated from logged data", "calibration", "-")
-    lambda_mu_model_ratio: dict = FL(dict, "per lap model ('corner', 'axle', 'mbd'): its lambda_mu / lambda_mu (lambda_mu = "
+    lambda_mu_model_ratio: dict = FL(dict, "per lap model ('corner', 'axle', 'mbd', 'qss'): its lambda_mu / lambda_mu (lambda_mu = "
                                      "the corner model's fit, ratio 1), each model calibrated to the same logged skidpad "
                                      "(ocp.calibrate_lambda_skidpad)", "calibration", "-")
     rolling_resistance: Optional[float] = F(None, "Crr (from coast-down)", "log", "-")
@@ -318,7 +318,7 @@ class TireDynamics:
     patch_width_fraction: float = F(0.85, "contact width / tread width", "ASSUMED", "-")
     wheel_inertia_front: Optional[float] = F(None, "spin inertia per front wheel; None = calculated: tire + rim + hub / rotor (fsae_vd.wheel)", "calculated", "kg*m^2")
     wheel_inertia_rear: Optional[float] = F(None, "spin inertia per rear wheel incl. driveline share; None = calculated (fsae_vd.wheel)", "calculated", "kg*m^2")
-    driveline_inertia_rear: float = F(0.10, "driveline spin inertia carried by each rear wheel (half-shaft, CV joints, diff and sprocket share)", "ASSUMED", "kg*m^2")
+    driveline_inertia_rear: Optional[float] = F(None, "driveline spin inertia carried by each rear wheel (half-shaft, diff and sprocket share); None = calculated from the powertrain config's parts (fsae_vd.wheel)", "calculated", "kg*m^2")
     # thermal (two nodes: tread surface and carcass)
     thermal: bool = F(True, "track tread / carcass temperature", "", "")
     ambient_temp_C: float = F(25.0, "ambient air temperature", "event day", "C")

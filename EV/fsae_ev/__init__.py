@@ -17,13 +17,23 @@ from .config import (EVConfig, load_ev_config, load_ev_vehicle, load_car, input_
                      VEHICLE_FILE, POWERTRAIN_FILE, TRACK_SET)
 from .powertrain import Motor, Pack, PackState, EVPowertrain, EVTables, CODES
 from .vehicle_ev import EVVehicle
-from .lapsim_ev import (LapEV, EVEventResults, solve_ev, run_events_ev, endurance, accel_run, make_tracks,
-                        energy_sweep, gearing_sweep, layout_study, energy_breakdown, lap_summary, LIMITS, LIMIT_COLORS,
-                        LIMIT_HELP)
+from . import lapsim_ev
 from . import plots_ev, outputs
+from .study import study_ev
+
+_QSS = ("LapEV", "EVEventResults", "solve_ev", "run_events_ev", "endurance", "accel_run", "make_tracks", "energy_sweep",
+        "gearing_sweep", "layout_study", "energy_breakdown", "lap_summary", "LIMITS", "LIMIT_COLORS", "LIMIT_HELP")
+
+
+def __getattr__(name):
+    """The archived quasi-steady solver's names, loaded only when used."""
+    if name in _QSS:
+        return getattr(lapsim_ev, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 __all__ = ["EV_ROOT", "LAPSIM_ROOT", "BMS_ROOT", "EVConfig", "load_ev_config", "load_ev_vehicle", "load_car",
            "input_status", "status_counts", "apply_layout_mass", "LAYOUTS", "LAYOUT_NAMES", "VEHICLE_FILE", "POWERTRAIN_FILE", "TRACK_SET", "Motor", "Pack",
            "PackState", "EVPowertrain", "EVTables", "CODES", "EVVehicle", "LapEV", "EVEventResults", "solve_ev",
            "run_events_ev", "endurance", "accel_run", "make_tracks", "energy_sweep", "gearing_sweep", "layout_study",
-           "energy_breakdown", "lap_summary", "LIMITS", "LIMIT_COLORS", "LIMIT_HELP", "plots_ev", "outputs"]
+           "energy_breakdown", "lap_summary", "LIMITS", "LIMIT_COLORS", "LIMIT_HELP", "plots_ev", "outputs", "study_ev"]

@@ -503,6 +503,8 @@ def run(car, overrides=None, events=None, detail=True):
             sub["status_counts"] = _j(ev.status_counts(st))
             sub["limit_help"] = _j(ev.LIMIT_HELP)
         out["subsystems"] = sub
+    if _mb_library(car) is not None:           # the same inputs on the full multibody model (stored laps + their slopes)
+        _safe(out, "multibody", lambda: mb_predict(car, overrides))
     out["solve_s"] = _num(time.time() - t_start, 3)
     return out
 
@@ -523,6 +525,54 @@ def sweep(car, key, values, events=("acceleration", "skidpad", "autocross"), ove
         except Exception as ex:  # noqa: BLE001
             rows.append({"value": _j(v), "error": f"{type(ex).__name__}: {ex}"})
     return {"car": car, "key": key, "rows": rows}
+
+
+def _mb_library(car):
+    """The multibody laps' setup slopes (web/export_mb.py --sensitivity), or None when they have not been exported."""
+    import json
+    p = IC / "data" / "mb" / f"{car.lower()}_sensitivity.json"
+    return json.loads(p.read_text()) if p.exists() else None
+
+
+def mb_predict(car, overrides=None):
+    """Event times on the full multibody model for changed inputs, without solving: the exported optimal laps plus their
+    setup slopes (fsae_vd.mb_sensitivity). {event: {"time_s", "change_s", "outside", "unknown"}}: ``outside`` are inputs
+    moved further than their slope is good for, ``unknown`` inputs the library has no slope for (they are NOT counted)."""
+    from fsae_vd import mb_sensitivity as MS
+    lib = _mb_library(car)
+    if lib is None:
+        return {"error": "no multibody library exported for this car"}
+    base, objs = _load(car), _load(car, overrides)
+    names = {"vehicle": "", "pt": "pt:", "ev": "pt:"}
+    values, other = {}, []
+    for k in overrides or {}:
+        which, _, path = k.partition(":")
+        v, v0 = (_get(o, k) if which in names else None for o in (objs, base))
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            if v != v0:
+                values[names[which] + path] = float(v)
+        else:
+            other.append(k)
+    out = {}
+    for e in lib["events"]:
+        r = MS.predict(lib["events"], e, values)
+        out[e] = {"time_s": _num(r["time"], 6), "change_s": _num(r["change"], 4), "outside": r["outside"],
+                  "unknown": r["unknown"] + other, "model": lib["events"][e]["model"]}
+    return {"car": car, "built": lib.get("built"), "events": out}
+
+
+def mb_sweep(car, key, values, overrides=None):
+    """``sweep`` on the full multibody model: one input over a list of values, from the exported laps and their slopes."""
+    rows = []
+    for v in values:
+        r = mb_predict(car, {**(overrides or {}), key: v})
+        if "error" in r:
+            return {"car": car, "key": key, "rows": [], "error": r["error"]}
+        row = {"value": _j(v)}
+        for e, d in r["events"].items():
+            row[f"{e}_s"], row[f"{e}_in_range"] = d["time_s"], not (d["outside"] or d["unknown"])
+        rows.append(row)
+    return {"car": car, "key": key, "rows": rows, "model": "mbd"}
 
 
 def ev_studies(overrides=None, power_limits=(80, 70, 60, 50, 40, 30)):

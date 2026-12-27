@@ -19,7 +19,7 @@ GAPS = [
      "thermal model parameters are ASSUMED"),
     ("Tire", "Static carcass (lateral/longitudinal) stiffness test, relaxation length", "carcass_kx / carcass_ky ASSUMED"),
     ("Tire", "Vertical stiffness above 400 lbf", "kt table is extrapolated to 6 kN"),
-    ("Vehicle", "Hub, bearing and rotor spin inertia, front and rear (CAD or weigh the parts); rear driveline share", "tires.hub_rotor_inertia_* and tire_dynamics.driveline_inertia_rear ASSUMED (wheel inertia is calculated from them, the tire and the rim)"),
+    ("Vehicle", "Hub, bearing and rotor spin inertia, front and rear (CAD or weigh the parts); differential, rear sprocket and half-shaft inertia", "tires.hub_rotor_inertia_* and the powertrain config's differential, final_drive and halfshaft inertias ASSUMED (the wheel and rear axle inertia is calculated from them, the tire and the rim)"),
     ("Vehicle", "Coast-down run", "rolling resistance and CdA not identified from data"),
     ("Vehicle", "Corner weights (four scales, driver in), tilt-test CG height and an alignment check on CT-17",
      "B67 / Michigan values only; the 2026 skidpad is faster on the right circle on every run (the GPS puts the right "

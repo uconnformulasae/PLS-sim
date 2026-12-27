@@ -567,6 +567,12 @@ class Vehicle:
 
     # ---------------------------------------------------------------- GGV
     def ggv(self, v_max=None, n_v=None, n_ay=None):
+        """Grip envelope of the quasi-steady model, with that model's own grip scaling
+        (``tires.lambda_mu_model_ratio["qss"]``: its skidpad then matches the same logged time as every other model)."""
+        q = for_model(self, "qss")
+        if q is not self:
+            q.cfg.tires.lambda_mu_model_ratio = {}
+            return q.ggv(v_max=v_max, n_v=n_v, n_ay=n_ay)
         s = self.cfg.sim
         v_max = v_max or s.v_grid_max
         vg = np.linspace(1.0, v_max, n_v or s.n_v)
@@ -654,7 +660,7 @@ def for_model(veh, model: str):
 
     Why per model: each model uses a different part of the Fy(alpha) curve (the axle model lumps each axle's two
     tires), so each needs its own scaling to reproduce the same logged skidpad. ``lambda_mu`` itself is the corner
-    model's fit (ratio 1); the quasi-steady sim runs on it unscaled. Stored as a ratio so that a re-calibration of
+    model's fit (ratio 1); the quasi-steady envelope (``Vehicle.ggv``) uses the "qss" ratio. Stored as a ratio so that a re-calibration of
     lambda_mu to new logs (fsae_pt.calibrate.build_car(skidpad_time=...)) carries over to every model."""
     import copy
     r = (veh.cfg.tires.lambda_mu_model_ratio or {}).get(model)

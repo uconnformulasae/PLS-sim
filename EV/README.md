@@ -65,7 +65,9 @@ ev.outputs.write_results(res, status)
   voltage), the cells' discharge current (derated with temperature), the pack / inverter under-voltage limit,
   and the accumulator power limit (rules 80 kW or a lower strategy limit). Losses: copper `3 I²R`, iron,
   inverter, reduction efficiency, LV auxiliaries. The 80 kW limit is applied at the accumulator terminals.
-* **Lap solver** (`fsae_ev/lapsim_ev.py`): same quasi-steady-state method as the IC car, on the same tire /
+* **Multibody laps** (`fsae_ev/study.py`, `study_ev`): the same transient multibody car as the IC, with the motor, inverter
+  and power limits of the start-of-event state; charge and temperature are not states of it yet.
+* **Lap solver** (`fsae_ev/lapsim_ev.py`, archived in `IC/legacy/qss`): same quasi-steady-state method as the IC car, on the same tire /
   suspension / aero envelope. Each point is tagged with what limits it: braking, cornering, traction, torque,
   power, voltage, battery, top speed.
 * **Regen**: the motor supplies part of the rear axle's braking force, up to the regen torque and power

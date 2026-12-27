@@ -9,7 +9,7 @@ Degrees of freedom
     v      vehicle speed
 
     J_e dw_e/dt = T_eng(w_e, throttle, ignition cut) - T_clutch / i_p
-    J_a dw_a/dt = eta * i_g i_fd T_clutch - (T_hsL + T_hsR)
+    J_a dw_a/dt = eta * i_g i_fd T_clutch - (T_hsL + T_hsR)      (1 / eta on engine braking: the losses add to it)
     T_hs = k th + c (w_a - w_wheel)
     J_w dw/dt  = T_hs - Fx r - bearing drag
     m dv/dt    = Fx_L + Fx_R - R(v)
@@ -51,11 +51,12 @@ class DrivelineModel:
         self.ip = dt.primary
         self.J_e = pt.engine.crank_inertia + pt.clutch.inertia / self.ip ** 2
         self.J_a = (pt.gearbox.output_inertia * dt.fd ** 2 + pt.final_drive.sprocket_inertia + pt.differential.inertia)
-        self.J_w = pt.wheels.rear_corner_inertia + pt.halfshaft.inertia / 2
+        J_front, J_rear = dt.corner_inertia                      # given in the config, or calculated from tire, rim and hub
+        self.J_w = J_rear + pt.halfshaft.inertia / 2
         self.k = pt.halfshaft.torsional_stiffness
         self.c = pt.halfshaft.damping
         self.r = dt.r
-        self.m = veh.m + 2 * pt.wheels.front_corner_inertia / dt.r ** 2
+        self.m = veh.m + 2 * J_front / dt.r ** 2
         tire = veh.tire
         fz = veh.m * G0 * (1 - veh.ff) / 2
         self.mu_x = mu_x or float(tire.peak_fx(fz, 0.0, veh.p_r) / fz)
@@ -103,7 +104,8 @@ class DrivelineModel:
         FR, _ = self.tire_fx(wR, v, fzR)
         bd = self.pt.wheels.bearing_drag
         dwe = (Te - Tcl / self.ip) / self.J_e
-        dwa = (self.eta * Tcl * ig * self.dt.fd - TL - TR) / self.J_a
+        eta = self.eta if Tcl >= 0 else 1 / self.eta             # losses take from the drive and add to engine braking
+        dwa = (eta * Tcl * ig * self.dt.fd - TL - TR) / self.J_a
         dwL = (TL - FL * self.r - bd) / self.J_w
         dwR = (TR - FR * self.r - bd) / self.J_w
         dv = (FL + FR - float(self.veh.resist(max(v, 0.0)))) / self.m

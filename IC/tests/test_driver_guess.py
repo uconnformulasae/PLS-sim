@@ -53,6 +53,13 @@ def test_model_limits(limits):
     assert limits["a_drive"][0] > limits["a_drive"][-1] >= 0.0
 
 
+def test_model_limits_in_the_tightest_corners(model):
+    """3-5 m radius: a car that does not slide has a large body slip and steer there, which is not a loss of grip.
+    The big steer angle costs some lateral grip (0.67 of the 8 m corner here); a search that gave up read 0.2."""
+    lim = DG.model_limits(model, np.array([0.12, 0.235, 0.30]))
+    assert np.all(lim["ay_corner"] > 0.6 * lim["ay_corner"][0]), lim["v_corner"]
+
+
 def test_speed_plan_respects_the_limits(limits):
     tr = slalom()
     plan = DG.speed_plan(tr, limits, 0.9, v0=1.0)

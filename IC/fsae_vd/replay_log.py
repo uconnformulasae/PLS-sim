@@ -134,7 +134,13 @@ def load_run(path, t0, t1, cfg, ptc=None, fs=50.0) -> LoggedRun:
     offset = float(br.rear_pressure_offset or 0.0) / 1e5                 # config in Pa
     pr = np.where(pf > 0.5, ratio * pf + offset, 0.0)
     notes.append(f"rear line pressure = {ratio:.3f} x front + {offset:.2f} bar (rear sensor not used)")
+    if ptc is not None and "gear_raw" in d:              # the driver's gear and the engine speed (logged gear option)
+        from fsae_pt.identify import real_gear
+        gear_log = real_gear(d, ptc).astype(float)
+    else:
+        gear_log = np.full(len(d), np.nan)
     out = pd.DataFrame({"t": d["t"].to_numpy() - d["t"].iloc[0], "s": s, "v": d["v_s"].to_numpy(),
+                        "rpm": d["rpm"].to_numpy() if "rpm" in d else np.nan, "gear": gear_log,
                         "ax": d["ax_imu"].to_numpy() * G0 if "ax_imu" in d else np.nan,
                         "ay": d["ay_imu"].to_numpy() * G0 if "ay_imu" in d else np.nan,
                         "yaw_rate": d.get("yaw_rate", np.nan), "roll_rate": d.get("roll_rate", np.nan),
@@ -154,10 +160,23 @@ def _stepper(model, dt):
 
 def replay(model, run: LoggedRun, mode="pedals", dt=0.01, preview=0.35, k_n=0.08, k_xi=0.8, k_r=0.10,
            steer_rate=2.0, steer_max_deg=25.0, k_v=2.0, k_brake=1.0, t_max=None,
-           resets=True) -> ReplayResult:
-    """Drive ``run`` with the corner model (see module docstring). Returns the comparison on a 1 m grid."""
+           resets=True, gear="model") -> ReplayResult:
+    """Drive ``run`` with the corner model (see module docstring). Returns the comparison on a 1 m grid.
+
+    ``gear``: "model" - the engine torque at the model's own best gear for its axle speed (the lap models'
+    continuous best gear); "log" (pedals mode) - at the gear the driver had in (logged), the engine speed from
+    the model's rear wheel speed in that gear: a driver a gear high gets the torque of the lower rpm, so the
+    engine's torque at each rpm can be compared with the car's (``fit_track_torque_shape``). Build the model with
+    ``saturate_drive=False`` for this: by default it clips the drive torque to its own best gear's, and a driver who
+    holds a lower gear past the best shift point has more than that."""
     if mode not in ("pedals", "speed"):
         raise ValueError("mode is 'pedals' or 'speed'")
+    if gear not in ("model", "log"):
+        raise ValueError("gear is 'model' or 'log'")
+    if gear == "log" and getattr(model, "saturate", False):
+        raise ValueError('gear="log" needs a model built with saturate_drive=False (it clips to its best gear)')
+    use_log_gear = (gear == "log" and mode == "pedals" and "gear" in run.df and run.df["gear"].notna().any()
+                    and hasattr(model.veh, "dt") and hasattr(model.veh, "engine"))
     veh = model.veh
     L = veh.L
     tr = run.track
@@ -180,6 +199,7 @@ def replay(model, run: LoggedRun, mode="pedals", dt=0.01, preview=0.35, k_n=0.08
     t_end = t_max or 2.0 * float(log["t"].iloc[-1]) + 10.0
     i_n, i_xi = list(model.x_names).index("n"), list(model.x_names).index("xi")
     b_scale, d_scale = 1.0, 1.0                                 # driver's brake / throttle modulation
+    dw_r = 0.0                                                  # rear axle spin-up [rad/s^2], smoothed over ~5 steps
     bc_num, bc_den = 0.0, 0.0                                   # brake correction vs the logged brake torque
     while s < tr.length - 1.0 and t < t_end:
         v = max(float(x[2]), 0.5)
@@ -189,6 +209,14 @@ def replay(model, run: LoggedRun, mode="pedals", dt=0.01, preview=0.35, k_n=0.08
         d_cmd = float(np.clip(d_cmd, -math.radians(steer_max_deg), math.radians(steer_max_deg)))
         delta += float(np.clip(d_cmd - delta, -steer_rate * dt, steer_rate * dt))
         T_hi, T_lo = float(ch["T_drive_max"][0]), float(ch["T_drive_min"][0])
+        rpm_m, g_now = np.nan, np.nan
+        if use_log_gear:
+            g_now = int(np.clip(round(lg("gear", s)), 1, veh.dt.n_gears))
+            w_r = 0.5 * (float(x[I_OM + 2]) + float(x[I_OM + 3]))
+            rpm_m = float(np.clip(veh.dt.rpm(np.array([w_r * R]), np.array([g_now]))[0],
+                                  veh.ptc.engine.idle_rpm, veh.ptc.engine.rev_limit))
+            T_hi = max(float(veh.dt.transmit(veh.dt.crank_torque_wot(np.array([rpm_m])), np.array([rpm_m]),
+                                             np.array([g_now]))[0][0]), T_lo)      # net of the alternator
         if mode == "pedals":
             thr, pf, pr = lg("throttle", s), lg("p_front", s), lg("p_rear", s)
             T_b = T_b_log = 2.0 * (kf * pf + kr * pr)
@@ -210,6 +238,12 @@ def replay(model, run: LoggedRun, mode="pedals", dt=0.01, preview=0.35, k_n=0.08
         T_b *= b_scale
         if T_d > 0:
             T_d = max(T_d * d_scale, T_lo)
+        T_eng = T_d
+        if use_log_gear:                     # the model spins up its best gear's crank: correct to the logged gear's
+            p_g = veh.dt.rotating_inertia_at_wheel(int(g_now))
+            I_g = float(p_g["gearbox_output"] + p_g["clutch"] + p_g["crank"])
+            I_m = float(np.asarray(model.pt.I_driveline(w_r)).ravel()[0])
+            T_d = T_d - (I_g - I_m) * dw_r
         u = np.array([delta, T_d, T_b])
         kc = kap(s)
         reason = ""
@@ -237,9 +271,10 @@ def replay(model, run: LoggedRun, mode="pedals", dt=0.01, preview=0.35, k_n=0.08
             s = min(s + S_SKIP, tr.length - 1.0)
             x = model.static_state(lg("v", s), kap(s))
             z = model.solve_algebraic(x, np.zeros(model.nu), kap(s))
-            delta, b_scale, d_scale = L * kap(s), 1.0, 1.0
+            delta, b_scale, d_scale, dw_r = L * kap(s), 1.0, 1.0, 0.0
             ch = model.channels(x, np.zeros(model.nu), z, kap(s))
             continue
+        dw_r += 0.2 * ((0.5 * (xn[I_OM + 2] + xn[I_OM + 3]) - 0.5 * (x[I_OM + 2] + x[I_OM + 3])) / dt - dw_r)
         x, z = xn, zn
         ch = model.channels(x, u, z, kc)
         s += float(ch["s_dot"][0]) * dt
@@ -247,10 +282,11 @@ def replay(model, run: LoggedRun, mode="pedals", dt=0.01, preview=0.35, k_n=0.08
         rows.append({"t": t, "s": s, "v": float(x[2]), "ax": float(ch["ax"][0]), "ay": float(ch["ay"][0]),
                      "yaw_rate": float(x[4]), "roll_rate": float(x[list(model.x_names).index("phid")]),
                      "pitch_rate": float(x[list(model.x_names).index("thetad")]), "n": float(x[i_n]),
-                     "delta": delta, "T_drive": T_d, "T_brake": T_b, "b_scale": b_scale, "d_scale": d_scale,
+                     "delta": delta, "T_drive": T_eng, "T_brake": T_b, "b_scale": b_scale, "d_scale": d_scale,
+                     "T_hi": T_hi, "rpm_model": rpm_m, "gear_used": g_now,
                      "omega_rl": float(x[I_OM + 2]), "omega_rr": float(x[I_OM + 3])})
     m = pd.DataFrame(rows)
-    completed = not err and len(m) and m["s"].iloc[-1] >= tr.length - 1.5
+    completed = not err and len(m) and s >= tr.length - 1.5       # s: a reset in the last metres also ends the run
     if not completed and not err:
         err = f"ran out of time at s = {m['s'].iloc[-1] if len(m) else 0:.0f} m"
     grid = np.arange(0.0, (m["s"].iloc[-1] if len(m) else 0.0), 1.0)
@@ -258,7 +294,9 @@ def replay(model, run: LoggedRun, mode="pedals", dt=0.01, preview=0.35, k_n=0.08
     for col in ("t", "v", "ax", "ay", "yaw_rate", "roll_rate", "pitch_rate"):
         out[f"{col}_log"] = np.interp(grid, s_log, log[col].to_numpy())
         out[f"{col}_model"] = np.interp(grid, m["s"], m[col]) if len(m) else np.nan
-    for col in ("n", "delta", "T_drive", "T_brake", "b_scale", "d_scale"):
+    for col in ("rpm", "gear"):
+        out[f"{col}_log"] = np.interp(grid, s_log, log[col].to_numpy()) if col in log else np.nan
+    for col in ("n", "delta", "T_drive", "T_brake", "b_scale", "d_scale", "T_hi", "rpm_model", "gear_used"):
         out[col] = np.interp(grid, m["s"], m[col]) if len(m) else np.nan
     out["throttle_log"] = np.interp(grid, s_log, log["throttle"].to_numpy())
     out["p_front_log"] = np.interp(grid, s_log, log["p_front"].to_numpy())

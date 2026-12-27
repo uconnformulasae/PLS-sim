@@ -19,7 +19,7 @@ fsae_vd/
   suspension.py      wheel/ride/roll rates, ARB, ride frequency, damping, rod/rocker forces, buckling
   vehicle.py         4-wheel quasi-static model, GGV envelope, limit balance, handling curve
   track.py           straight, skidpad circle, tracks from .csv or from logs
-  lapsim.py          forward/backward solver and the four events
+  lapsim.py          old name of the archived quasi-steady solver (legacy/qss/lapsim.py)
   scoring.py         FSAE points and Tmin back-calculation
   optimize.py        sensitivity, differential-evolution optimization, robustness, recommendation
   plots.py           all figures
@@ -40,6 +40,7 @@ fsae_mbd/            full-car multibody core (roadmap B4-B6): 6-DOF sprung body,
     validate_mb.py         time-domain replay, numpy transient check, logged accel / autocross helpers
     predictive_driver.py   model-predictive replay driver (20 m look-ahead on the car's own model): the drivability check
     mb_study.py            runs with setup changes, caching, robustness checks and grades, sweeps
+    mb_events.py           the four events on the multibody car with grades and FSAE points (IC and EV)
     mb_panel.py            the multibody panel (ipywidgets + plotly)
     plots_mb.py            interactive figures of a multibody lap
 configs/ct17_baseline.yaml    the car (edit this)
@@ -262,14 +263,13 @@ adjustment the setup optimizer can use once `adjustability.pressure_range` and `
 are set.
 
 **Grip scaling per lap model.** `tires.lambda_mu` scales the rig tire to the track. It is the corner multibody
-model's own fit to the logged skidpad (5.092 s, CT-17 Michigan 2026): `ocp.calibrate_lambda_skidpad(veh, 5.092, "corner")` from the
-speed-plan start, with no quasi-steady input (0.593). It is stored in the config; `fsae_pt.calibrate.build_car` does
-not refit it unless given `skidpad_time` (then with the corner model; `grip_model="qss"` is the retired quasi-steady
-fit, kept for history). Each other model has its own factor, `tires.lambda_mu_model_ratio` (corner 1.0, axle 1.015,
-full multibody 1.0), fitted so that its minimum-time skidpad matches the same logged time. Laps apply it through
-`fsae_vd.for_model(veh, model)`; it is a ratio, so a re-calibration of `lambda_mu` to new logs carries over. The
-quasi-steady sim runs on `lambda_mu` unscaled (its own skidpad fit was 0.597, so its skidpad is now ~0.4 % slower
-than the log). Re-fit the ratios when the tire data change.
+model's own fit to the logged skidpad (5.092 s, CT-17 Michigan 2026): `ocp.calibrate_lambda_skidpad(veh, 5.092, "corner")`,
+the steady grip limit on the circle the drivers drove (8.77 m), with no quasi-steady input. It is 0.6385 and stored in the
+config; `fsae_pt.calibrate.build_car` does not refit it unless given `skidpad_time`. Until 2026-12-26 it was 0.585, fitted
+on a free minimum-time lap, which pumps throttle and steer to gain 4 % over the steady circle that nobody drives. Each
+other model has its own factor, `tires.lambda_mu_model_ratio` (corner 1.0, full multibody 0.996, axle 0.894, quasi-steady
+0.927), fitted to the same logged time. Laps apply it through `fsae_vd.for_model(veh, model)`; it is a ratio, so a
+re-calibration of `lambda_mu` to new logs carries over. Re-fit the ratios when the tire data change.
 
 Fit quality on the real TTC Round 8 data (43075 LC0, 8 in rim, the car's): lateral R^2 0.994, aligning moment R^2 0.87.
 The lateral shape is bounded (PCY1 >= 1.4, PEY1 <= 0.3, |PEY3| <= 0.5) so Fy peaks at the edge of the +-12 deg sweep
@@ -296,7 +296,7 @@ fsae_pt/
   electrical.py   alternator (drag at the crank), loads, battery
   thermal.py      coolant + oil nodes, thermostat, pump, eps-NTU radiator, duct + fan airflow
   vehicle_pt.py   PTVehicle (coupling to fsae_vd), traction GGV
-  lapsim_pt.py    gear-by-gear solver: shift dead time, launch clutch slip, rev limiter, limit flags;
+  lapsim_pt.py    old name of legacy/qss/lapsim_pt.py, the archived gear-by-gear solver: shift dead time, launch clutch slip, rev limiter, limit flags;
                   per-point powertrain channels; events; lap-by-lap endurance (thermal, fuel, battery)
   dynamics.py     transient driveline (launch control, traction control, shift shock, halfshaft wind-up);
                   rhs()/wheel_torques() are the hooks for a future multibody chassis
@@ -419,23 +419,58 @@ Bare frame only (no engine, floor or panels as structure; welds and tabs carry n
 stiffness is a comparison between frames first. Still needed: a measured twist test, the weighed
 frame, tube material, and body-panel CAD behind the front hoop.
 
+## Predictive laps and the archived quasi-steady solver
+
+The predictive lap is the transient full multibody car, solved by the optimizer and driven back in the time domain by
+the predictive driver:
+
+```python
+from fsae_vd.mb_study import Study
+from fsae_vd.mb_events import run_events_mb
+res = run_events_mb(Study(cfg, ptc, track_set), events=("acceleration", "skidpad"))   # EV: fsae_ev.study_ev(...)
+res.table()                                                                          # time, points, grade
+```
+
+The skidpad is the steady grip limit on the driven circle (8.77 m), not a free lap in the lane. A grade-F lap is not scored. 
+
+Endurance (`mb_endurance`) solves one flying lap and marches the 22 km around it. The lap's own multipliers say what each
+N m of drive torque is worth in seconds (`ocp.torque_price`), so every lap gets the time of its own coolant temperature and
+fuel mass (IC) or charge, cell and motor temperature (EV), plus the time lost by the two starts from rest. Tire wear is not in it.
+
+`mb_sensitivity` uses the same multipliers for setup sweeps: the slope of the lap time with any setup value, dampers and
+inertias included, for two rebuilds of the problem instead of two solves. Slopes are first order; solve again
+(`Study.sweep`) to find where the best value lies. `mb_sensitivity.improve` does that search over the parts the car has: a
+move along the slopes, one solved lap, kept only if the lap is quicker. `skidpad8` drives the whole skidpad event, entry and
+change of direction included, with the predictive driver: 5.095 s (IC) and 5.231 s (EV) against steady limits of 5.091 and
+5.227 s, so the steady circle is a fair stand-in for the event.
+
+ The full autocross
+takes about 1 h 40 min on a laptop; `MBSettings(model="axle")` takes minutes.
+
+The quasi-steady solver lives in `legacy/qss` (tag `qss-final`, branch `archive/qss`: the last commit with it in place).
+Nothing on the predictive path loads it (`tests/test_qss_free.py`). The old names (`fsae_vd.lapsim`,
+`fsae_pt.lapsim_pt`, `fsae_ev.lapsim_ev`) forward to it for what still needs it: the website's live runs (the optimizer
+cannot run in a browser), the setup optimizer, compare and aero studies.
+`MBSettings(qss_check=True)` adds it to a multibody run as a comparison.
+
 ## What the data gave (2026 Michigan logs + CT-17 IC Powertrain Design Binder)
 
 | quantity | value | source |
 |---|---|---|
 | sprockets | 11T / MJ Corse 32T | binder p.55 (the p.45 force table uses 30T; the logs rule 11/30 out) |
 | logged `S8_gear` | real gear + 2 | ratio steps match the R6 box (0.7 % rms) |
-| effective rolling radius | 0.189 m (93 % of 8 in) with 11/32 | logged rpm / GPS speed - low; check tire OD / GPS speed |
+| effective rolling radius | 0.202 m (99.3 % of 8 in) with 11/32 | logged rpm / GPS speed read at zero tire force (`identify.rolling_radius_factor`; the median over a run holds drive slip and read 0.199 m) |
+| engine torque on track | 0.932 of the dyno-fitted model above 9000 rpm | full-throttle pulls in the logs (`tools/fit_log_pulls.py`); below 9000 rpm the logs do not settle it: `docs/third_gear_pulls.md` |
 | motor dyno | 40.16 ft-lb @ 9800, 79.2 hp @ 11 000 (normal tune) | binder p.61, digitized to `data/dyno/` - model fit rms 0.7 N m |
 | hub dyno | 73.2 hp -> crank-to-hub efficiency 92.5 % | binder p.63 - every stage loss scaled x0.78 |
 | spec sheet | 85 hp at the crank | CT-17 IC spec; `engine.spec_power`, met at the dyno correction air (101.325 kPa, 25 °C) by fitting `eta_indicated` = 0.4142 (`calibrate.fit_spec_power`) |
 | Michigan ambient | 95.9 kPa (engine-off MAP), intake air ~30 °C | logs - the 85 hp engine makes 79.0 hp at the crank there (motor dyno 79.2 hp) |
-| track torque factor | 0.89 (IQR 0.72-0.97) of the dyno engine at Michigan | logged WOT acceleration; `TRACK_CALIBRATE` in the notebook |
+| track torque factor | 0.92 of the dyno engine at Michigan (0.90-0.97 per log) | logged WOT acceleration, near straight, over 8000 rpm; `TRACK_CALIBRATE` in the notebook |
 | fuel flow | model within 4 % of the logged injector flow at WOT | S8 fuel channel + lambda |
 | Drexler V3 | 43 N m preload, 60° accel, 45° decel; lock-up 0.51 / tan(ramp) | binder p.45 (88 / 60 / 51 % at 30 / 40 / 45°) |
 | launch / shifts | 12 200 rpm launch, lock-up 14.3 m/s, ~0.10 s upshift; optimal upshift ~11 400-11 900 rpm | logs / model |
 | fuel system | 93 octane, 5.2 L tank, Bosch 210 cc/min | binder p.41 |
-| cooling | EWP80 electric pump 40-60 L/min, Mishimoto radiator, 10 in fan 7 A | binder p.66-71; coolant model fit rms ~2.4 °C |
+| cooling | EWP80 electric pump 40-60 L/min, Mishimoto radiator, 10 in fan 7 A | binder p.66-71; coolant model within 2.9 / 3.7 °C rms on the two 2026 endurance stints and 1.7 °C on an autocross log it was not fitted to (`identify.fit_thermal_stints`) |
 
 `notebooks/powertrain.ipynb` section 8 compares the model with every binder number: dyno peaks, engine-shaft
 torque 215 ft-lb, chain tension 2327 lbf (exact), diff torque, Drexler lock-up, radiator 19-28 kW (model 26 kW),
@@ -443,9 +478,10 @@ measured axle torques (273 ft-lb launch, 632 ft-lb stall), endurance fuel (binde
 
 ## Powertrain data still needed (largest effect first)
 
-1. Coast-down run (CdA, Crr): drag uses the binder's 41.2 lb (speed assumed 35 mph); the 11 % track torque
-   factor cannot be split between drag, inertia and real engine output without it.
-2. Rear wheel speeds on the logger (wheel slip, launch, TC) and a tire OD measurement (rolling radius 0.189 m is low).
+1. Coast-down run (CdA, Crr): drag uses the binder's 41.2 lb (speed assumed 35 mph); the 8 % track torque
+   factor cannot be split between drag, inertia and real engine output without it. Third-gear pulls on the same day give the torque below 10 000 rpm:
+   `docs/third_gear_pulls.md`, fitted by `tools/fit_test_day.py`.
+2. Rear wheel speeds on the logger (wheel slip, launch, TC) and a tire OD measurement.
 3. IMU yaw-rate scale: on the 2026 skidpad the yaw-rate channel reads ~14 % below the GPS rotation rate. Grip is
    calibrated to the best run (5.092 s) on the GPS driven radius (8.77 m, `events.skidpad_driven_radius`).
 4. Whether the axle-torque channels (Axleback / Axlefwd, binder p.80) are per shaft or total.
@@ -457,7 +493,7 @@ measured axle torques (273 ft-lb launch, 632 ft-lb stall), endurance fuel (binde
 
 Quasi-steady state with a transient driveline model alongside (not yet inside the lap). Throttle is
 "air-flow fraction", not throttle angle. The intake/exhaust length what-if is a simplified wave-tuning model.
-The simulated driver is ideal (autocross ~6 % faster than logged). The cooling fit uses one stint; radiator
+The simulated driver is ideal (autocross ~6 % faster than logged). The cooling fit uses the two endurance stints of one day; radiator
 airflow scales with speed, so a faster simulated car runs cooler than the log.
 
 # Aerodynamics (`fsae_vd/aero.py`) — CT-17IC aero package, attitude-sensitive

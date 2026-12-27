@@ -10,14 +10,14 @@
 
 What a run does
     1. builds the vehicle with the setup changes (cached per setup), the chassis model ("corner": 31-state
-       corner model, "axle": 15-state lumped axle model, "mbd": full-car multibody from fsae_mbd) and the
-       quasi-steady lap of the event (warm start and plausibility check only)
+       corner model, "axle": 15-state lumped axle model, "mbd": full-car multibody from fsae_mbd). No quasi-steady
+       solver is involved; ``MBSettings.qss_check=True`` adds the archived one (legacy/qss) as a comparison
     2. builds the optimizer for the event and mesh (cached), warm-starts it from the last solution of the
-       same event (any setup), else from the model's steady-state trims along the quasi-steady lap
+       same event (any setup), else from the model's steady-state trims along its own speed plan
     3. solves (IPOPT), reporting progress every iteration; a stop request ends it cleanly
     4. checks the answer (``assess``): constraint violation, IPOPT optimality, a time-domain replay of the
        optimal lap by the model-predictive driver (``predictive_driver``: the drivability check), optionally the same lap on a mesh twice as fine and the independent numpy transient
-       model, the time against the quasi-steady lap, and the logged runs of the event
+       model, the time against the quasi-steady lap (``qss_check``), and the logged runs of the event
 
 Grades
     A  dynamically consistent, optimal, the predictive driver's replay within 2 % and 0.3 m of the line (and
@@ -32,6 +32,7 @@ from __future__ import annotations
 import dataclasses as dc
 import hashlib
 import math
+import os
 import time
 from pathlib import Path
 
@@ -112,6 +113,10 @@ class MBSettings:
     mesh_check: bool = False         # re-solve on a mesh twice as fine (doubles the time)
     independent_check: bool = False  # numpy transient model on the speed profile (center-line runs, skidpad)
     compare_logs: bool = True        # logged runs of the event (data/logs)
+    skidpad_steady: bool = True      # skidpad = the steady grip limit on the driven circle, as it is driven; False: the
+                                     # free minimum-time lap in the lane (pumps the throttle for ~4 %; drivers do not)
+    qss_check: bool = False          # verification: also solve the archived quasi-steady lap (legacy/qss) and
+                                     # compare; off, a run never touches it (except warm_start="trim")
     warm_start: str = "plan"         # "plan": the model's steady-state trims along its own speed plan
                                      # (driver_guess.plan_profile: no quasi-steady input); "driver": a lap driven
                                      # by the model itself on its own limits (driver_guess: no quasi-steady
@@ -121,7 +126,7 @@ class MBSettings:
 
     def key(self):
         return (self.model, self.ds, self.half_width, self.center_line, self.margin, self.steer_rate,
-                self.steer_max_deg, self.v0, self.driveline)
+                self.steer_max_deg, self.v0, self.driveline, self.skidpad_steady)
 
 
 @dc.dataclass
@@ -131,7 +136,7 @@ class MBResult:
     setup: dict                   # setup changes from the car as built
     track: object
     ocp: object                   # ocp.OCPResult
-    qss: object                   # quasi-steady LapResult
+    qss: object                   # quasi-steady LapResult (None unless MBSettings.qss_check)
     replay: object = None         # validate_mb.ReplayResult
     mesh_time: float | None = None
     independent: dict | None = None
@@ -250,7 +255,10 @@ class StopRequested(Exception):
 class Study:
     """A car (calibrated config + powertrain) and its track set, with setup changes, caches and runs."""
 
-    def __init__(self, cfg, ptc=None, track_set=None, root=None, logs=None):
+    def __init__(self, cfg, ptc=None, track_set=None, root=None, logs=None, make_vehicle=None):
+        """``ptc``: the powertrain config ("pt:" setup paths). ``make_vehicle(cfg, ptc)``: builds the vehicle when it
+        is not the IC car (``fsae_ev.study_ev`` passes the EV's); default fsae_pt.PTVehicle."""
+        self._make_vehicle = make_vehicle
         self.cfg0, self.ptc0 = cfg, ptc
         self.ts = track_set
         self.root = Path(root) if root is not None else Path(__file__).resolve().parents[1]
@@ -317,7 +325,9 @@ class Study:
         k = self._setup_key()
         if k not in self._veh:
             cfg, ptc = self.configs()
-            if ptc is not None:
+            if self._make_vehicle is not None:
+                self._veh[k] = self._make_vehicle(cfg, ptc)
+            elif ptc is not None:
                 from fsae_pt.vehicle_pt import PTVehicle
                 self._veh[k] = PTVehicle(cfg, ptc)
             else:
@@ -345,7 +355,9 @@ class Study:
         if event == "acceleration":     # FSAE rules: course at least 4.9 m wide between the edge cones
             tr = straight(cfg.events.accel_length, 0.5, name="acceleration").with_width(ACCEL_HALF_WIDTH)
         elif event == "skidpad":        # FSAE rules: 15.25 m inner / 21.25 m outer circles, a 3.0 m lane
-            tr = circle(cfg.events.skidpad_radius, 0.25, name="skidpad").with_width(SKIDPAD_HALF_WIDTH)
+            R0 = float(cfg.events.skidpad_radius)                              # lane center
+            R = float(cfg.events.skidpad_driven_radius or R0)                  # the circle the drivers drive
+            tr = circle(R, 0.25, name="skidpad").with_width(SKIDPAD_HALF_WIDTH - (R0 - R), SKIDPAD_HALF_WIDTH + (R0 - R))
         else:
             tr = None
             if self.ts is not None:
@@ -369,13 +381,18 @@ class Study:
         return tr
 
     def qss(self, event):
+        """The event on the archived quasi-steady solver (legacy/qss): history and verification only."""
         k = (event, self._setup_key())
         if k in self._qss:
             return self._qss[k]
         veh, tr = self.vehicle(), self.track(event)
         closed = tr.closed
-        if hasattr(veh, "ptc"):
-            from fsae_pt.lapsim_pt import PTTables, solve_pt
+        if hasattr(veh, "tables0"):                                 # fsae_ev car (it has a ``ptc`` too: its own config)
+            from fsae_ev.lapsim_ev import solve_ev
+            lap = solve_ev(tr, veh, veh.traction_ggv(), veh.tables0, v0=None if closed else 0.0, flying=closed)
+        elif hasattr(veh, "ptc"):
+            from fsae_pt.lapsim_pt import solve_pt
+            from fsae_pt.tables import PTTables
             tg, T = veh.traction_ggv(), PTTables(veh)
             lap = solve_pt(tr, veh, tg, T, v0=None if closed else 0.0, flying=closed)
         else:
@@ -504,9 +521,12 @@ class Study:
                 stop["v"] = True
             return stop["v"]
 
-        say("vehicle and quasi-steady lap")
+        say("vehicle and track")
         tr = self.track(event)
-        qss = self.qss(event)
+        qss = None
+        if settings.qss_check or settings.warm_start == "trim":
+            say("quasi-steady lap (legacy/qss, comparison)")
+            qss = self.qss(event)
         say(f"chassis model ({settings.model})")
         self.model(settings)
         say(f"building the optimizer ({int(round(tr.length / settings.ds))} intervals)")
@@ -516,6 +536,10 @@ class Study:
         if same is not None:
             say("same event, settings and setup as an earlier run: reusing its optimal lap")
             res = same
+        elif event == "skidpad" and settings.skidpad_steady:
+            say("steady grip limit on the driven circle")
+            res = ocp.solve_steady(qss)
+            self._last[key + (self._setup_key(),)] = res
         else:
             guess = self._last.get(key) if settings.warm_start == "last" else None
             if guess is not None:
@@ -542,6 +566,8 @@ class Study:
                 self._last[key] = res
                 self._last[key + (self._setup_key(),)] = res
         r = MBResult(event, settings, dict(self.overrides), tr, res, qss, name=name or event, mass=float(self.vehicle().m))
+        if os.environ.get("LAPSIM_SAVE") and res.success:          # keep the solved lap: hours of work, reusable
+            res.save(Path(os.environ["LAPSIM_SAVE"]) / f"{type(self.vehicle()).__name__}_{settings.model}_{event}.npz")
         if res.success and settings.replay:
             say("time-domain replay")
             try:
@@ -551,7 +577,8 @@ class Study:
         if res.success and settings.mesh_check:
             say(f"mesh check ({settings.ds / 2:g} m)")
             fine = self.optimizer(event, settings, ds=settings.ds / 2)
-            rf = fine.solve(guess=res, progress=prog)
+            rf = (fine.solve_steady() if event == "skidpad" and settings.skidpad_steady
+                  else fine.solve(guess=res, progress=prog))
             if stop["v"]:
                 raise StopRequested("stopped during the mesh check")
             r.mesh_time = rf.time if rf.success else np.nan

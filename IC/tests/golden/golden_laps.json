@@ -1,33 +1,33 @@
 {
   "ocp_corner_autocross": {
-    "time": 37.492792173382725,
+    "time": 36.30536359643412,
     "kind": "ocp",
     "grade": "A"
   },
   "ocp_corner_skidpad": {
-    "time": 4.992015464913883,
+    "time": 5.090413132181328,
     "kind": "ocp",
     "grade": "A"
   },
   "ocp_mbd_autocross": {
-    "time": 38.97613594860218,
+    "time": 37.990192994235656,
     "kind": "ocp",
     "grade": "A"
   },
   "qss_acceleration": {
-    "time": 4.447552260615252,
+    "time": 4.450716897724919,
     "kind": "qss"
   },
   "qss_autocross": {
-    "time": 40.484009730640494,
+    "time": 40.34548761379311,
     "kind": "qss"
   },
   "qss_endurance": {
-    "time": 123.08697510168204,
+    "time": 122.94941155188549,
     "kind": "qss"
   },
   "qss_skidpad": {
-    "time": 5.222100398212213,
+    "time": 5.120502874044582,
     "kind": "qss"
   }
 }

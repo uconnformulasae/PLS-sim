@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 
 from .config import CarConfig, MissingDataError
-from .lapsim import run_events
+from . import lapsim
 from .optimize import evaluate
 from .units import to_unit
 
@@ -227,8 +227,8 @@ def optimize_event(cfg: CarConfig, event: str, feats=None, tracks=None, max_exha
         if J(trial) <= J(best) + 1e-3:
             best = trial
     best_cfg = _apply(cfg, feats, best)
-    res = run_events(best_cfg, tracks=tracks, events=(event,))
-    base_res = run_events(_apply(cfg, feats, base_idx), tracks=tracks, events=(event,))
+    res = lapsim.run_events(best_cfg, tracks=tracks, events=(event,))
+    base_res = lapsim.run_events(_apply(cfg, feats, base_idx), tracks=tracks, events=(event,))
     table = pd.DataFrame([{"adjustment": f.name, "baseline": f.show(f.values[b]), "best": f.show(f.values[k]),
                            "unit": f.unit, "changed": b != k}
                           for f, b, k in zip(feats, base_idx, best)])

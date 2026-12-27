@@ -1,0 +1,61 @@
+,Name:,CT-16IC Suspension Front (measured from CAD),,,,,,
+,Type:,Suspension,Created by:,sw_read.py,,Created on:,12/25/2026,
+,Version:,2.0.2,Modified by:,,,Modified on:,,
+Comments:,Measured 2026-12-25 from the hole centers of the placed parts in A0-CT16IC Full Car Model.SLDASM. NOT in the CAD and kept from the CT-17: CHAS_TiePnt (the front tie rod is not placed; the CT-16 rack is on the same line). CHAS_PivPnt is the torsion bar axis at the blade. Wheel alignment is the CT-17 design value.,,,,,,,
+,,,,,,,,
+,,,,,,,,
+,,,,,,,,
+User Options,Length,millimeter,mm,,,,,
+,Angle,degree,deg,,,,,
+,Coordinate System,"[[1,0,0]
+ [0,1,0]
+ [0,0,1]]",,,,,,
+,,,,,,,,
+Double A-Arm,Point Name,Left,,,,Right,,
+,,X,Y,Z,,X,Y,Z
+,CHAS_LowFor,74.730,240.382,128.103,,74.730,-240.382,128.103
+,CHAS_LowAft,-120.739,260.562,147.656,,-120.739,-260.562,147.656
+,CHAS_UppFor,119.258,231.144,306.849,,119.258,-231.144,306.849
+,CHAS_UppAft,-109.280,265.296,313.253,,-109.280,-265.296,313.253
+,UPRI_LowPnt,7.281,531.319,105.664,,7.281,-531.319,105.664
+,UPRI_UppPnt,-8.013,473.015,309.006,,-8.013,-473.015,309.006
+,CHAS_TiePnt,-25.400,228.600,181.610,,-25.400,-228.600,181.610
+,UPRI_TiePnt,-67.230,484.270,165.069,,-67.230,-484.270,165.069
+,,,,,,,,
+Push Pull,Point Name,Left,,,,Right,,
+,,X,Y,Z,,X,Y,Z
+,NSMA_PPAttPnt_L,-6.440,479.014,288.087,,-6.440,-479.014,288.087
+,CHAS_AttPnt_L,-294.533,279.400,140.534,,-294.533,-279.400,140.534
+,CHAS_RocAxi_L,-151.980,257.958,225.812,,-151.980,-257.958,225.812
+,CHAS_RocPiv_L,-139.812,274.691,179.416,,-139.812,-274.691,179.416
+,ROCK_RodPnt_L,-96.191,266.287,187.826,,-96.191,-266.287,187.826
+,ROCK_CoiPnt_L,-148.372,370.621,211.769,,-148.372,-370.621,211.769
+,,,,,,,,
+U-Bar,Point Name,Left,,,,Right,,
+,,X,Y,Z,,X,Y,Z
+,NSMA_UBarAttPnt_L,-143.022,310.665,191.548,,-143.022,-310.665,191.548
+,UBAR_AttPnt_L,-206.823,276.774,170.380,,-206.823,-276.774,170.380
+,CHAS_PivPnt_L,-186.648,271.400,118.198,,-186.648,-271.400,118.198
+,,,,,,,,
+Rack Pinion,Steering Ratio,25.400,,,,,,
+,,,,,,,,
+Wheels,Point Name,Left,,,,Right,,
+,Half Track,596.900,,,,596.900,,
+,Longitudinal Offset,0.000,,,,0.000,,
+,Lateral Offset,0.000,,,,0.000,,
+,Vertical Offset,0.000,,,,0.000,,
+,Static Camber,-1.250,,,,-1.250,,
+,Static Toe,0.000,,,,0.000,,
+,Rim Diameter,254.000,,,,254.000,,
+,Tire Diameter,406.400,,,,406.400,,
+,Tire Width,190.500,,,,190.500,,
+,,,,,,,,
+Attachment,Element,,Attached To,,,,,
+,Push Pull,NSMA_PPAttPnt,Double A-Arm,Upright,,,,
+,U-Bar,NSMA_UBarAttPnt,Double A-Arm,Upright,,,,
+,,,,,,,,
+Reference Point,Reference Point Name,,Attachement,,X,Y,Z,
+,,,,,,,,
+Stiffness,Element,Attachement,Left,,Middle,,Right,
+,Spring,Push Pull,1.000,,,,1.000,
+,U-Bar,U-Bar,,,1.000,,,

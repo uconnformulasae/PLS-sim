@@ -80,3 +80,19 @@ def test_endurance_runs_out_or_finishes(car):
     assert len(df) == 4 and df.attrs["finished"]
     assert np.all(np.diff(df["soc_end"]) < 0)
     assert df["cell_temp_end_C"].iloc[-1] > veh.evc.accumulator.start_temp
+
+
+def test_ev_on_the_multibody_model():
+    """fsae_ev.study_ev: the EV solved by the multibody optimizer, with its motor's force limit, no quasi-steady lap."""
+    pytest.importorskip("casadi")
+    from fsae_vd.mb_events import run_events_mb
+    from fsae_vd.mb_study import MBSettings
+    cfg, evc, bcfg, _ = ev.load_car()
+    S = ev.study_ev(cfg, evc, bcfg)
+    r = run_events_mb(S, events=("acceleration",), settings=MBSettings(model="axle", ds=1.0))
+    lap = r.laps["acceleration"]
+    assert 0.8 < lap.time / S.qss("acceleration").time < 1.1        # the archived solver's EV lap, as a check
+    assert lap.grade in "AB" and lap.qss is None and r.points["acceleration"] > 4.5
+    T = S.vehicle().tables0
+    F, v = lap.df["F_drive"].to_numpy(), lap.df["speed"].to_numpy()
+    assert np.all(F <= 1.02 * np.interp(v, T.v, T.F).max()) and F.max() > 500.0

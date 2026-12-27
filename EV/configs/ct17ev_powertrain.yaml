@@ -75,7 +75,7 @@ differential:                       # same model as the IC car (fsae_pt.drivetra
   lockup_at_45deg: 0.51
 
 wheels:
-  rolling_radius_factor: 0.975      # effective rolling radius / unloaded radius (IC car value)
+  rolling_radius_factor: 0.993    # LOG  at zero tire force (2026 logs 0.991-1.002; fsae_pt.identify.rolling_radius_factor). Was 0.975 (held drive slip)
   rear_corner_inertia: 0.20         # kg m^2
   front_corner_inertia: 0.18        # kg m^2
   slip_stiffness_per_load: 25       # tire longitudinal slip stiffness / Fz

@@ -524,7 +524,7 @@ def make_corners(veh):
     td = c.tire_dynamics
     crr = veh.crr
     from .wheel import spin_inertias
-    I_f, I_r = spin_inertias(c)
+    I_f, I_r = spin_inertias(c, veh)
     out = []
     for i in range(4):
         front = i < 2

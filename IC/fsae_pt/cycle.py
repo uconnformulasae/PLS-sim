@@ -203,7 +203,7 @@ class Cycle:
         T_ind = Wg * self.ncyl / (4 * np.pi)
         T_net = Wn * self.ncyl / (4 * np.pi)
         T_fric = E.friction_torque(rpm)
-        T_b = (T_net - T_fric) * E.e.torque_scale
+        T_b = (T_net - T_fric) * E.scale(rpm)
         T_b = np.where(rpm > E.e.rev_limit * 1.002, 0.0, T_b)
         Pw = T_b * omega(rpm)
         mf = E.e.fuel_scale * m / (E.fuel.afr * lamv)

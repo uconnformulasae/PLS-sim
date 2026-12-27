@@ -8,7 +8,7 @@ import pandas as pd
 from scipy import optimize as so
 
 from .config import CarConfig
-from .lapsim import run_events
+from . import lapsim
 from .scoring import SCORING
 
 EVENT_MAX = {e: v[0] + v[1] for e, v in SCORING.items()}
@@ -32,7 +32,7 @@ ALL_EVENTS = ("acceleration", "skidpad", "autocross", "endurance")
 def evaluate(cfg: CarConfig, tracks=None, events=None, baseline_times: dict | None = None):
     """Objective and constraint metrics for one configuration."""
     events = events or ALL_EVENTS
-    r = run_events(cfg, tracks=tracks, events=events)
+    r = lapsim.run_events(cfg, tracks=tracks, events=events)
     times = r.times
     if len(r.points) == len(times) and times:
         score = sum(r.points.values())

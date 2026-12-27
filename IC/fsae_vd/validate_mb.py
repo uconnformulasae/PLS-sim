@@ -38,7 +38,7 @@ class ReplayResult:
     error: str = ""             # why the integration stopped early, if it did
 
 
-def _path_stepper(model, dt, tol=1e-6):
+def _path_stepper(model, dt, tol=1e-6, calc_ic=True):
     nx, nu, nz = model.nx, model.nu, model.nz
     x = ca.SX.sym("x", nx)
     s = ca.SX.sym("s")
@@ -50,7 +50,7 @@ def _path_stepper(model, dt, tol=1e-6):
         xd, g = model.f_time(x, p[:nu], z, p[nu])
     sdot = model.outputs(x, p[:nu], z, p[nu])[model.outputs.name_out().index("s_dot")]
     dae = {"x": ca.vertcat(x, s), "z": z, "p": p, "ode": ca.vertcat(xd, sdot), "alg": g}
-    return ca.integrator("path_step", "idas", dae, 0.0, dt, {"abstol": tol, "reltol": tol})
+    return ca.integrator("path_step", "idas", dae, 0.0, dt, {"abstol": tol, "reltol": tol, "calc_ic": calc_ic})
 
 
 def replay(model, track, res, dt=0.01, feedback=True, k_n=0.2, k_xi=1.0, k_v=None, t_max=None, k_slip=3000.0,
@@ -94,7 +94,8 @@ def replay(model, track, res, dt=0.01, feedback=True, k_n=0.2, k_xi=1.0, k_v=Non
     closed = bool(getattr(res, "closed", track.closed))
     per = L if closed else None
     step = _path_stepper(model, dt)
-    fine = loose = None                              # finer steppers, built on the first failed step
+    fine = loose = noic = None                       # fallback steppers, built on the first failed step
+    u_last = None                                    # the input applied on the last step
     if start_speed is None:              # (the predictive driver: its 2 m look-ahead model is too coarse for the
         start_speed = 5.0 if (not closed and (not torque or driver == "predictive")) else 0.0   # 1 m/s launch)
     k0 = int(np.argmax(X[i_u] >= start_speed)) if np.any(X[i_u] >= start_speed) else 0
@@ -157,23 +158,33 @@ def replay(model, track, res, dt=0.01, feedback=True, k_n=0.2, k_xi=1.0, k_v=Non
             # algebraic states for the new input with the model's Newton solve, then retry once
             try:
                 z = np.asarray(model.solve_algebraic(x, u, kap, **({"road": road(s)} if on_road else {}))).ravel()
-                r = step(x0=np.r_[x, s], z0=z, p=np.r_[u, kap, road(s)])
+                try:
+                    r = step(x0=np.r_[x, s], z0=z, p=np.r_[u, kap, road(s)])
+                except RuntimeError:
+                    # z is now consistent, so skip IDAS's own initialization, which can fail where the step
+                    # itself does not (the halfshafts' wheel speeds after a pedal change)
+                    noic = noic or _path_stepper(model, dt, calc_ic=False)
+                    r = noic(x0=np.r_[x, s], z0=z, p=np.r_[u, kap, road(s)])
             except Exception:
                 # a stiffness spike inside the step (IDASolve error-test failures, e.g. the halfshafts' smoothed
-                # differential lock): the same step in ten pieces, each one re-initialized
+                # differential lock): the same step in ten pieces, each one re-initialized, the input ramped
+                # from the last one across them (a pedal step over 5 ms rather than at once)
+                ua = u if u_last is None else u_last
                 try:
                     fine = fine or _path_stepper(model, dt / 10)
                     xa_, za_ = np.r_[x, s], z
-                    for _ in range(10):
-                        rr = fine(x0=xa_, z0=za_, p=np.r_[u, kap, road(float(xa_[-1]))])
+                    for j in range(10):
+                        uj = ua + (j + 1) / 10 * (u - ua)
+                        rr = fine(x0=xa_, z0=za_, p=np.r_[uj, kap, road(float(xa_[-1]))])
                         xa_, za_ = np.asarray(rr["xf"]).ravel(), np.asarray(rr["zf"]).ravel()
                     r = {"xf": xa_, "zf": za_}
                 except Exception:
                     try:                                 # last resort: the ten pieces at looser tolerances
                         loose = loose or _path_stepper(model, dt / 10, tol=1e-4)
                         xa_, za_ = np.r_[x, s], z
-                        for _ in range(10):
-                            rr = loose(x0=xa_, z0=za_, p=np.r_[u, kap, road(float(xa_[-1]))])
+                        for j in range(10):
+                            uj = ua + (j + 1) / 10 * (u - ua)
+                            rr = loose(x0=xa_, z0=za_, p=np.r_[uj, kap, road(float(xa_[-1]))])
                             xa_, za_ = np.asarray(rr["xf"]).ravel(), np.asarray(rr["zf"]).ravel()
                         r = {"xf": xa_, "zf": za_}
                     except Exception:
@@ -181,6 +192,7 @@ def replay(model, track, res, dt=0.01, feedback=True, k_n=0.2, k_xi=1.0, k_v=Non
                         break
         xa = np.asarray(r["xf"]).ravel()
         z = np.asarray(r["zf"]).ravel()
+        u_last = u.copy()
         s_new = float(xa[-1])
         if s_new >= L:                                       # crossed the line inside this step
             t += dt * (L - s) / max(s_new - s, 1e-9)

@@ -25,7 +25,7 @@ engine:
   spec_power: 85 hp               # SPEC     CT-17 IC spec sheet, peak crank power at the dyno correction air above;
                                   #          eta_indicated is fitted to it (fsae_pt.calibrate.fit_spec_power)
   hub_dyno_rpm: 11108             # PT63
-  torque_scale: 1.0               # tune: 1.0 normal; endurance tune 0.973 (PT64: 77.35 vs 79.48 hp)
+  torque_scale: 0.932             # CT-17 value: track torque / dyno curve from the 2026 logs (same engine)
   rev_limit: 13000                # LOG      rpm (logged max 13 029, rev-limit flag seen)
   idle_rpm: 3000                  # ASSUMED  rpm
   launch_rpm: 12200               # LOG      rpm held during the 2026 accel launches
@@ -133,7 +133,7 @@ halfshaft:
   inertia: 0.002                  # ASSUMED  kg m^2 per shaft
 
 wheels:
-  rolling_radius_factor: 0.975    # LOG/ASSUMED effective rolling radius / unloaded radius
+  rolling_radius_factor: 0.993    # CT-17 value, from its 2026 logs at zero tire force
   rear_corner_inertia: null       # calculated from the vehicle config: tire 0.133 (binder) + BRAID Sturace rim + hub / rotor
   front_corner_inertia: null      # calculated (fsae_vd.wheel.corner_inertia); give a number to override
   bearing_drag: 0.3               # ASSUMED  N m per wheel bearing

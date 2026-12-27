@@ -26,8 +26,9 @@ import casadi as ca
 import numpy as np
 
 # tracking weights per state (name or prefix), in the lap optimizer's scaled units (ocp._SCALES); other states 0
-# (2026 autocross, multibody: n 10 / xi 5 drives it within 0.8 % and 0.51 m; n 40 / xi 10 pulls harder on the line
-#  and does worse, 2.2 % and 1.0 m - the plan fights the tire limit)
+# (2026 autocross, multibody, with the last-plan fallback: 1.4 % and 0.15 m. Tried and worse: n 40 / xi 10, 2.2 % and
+#  1.0 m - the plan fights the tire limit; a 30 m look-ahead, 0.75 m; v 5 / r 5, 0.48 m - the 0.35-0.51 m these
+#  showed came from failed plans at the hairpin entry falling back to the lap's open-loop input, not the weights)
 TRACK_WEIGHTS = {"n": 10.0, "xi": 5.0, "u": 2.0, "v": 1.0, "r": 1.0, "omega": 0.1}
 INPUT_WEIGHT = 0.1        # deviation from the optimal input (scaled)
 RATE_WEIGHT = 0.05        # input change per interval (scaled), the first against the input being held
@@ -43,7 +44,7 @@ class PredictiveDriver:
     ``TRACK_WEIGHTS``; ``max_iter`` IPOPT iterations per update (warm-started from the last plan)."""
 
     def __init__(self, model, track, res, horizon=20.0, degree=3, steer_max_deg=25.0, steer_rate=2.0,
-                 weights=None, max_iter=80, v_min=1.0):
+                 weights=None, max_iter=150, v_min=1.0):
         from .ocp import _scale
         t0 = time.time()
         self.model, self.track = model, track
@@ -162,7 +163,7 @@ class PredictiveDriver:
         self._w = None
         self._s_last = None
         self._lam = None
-        self._u_next = None
+        self._plan = None                              # last converged plan: (s at its start, inputs nu x N)
         self.solves, self.failures, self.seconds = 0, 0, 0.0
         self.build_seconds = time.time() - t0
 
@@ -243,19 +244,24 @@ class PredictiveDriver:
         self.seconds += time.time() - t0
         self.solves += 1
         if sol is None:
-            # no converged plan: never apply an unconverged one - keep the last plan's next input, else the lap's
+            # no converged plan: never apply an unconverged one - keep driving the last converged plan where the
+            # car is on it (it reaches ``horizon`` ahead), else the lap's own input
             self.failures += 1
             self._w = None
-            if self._u_next is not None:
-                u, self._u_next = self._u_next, None
-                return u
+            if self._plan is not None:
+                ds = s - self._plan[0]
+                if self.closed:
+                    ds %= self.L
+                k = int(ds // self.h)
+                if 0 <= k < self.N:
+                    return self._plan[1][:, k].copy()
             return np.clip(ur[:, 0], self.ulo, self.uhi)
         w = np.asarray(sol["x"]).ravel()
         self._w, self._s_last = w, s
         self._lam = (np.asarray(sol["lam_x"]).ravel(), np.asarray(sol["lam_g"]).ravel())
         nx, nz, nu, N, d = self.model.nx, self.model.nz, self.model.nu, self.N, self.d
         a = nx * (N + 1) + nx * N * d + nz * N * d
-        self._u_next = w[a + nu:a + 2 * nu] * self.su
+        self._plan = (s, (w[a:a + nu * N].reshape(N, nu) * self.su).T)
         return w[a:a + nu] * self.su
 
     def _solve(self, w0, p, lam):

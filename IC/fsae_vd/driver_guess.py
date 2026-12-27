@@ -55,12 +55,13 @@ def model_limits(model, kappas, v_cap=40.0, dv=0.5):
     ss = SteadyState(model)
     i_u, i_v = list(model.x_names).index("u"), list(model.x_names).index("v")
 
-    def step_ok(prev, out, v):
-        """Same branch: steer and body slip move little per step (Newton can land past the fold)."""
+    def step_ok(prev, out, v, k):
+        """Same branch: steer and body slip move little per step (Newton can land past the fold).
+        A car that does not slide at all already has a body slip of about L/2 * curvature (0.2 rad on a 4 m radius)."""
         if out is None:
             return False
         beta = out[0][i_v] / v
-        if abs(beta) > 0.15:
+        if not -0.15 < beta < 0.15 + 0.5 * model.veh.L * k:
             return False
         return prev is None or (abs(out[1][0] - prev[1][0]) < 0.03 and abs(beta - prev[0][i_v] / prev[0][i_u]) < 0.03)
 
@@ -70,14 +71,21 @@ def model_limits(model, kappas, v_cap=40.0, dv=0.5):
         v = 3.0
         while v <= v_cap:
             out = ss.solve(v, k, 0.0, True, y)
-            if not step_ok(prev, out, v):
+            if out is None and prev is None:         # a very tight corner: too much steer to find in one go, work up to it
+                y = ss.initial_y(1.0, k)
+                for u in (1.0, 2.0, v):
+                    out = ss.solve(u, k, 0.0, True, y)
+                    if out is None:
+                        break
+                    y = out[3]
+            if not step_ok(prev, out, v, k):
                 break
             y, v_ok, prev = out[3], v, out
             v += dv if v_ok > 6.0 else 1.0
         if v_ok < v_cap and prev is not None:    # refine the fold
             for step in (dv / 2, dv / 4):
                 out = ss.solve(v_ok + step, k, 0.0, True, y)
-                if step_ok(prev, out, v_ok + step):
+                if step_ok(prev, out, v_ok + step, k):
                     y, v_ok, prev = out[3], v_ok + step, out
         vmax.append(max(v_ok, 3.0))
     vmax = np.array(vmax)

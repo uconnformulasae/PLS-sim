@@ -55,13 +55,12 @@ tires:
   k_gamma: 0.00625                  # from TTC - CHECK! was 0.625: per deg^2 that removed 62% grip per deg^2 (accel 7.5 s)
   cornering_stiffness_per_load: 25.0 # 1/rad. TTC fit gave 12.9 (peak slip ~20 deg, too soft for FSAE tires; spun the transient lap). 25 = typical FSAE, peak ~8-10 deg
   pneumatic_trail: null             # MISSING
-  lambda_mu: 0.585                   # CT-17 value (fitted to the CT-17 skidpad): CT-13 has no logged skidpad to refit on
-  lambda_mu_model_ratio:            # each lap model's lambda_mu / lambda_mu (the corner model's), each fitted to the
-                                    # same skidpad (ratios fitted against 5.159 s; a ratio carries over to the refit)
-    corner: 1.0                     # the reference: lambda_mu itself
-    axle: 1.015                     # axle multibody OCP (1.008 of the old quasi-steady base)
-    mbd: 1.0                        # full-car multibody OCP (fsae_mbd), split halfshafts: same grip as the corner
-                                    # model (skidpad 5.168 s vs 5.159, within the 0.2 % calibration tolerance, 2026-12-10)
+  lambda_mu: 0.6385                  # CT-17 value (fitted to the CT-17 skidpad, 2026-12-26): CT-13 has no logged skidpad to refit on
+  lambda_mu_model_ratio:            # CT-17 values: each lap model fitted to the same steady skidpad
+    corner: 1.0
+    axle: 0.894
+    mbd: 0.996
+    qss: 0.927
   rolling_resistance: null          # FIT from coast-down
   pressure_front: 10 psi            # B49 C-Lot AutoX sheet (hot)
   pressure_rear: 9 psi              # B49
@@ -306,7 +305,7 @@ tire_dynamics:                      # tire deformation, slip dynamics, wheel spi
                                     #   tread swept over the run, not the static patch - recheck on fresh tires.
   wheel_inertia_front: null         # calculated: tires.tire_spin_inertia + rim (tires.rim_*) + tires.hub_rotor_inertia_front
   wheel_inertia_rear: null          # calculated: as front with the rear hub, + driveline_inertia_rear
-  driveline_inertia_rear: 0.10      # kg*m^2, ASSUMED: half-shaft, CVs, diff and sprocket share per rear wheel (old 0.30 - 0.20)
+  driveline_inertia_rear: null      # calculated: half the diff + rear sprocket + one half-shaft of the powertrain config
   thermal: true
   ambient_temp_C: 25
   track_temp_C: 35

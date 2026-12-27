@@ -85,6 +85,15 @@ def test_ic_envelope_matches_drivetrain(ic_veh, ic_pt):
     assert np.max(np.abs(ic_pt.I_driveline(w[ok_i]) - I_ref[ok_i])) < 0.05 * I_ref.max()
 
 
+def test_ic_driveline_inertia_stays_inside_the_table(ic_pt):
+    """No ringing at the clutch lock-up and the gear changes (a least-squares fit went negative there)."""
+    w, I = ic_pt.data["omega"], ic_pt.data["I_driveline"]
+    fit = ic_pt.f_I(np.linspace(w[0], w[-1], 5000))
+    assert fit.min() > 0.99 * I.min() and fit.max() < 1.01 * I.max()
+    ok = _away_from_jumps(w, I)
+    assert np.max(np.abs(ic_pt.I_driveline(w[ok]) - I[ok])) < 0.02 * I.max()
+
+
 def test_ic_fuel_flow_matches_engine(ic_veh, ic_pt):
     dt, eng = ic_veh.dt, ic_veh.engine
     for w in (60.0, 100.0, 140.0):
@@ -103,9 +112,10 @@ def test_ic_full_throttle_acceleration(ic_veh):
     assert M.pt.kind == "ic"
     t, X, U, C = simulate(M, M.static_state(10.0), _slip_limited(), 3.0, dt=0.01)
     n = 0
-    for ch in C[50::50]:
+    for prev, ch in zip(C[49::50], C[50::50]):
         assert ch["T_drive"][0] <= ch["T_drive_max"][0] + 1.0
-        if ch["T_drive"][0] < 0.99 * ch["T_drive_max"][0] or ch["slip_ratio"][2:].max() > 0.08:
+        settling = np.abs(ch["slip_ratio"][2:] - prev["slip_ratio"][2:]).max() > 1e-3      # over one step
+        if ch["T_drive"][0] < 0.99 * ch["T_drive_max"][0] or ch["slip_ratio"][2:].max() > 0.08 or settling:
             continue                       # slip limiter active (its band starts at 0.08 slip): the wheels spin up or
                                            # down, the formula (no wheel spin acceleration) does not hold
         n += 1

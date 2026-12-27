@@ -48,6 +48,10 @@ class Engine:
     spec_power: Optional[float] = F(None, "peak crank power on the spec sheet, at the dyno correction air; eta_indicated is fitted to it (calibrate.fit_spec_power)", "SPEC", "W")
     hub_dyno_rpm: Optional[float] = F(None, "", "PT63", "rpm")
     torque_scale: float = F(1.0, "tune factor on brake torque (endurance tune ~0.973)", "PT64", "-")
+    track_shape_rpm: list = FL(list, "rpm points of the track torque shape (empty: none)", "fit", "rpm")
+    track_shape: list = FL(list, "track torque shape: brake torque multiplier on top of torque_scale at track_shape_rpm, "
+                                 "held flat beyond its ends, fitted from the pedals-mode log replays "
+                                 "(tools/fit_track_torque_shape.py)", "fit", "-")
     exhaust_event_duration: float = F(232.0, "ED in P = 850 ED / rpm - 3", "ASSUMED", "deg")
     rev_limit: float = F(13000.0, "", "LOG", "rpm")
     idle_rpm: float = F(3000.0, "", "ASSUMED", "rpm")
@@ -91,6 +95,7 @@ class Fuel:
     endurance_fuel_normal: Optional[float] = F(None, "binder endurance fuel, normal tune", "PT64", "m^3")
     endurance_fuel_endurance_tune: Optional[float] = F(None, "binder endurance fuel, endurance tune", "PT64", "m^3")
     endurance_tune_fuel_scale: float = F(0.930, "", "PT64", "-")
+    endurance_tune_torque_scale: float = F(0.973, "brake torque of the endurance tune / normal tune", "PT64", "-")
     injectors: str = F("", "", "PT41", "")
 
 

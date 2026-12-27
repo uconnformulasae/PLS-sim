@@ -13,7 +13,7 @@ are not in git, so CI cannot use them): engine from the dyno curve, grip fitted 
 track set. Laps:
 
     qss_<event>         quasi-steady lap (fsae_pt powertrain) on acceleration, skidpad, autocross, endurance
-    ocp_corner_skidpad  corner-model minimum-time skidpad (~1 min)
+    ocp_corner_skidpad  corner-model skidpad: steady grip limit on the driven circle (~1 min)
     ocp_corner_autocross  corner-model minimum-time autocross + its trust grade (slow, ~30 min)
     ocp_mbd_autocross   full multibody (fsae_mbd, split halfshafts through the Drexler) minimum-time autocross on
                         the center line + its trust grade (slow, hours): the lap the QSS-free sim is built on

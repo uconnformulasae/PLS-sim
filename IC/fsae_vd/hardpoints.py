@@ -245,7 +245,7 @@ class Corner:
     def angles(self, pose):
         s, u = pose.spin, pose.up
         camber = np.degrees(np.arcsin(np.clip(u[1], -1, 1)))          # + top outboard (left wheel: +y)
-        toe = np.degrees(np.arctan2(-s[0], s[1]))                       # + toe-in
+        toe = np.degrees(np.arctan2(s[0], s[1]))                        # + toe-in (left wheel: axle end leads)
         k = pose.UBJ - pose.LBJ
         kpi = np.degrees(np.arctan2(-k[1], k[2]))                       # + top inboard
         caster = np.degrees(np.arctan2(-k[0], k[2]))                    # + top rearward

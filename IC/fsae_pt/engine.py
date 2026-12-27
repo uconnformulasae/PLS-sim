@@ -130,6 +130,14 @@ class Engine:
         q = self.e.eta_indicated * self._eta_lambda(lam) * m_air / self.fuel.afr * self.fuel.lhv * np.minimum(1.0, 1.0 / lam)
         return q / np.maximum(omega(rpm), 1.0)
 
+    def scale(self, rpm):
+        """Track calibration of the brake torque at ``rpm``: torque_scale (the high-rpm track factor) times the
+        track torque shape (engine.track_shape at track_shape_rpm, held flat beyond its ends; 1 when empty)."""
+        e = self.e
+        if e.track_shape_rpm and e.track_shape:
+            return e.torque_scale * np.interp(np.asarray(rpm, float), e.track_shape_rpm, e.track_shape)
+        return e.torque_scale
+
     def derate(self, coolant_temp=None):
         if coolant_temp is None:
             return 1.0
@@ -145,7 +153,7 @@ class Engine:
         Ti = self.indicated_torque(rpm, m, lam)
         Tf = self.friction_torque(rpm)
         Tp = self.pumping_torque(pm)
-        Tb = (Ti - Tf - Tp) * self.derate(coolant_temp) * self.e.torque_scale
+        Tb = (Ti - Tf - Tp) * self.derate(coolant_temp) * self.scale(rpm)
         Tb = np.where(rpm > self.e.rev_limit * 1.002, 0.0, Tb)
         P = Tb * omega(rpm)
         mf = self.e.fuel_scale * m / (self.fuel.afr * lam)
@@ -183,7 +191,7 @@ class Engine:
             a = self.e.eta_indicated * self._eta_lambda(lam) / self.fuel.afr * self.fuel.lhv * np.minimum(1, 1 / lam) \
                 / np.maximum(omega(rpm), 1.0)
             # Tb/der = a*m - Tf - (p_exh - m/k) * c4    -> linear in m
-            m = (Tq / np.maximum(der * self.e.torque_scale, 1e-3) + self.friction_torque(rpm) + self.e.exhaust_back_pressure * c4) / (a + c4 / k)
+            m = (Tq / np.maximum(der * self.scale(rpm), 1e-3) + self.friction_torque(rpm) + self.e.exhaust_back_pressure * c4) / (a + c4 / k)
             m = np.clip(m, 0.0, w["m_air"])
         pm = m / k
         overrun = torque <= 0.0

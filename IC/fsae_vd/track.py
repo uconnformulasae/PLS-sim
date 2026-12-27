@@ -167,7 +167,7 @@ def straight(length: float, ds: float = 0.5, name="acceleration") -> Track:
 
 def circle(radius: float, ds: float = 0.25, name="skidpad") -> Track:
     L = 2 * np.pi * radius
-    s = np.arange(0, L + ds / 2, ds)
+    s = np.linspace(0.0, L, max(int(round(L / ds)), 8) + 1)        # the whole circle: ds only sets the station count
     th = s / radius
     return Track(name, s, np.full_like(s, 1 / radius), True, radius * np.sin(th), radius * (1 - np.cos(th)))
 

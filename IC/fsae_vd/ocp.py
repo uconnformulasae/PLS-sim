@@ -251,6 +251,7 @@ class OCPOptions:
     settle: tuple | None = None        # (iterations, relative change): stop once the lap time has moved less than this
                                        # over that many iterations, at the next iterate with violation <= 1e-6;
                                        # None: the model's ``ocp_settle`` if it has one, else off (IPOPT's own test)
+    build_solver: bool = True          # False: only the problem's functions (``lap_sensitivity``), no solver
     expand: bool | None = None         # expand the whole NLP to SX (fast evaluation, memory ~ N x model size);
                                        # None: the model's ``ocp_expand`` if it has one, else True
 
@@ -266,6 +267,24 @@ class OCPResult:
     build_seconds: float
     qss_time: float | None
     notes: list
+
+    def save(self, path):
+        """Everything a later run needs to start from or differentiate this lap (``lap_sensitivity``)."""
+        np.savez_compressed(path, w=self._w, lam_g=getattr(self, "_lam_g", np.zeros(0)), x_mesh=self.x_mesh,
+                            lam_x=getattr(self, "_lam_x", np.zeros(0)), u_mesh=self.u_mesh, s_mesh=self.s_mesh,
+                            closed=self.closed, time=self.time, success=self.success, status=self.status,
+                            iterations=self.iterations, solve_seconds=self.solve_seconds, viol=self.constr_viol)
+        self.df.to_pickle(str(path) + ".df.pkl")
+
+    @classmethod
+    def load(cls, path):
+        d = np.load(path)
+        r = cls(float(d["time"]), pd.read_pickle(str(path) + ".df.pkl"), bool(d["success"]), str(d["status"]),
+                int(d["iterations"]), float(d["solve_seconds"]), 0.0, None, [])
+        r._w, r._lam_g, r._lam_x = d["w"], d["lam_g"], d["lam_x"]
+        r.x_mesh, r.u_mesh, r.s_mesh, r.closed = d["x_mesh"], d["u_mesh"], d["s_mesh"], bool(d["closed"])
+        r.constr_viol, r.optimal = float(d["viol"]), r.success
+        return r
 
 
 class LapOCP:
@@ -346,10 +365,12 @@ class LapOCP:
             J = J + self.h * sum(B[j] * dtds[k * d + j - 1] for j in range(1, d + 1))
         add(g / ca.repmat(sz, 1, N * d), 0.0, 0.0)
         # powertrain / drive limits at the collocation points
+        n0 = sum(l.size for l in lbg)
         if getattr(model, "h_path", None) is not None:
             add(self._map("h_path", Xc_, Ucol, Zc_) / 300.0, -np.inf, 0.0)
         elif hasattr(model, "drive_limit"):
             add(model.drive_limit(Xc_, Ucol) / 1000.0, -np.inf, 0.0)
+        self.rows_power = (n0, sum(l.size for l in lbg))          # where those limits sit in g (``torque_price``)
         # steering rate: |d delta| <= rate * dt, dt ~ h * dt/ds at the interval start
         idx_d = list(model.u_names).index("delta")
         dt_k = ca.horzcat(*[dtds[k * d] for k in range(N)]) * self.h
@@ -427,7 +448,7 @@ class LapOCP:
                              "constr_viol_tol": 1e-7}}
         self._hook = _IterationHook(w.shape[0], self.lbg.shape[0])
         opts_ip["iteration_callback"] = self._hook
-        self.solver = ca.nlpsol("lap", "ipopt", self.nlp, opts_ip)
+        self.solver = ca.nlpsol("lap", "ipopt", self.nlp, opts_ip) if o.build_solver else None
         self.build_seconds = time.time() - t0
 
     def _map(self, name, X, U, Z):
@@ -541,6 +562,11 @@ class LapOCP:
         Zc = np.column_stack([pts[nm + i][2] for i in range(N * d)])
         U = np.column_stack([np.mean([pts[nm + k * d + j][1] for j in range(d)], axis=0) for k in range(N)])
         return Xk, Xc, Zc, U
+
+    def trims(self, profile):
+        """The model's steady state at every mesh point for the speeds of ``profile`` (s, v, ax): (states, inputs)."""
+        Xk, _Xc, _Zc, U = self.initial_guess(profile, trim=True)
+        return Xk, U
 
     def interpolate_guess(self, res):
         """Warm start from a result on another mesh (e.g. a coarser one): states interpolated in s,
@@ -673,8 +699,67 @@ class LapOCP:
         elif not res.optimal:
             res.notes.append(f"feasible lap, but IPOPT stopped with {res.status} - optimality not certified")
         res._w = w
+        res._lam_g, res._lam_x = np.asarray(sol["lam_g"]).ravel(), np.asarray(sol["lam_x"]).ravel()
         res.x_mesh, res.u_mesh, res.s_mesh = Xk, U, self.s_mesh.copy()
         res.closed = self.closed
+        return res
+
+    def solve_steady(self, qss=None, tol=1e-5) -> OCPResult:
+        """The fastest steady lap of a circle on its center line: the highest speed at which the model holds
+        constant speed, steer, body slip and ride (its grip limit), as a lap of this problem. For the skidpad:
+        a free optimization of a closed circle leaves the steady state and pumps throttle and steer for a lower
+        time, which nobody drives. The speed is found by continuation on ``SteadyState`` (relative ``tol``) and
+        the lap is checked against every constraint of the optimizer, so ``constr_viol`` means the same."""
+        m = self.model
+        k = np.asarray(self.track.kappa, float)
+        kappa = float(np.mean(k))
+        if not self.closed or np.ptp(k) > 1e-6 * abs(kappa) or self.use_road:
+            raise ValueError("solve_steady needs a closed flat circle (constant curvature)")
+        t0 = time.time()
+        ss = SteadyState(m)
+        xn = list(m.x_names)
+        i_u, i_v, i_xi = xn.index("u"), xn.index("v"), xn.index("xi")
+
+        def at(u, y):
+            """Steady state at forward speed u: yaw rate = path speed x curvature, heading off by the body slip."""
+            kk, out = kappa, None
+            for _ in range(12):
+                out = ss.solve(u, kk, 0.0, True, y)
+                if out is None:
+                    return None
+                y = out[3]
+                new = kappa * math.hypot(1.0, out[0][i_v] / u)
+                if abs(new - kk) < 1e-12 * abs(kappa):
+                    break
+                kk = new
+            x = out[0].copy()
+            x[i_xi] = -math.atan2(x[i_v], u)
+            w = self._pack(*(np.tile(np.asarray(c, float)[:, None], (1, n)) for c, n in
+                             ((x, self.N + 1), (x, self.N * self.o.degree), (out[2], self.N * self.o.degree), (out[1], self.N))))
+            v = _violation(w, np.asarray(self._g_fun(w)).ravel(), self.lbw, self.ubw, self.lbg, self.ubg)
+            return (w, v, y) if v[0] <= 1e-6 else None         # past the steer, drive or road limits: not a lap
+
+        if getattr(self, "_g_fun", None) is None:
+            self._g_fun = ca.Function("lap_g", [self.nlp["x"]], [self.nlp["g"]])
+        u, du, n = 3.0, 1.0, 0
+        best = at(u, ss.initial_y(u, kappa))
+        if best is None:
+            raise RuntimeError(f"no steady state on the circle at {u:g} m/s")
+        while du > tol * u:                                     # step up to the last speed that has a steady state
+            n += 1
+            nxt = at(u + du, best[2])
+            if nxt is None:
+                du *= 0.5
+            else:
+                u, best = u + du, nxt
+        w, viol, _ = best
+        Xk, Xc, Zc, U = self._unpack(w)
+        res = self._result(Xk, Xc, Zc, U, {"return_status": "Steady_State_Limit", "success": True, "iter_count": n},
+                           time.time() - t0, qss)
+        res.constr_viol, res.constr_viol_rows, res.constr_viol_bounds = viol
+        res.optimal = res.success = True
+        res.notes.append(f"steady circle of {1 / abs(kappa):.2f} m: the highest speed with a steady state")
+        res._w, res.x_mesh, res.u_mesh, res.s_mesh, res.closed = w, Xk, U, self.s_mesh.copy(), True
         return res
 
     def solve_staged(self, qss=None, x0=None, widths=(0.1, None), guess=None, profile=None):
@@ -730,6 +815,43 @@ class LapOCP:
                          None if qss is None else float(qss.time), list(self.notes))
 
 
+def lagrangian(ocp, res):
+    """J + lambda' g of ``ocp`` at the solved point of ``res`` (its variables and multipliers)."""
+    if getattr(ocp, "_lag_fun", None) is None:
+        lam = ca.MX.sym("lam", ocp.nlp["g"].shape[0])
+        ocp._lag_fun = ca.Function("lag", [ocp.nlp["x"], lam], [ocp.nlp["f"] + ca.dot(lam, ocp.nlp["g"])])
+    return float(ocp._lag_fun(res._w, res._lam_g))
+
+
+def torque_price(ocp, res):
+    """What drive torque is worth at every collocation point of an optimal lap: the powertrain limit's multipliers.
+    Returns dict(w: rear axle speed [rad/s], drive: s of lap time gained per N m more axle torque available there,
+    coast: the same per N m more engine braking / regen). First order (``lap_sensitivity`` for one parameter; this one
+    prices any change of the torque curve at once)."""
+    m = ocp.model
+    if getattr(m, "h_path", None) is None:
+        raise ValueError("torque_price needs a model with the powertrain limit in h_path (corner or full multibody)")
+    a, b = ocp.rows_power
+    lam = res._lam_g[a:b].reshape(-1, ocp.N * ocp.o.degree, order="F") / 300.0        # the scale of the h_path rows
+    if lam.shape[0] != 2:
+        raise ValueError("torque_price: this powertrain has a limit per motor (hub layout), only one axle torque is priced")
+    _, Xc, Zc, U = ocp._unpack(res._w)
+    out = ocp._map("outputs", Xc, np.repeat(U, ocp.o.degree, axis=1), Zc)
+    w = np.asarray(out[m.outputs.name_out().index("omega_axle")]).ravel()
+    return {"w": w, "drive": np.maximum(lam[0], 0.0), "coast": np.maximum(lam[1], 0.0)}
+
+
+def lap_sensitivity(res, make_ocp, dp):
+    """d(lap time) / dp of an optimal lap without solving again: at the optimum the change of the Lagrangian with a
+    parameter is the change of the optimal time (envelope theorem), whatever the driver then does differently.
+    ``make_ocp(delta)``: the same problem (track, mesh, options) for the car with the parameter moved by ``delta``;
+    built with ``OCPOptions(build_solver=False)`` it takes seconds. Central difference, first order: good for changes
+    small enough that the same limits stay active."""
+    if not len(getattr(res, "_lam_g", ())):
+        raise ValueError("this lap has no multipliers (solved before they were kept, or a steady circle)")
+    return (lagrangian(make_ocp(dp), res) - lagrangian(make_ocp(-dp), res)) / (2 * dp)
+
+
 def drive_limit_for(model, powertrain):
     """Attach a drive-force limit to a ``chassis_sym.ChassisModel`` (inputs F_drive, F_brake):
     F_drive <= T_max(u / r) / r from a ``powertrain_sym.PowertrainSym``."""
@@ -756,9 +878,9 @@ def min_time_lap(veh, track, model="corner", opts: OCPOptions | None = None, qss
     width; not faster on the 500 m test lap so far). ``start`` (the optimizer's starting lap): "plan"
     (default) = the model's steady-state trims along its own speed plan (``driver_guess.plan_profile``);
     "driver" = a lap driven by the model itself (``driver_guess``); "trim" = the same trims along the
-    quasi-steady lap (kept for the verification against the quasi-steady sim). "plan" and "driver" run no
+    quasi-steady lap (kept for the verification against the quasi-steady sim); "steady" = no optimization, the
+    fastest steady state on a circle (``LapOCP.solve_steady``). "plan" and "driver" run no
     quasi-steady solve unless ``qss`` is given for the comparison. Returns (OCPResult, LapOCP)."""
-    from .lapsim import solve as qss_solve
     from .powertrain_sym import PowertrainSym
     opts = opts or OCPOptions()
     closed = track.closed if opts.closed is None else opts.closed
@@ -778,13 +900,16 @@ def min_time_lap(veh, track, model="corner", opts: OCPOptions | None = None, qss
             drive_limit_for(m, pt)
     else:
         m = model
-    if start not in ("trim", "plan", "driver"):
-        raise ValueError("start is 'trim', 'plan' or 'driver'")
+    if start not in ("trim", "plan", "driver", "steady"):
+        raise ValueError("start is 'trim', 'plan', 'driver' or 'steady'")
     if qss is None and start == "trim":
         flying = closed if flying is None else flying
+        from .lapsim import solve as qss_solve          # legacy/qss
         qss = qss_solve(track, veh, veh.ggv(n_v=20, n_ay=10), v0=opts.v0 if opts.v0 is not None else 0.0,
                         flying=flying)
     ocp = LapOCP(m, track, opts)
+    if start == "steady":            # a circle at its steady grip limit: no optimization (LapOCP.solve_steady)
+        return ocp.solve_steady(qss), ocp
     guess = profile = None
     v0_open = None if closed else (opts.v0 if opts.v0 is not None else 1.0)
     if start == "plan":
@@ -800,7 +925,7 @@ def min_time_lap(veh, track, model="corner", opts: OCPOptions | None = None, qss
 
 
 def calibrate_lambda_skidpad(veh, t_target, model="corner", half_width=0.75, ds=1.0, qss=None, tol=0.002,
-                             max_iter=6, progress=None, start="plan", radius=None, **model_kw):
+                             max_iter=6, progress=None, start="steady", radius=None, **model_kw):
     """``tires.lambda_mu`` for one lap model (``"corner"`` or ``"axle"``) such that its minimum-time skidpad
     (one circle of ``radius``, default ``events.skidpad_driven_radius`` (the GPS radius of the logged runs) or else
     ``events.skidpad_radius``, within a lane of +-``half_width``, as driven) takes the logged
@@ -808,15 +933,17 @@ def calibrate_lambda_skidpad(veh, t_target, model="corner", half_width=0.75, ds=
     ``driveline="halfshafts"``). The corner model's value is ``tires.lambda_mu`` itself (the reference,
     fsae_pt.calibrate.build_car(skidpad_time=...)); every other model is fitted to the same logged time, so every
     model reproduces that event. Secant on t ~ 1/sqrt(lambda_mu), from the model's current value. Put
-    lambda_mu / tires.lambda_mu in ``tires.lambda_mu_model_ratio[model]``. ``start``: the optimizer's starting
-    lap, as ``min_time_lap`` (default "plan": no quasi-steady solve; "trim" needs one). Returns (lambda_mu, time [s], history)."""
+    lambda_mu / tires.lambda_mu in ``tires.lambda_mu_model_ratio[model]``. ``start``: as
+    ``min_time_lap``; default "steady": the steady circle on the driven radius (``half_width`` unused), as the drivers
+    drove it. The free optimization ("plan") pumps throttle and steer inside the lane and gains 4 % of lap time over
+    the steady circle (2026-12-25: 5.094 against 5.311 s at the same grip), which fits the grip too low. Returns (lambda_mu, time [s], history)."""
     import copy
-    from .lapsim import solve as qss_solve
     from .track import circle
     ev = veh.cfg.events
     R = float(radius or ev.skidpad_driven_radius or ev.skidpad_radius)
     tr = circle(R, 0.25)
     if qss is None and start == "trim":
+        from .lapsim import solve as qss_solve          # legacy/qss
         qss = qss_solve(tr, veh, veh.ggv(n_v=20, n_ay=10), v0=None, flying=True)
     opts = OCPOptions(ds=ds, half_width=half_width)
     base = float(veh.cfg.tires.lambda_mu)

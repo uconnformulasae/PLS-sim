@@ -33,7 +33,9 @@ engine:
   spec_power: 85 hp               # SPEC     CT-17 IC spec sheet, peak crank power at the dyno correction air above;
                                   #          eta_indicated is fitted to it (fsae_pt.calibrate.fit_spec_power)
   hub_dyno_rpm: 11108             # PT63
-  torque_scale: 1.0               # tune: 1.0 normal; endurance tune 0.973 (PT64: 77.35 vs 79.48 hp)
+  torque_scale: 0.932             # LOG      track torque / dyno curve at full throttle above 8000 rpm (2026 logs; build_car, IQR 0.78-0.98;
+                                  #          tools/fit_log_pulls.py with the endurance logs: 0.92-0.95 over 10 000-12 000 rpm). Was 1.0
+                                  #          (dyno). Endurance tune 0.973 of the normal tune on the dyno (PT64: 77.35 vs 79.48 hp)
   rev_limit: 13000                # LOG      rpm (logged max 13 029, rev-limit flag seen)
   idle_rpm: 3000                  # ASSUMED  rpm
   launch_rpm: 12200               # LOG      rpm held during the 2026 accel launches
@@ -78,6 +80,7 @@ fuel:
   endurance_fuel_normal: 5.006 L  # PT64 binder estimate, normal tune (validation)
   endurance_fuel_endurance_tune: 4.654 L   # PT64 endurance tune (validation)
   endurance_tune_fuel_scale: 0.930  # PT64 4.654/5.006
+  endurance_tune_torque_scale: 0.973   # PT64 brake torque of the endurance tune against the normal one
   injectors: Bosch EV6 210 cc/min   # PT41/42
 
 clutch:
@@ -141,7 +144,7 @@ halfshaft:
   inertia: 0.002                  # ASSUMED  kg m^2 per shaft
 
 wheels:
-  rolling_radius_factor: 0.975    # LOG/ASSUMED effective rolling radius / unloaded radius
+  rolling_radius_factor: 0.993    # LOG  at zero tire force (2026 logs 0.991-1.002; fsae_pt.identify.rolling_radius_factor). Was 0.975 (held drive slip)
   rear_corner_inertia: null       # calculated from the vehicle config: tire 0.133 (binder) + BRAID Sturace rim + hub / rotor
   front_corner_inertia: null      # calculated (fsae_vd.wheel.corner_inertia); give a number to override
   bearing_drag: 0.3               # ASSUMED  N m per wheel bearing
@@ -150,7 +153,8 @@ wheels:
 cooling:
   core_width: 0.30 m              # ASSUMED  radiator core
   core_height: 0.25 m             # ASSUMED
-  ua_ref: 900                     # ASSUMED  W/K core UA at the reference air flow (fit_thermal)
+  ua_ref: 444                     # fit      W/K core UA at the reference air flow: both 2026 endurance stints (identify.fit_thermal_stints);
+                                  #          coolant within 2.9 / 3.7 C rms, 1.7 C on the autocross log it was not fitted to. Was a guess of 900
   air_flow_ref: 0.40              # ASSUMED  m^3/s reference air flow for ua_ref
   duct_ratio: 0.30                # ASSUMED  core face velocity / vehicle speed
   fan_flow: 0.18                  # ASSUMED  m^3/s fan flow through the core at standstill
@@ -163,9 +167,9 @@ cooling:
   pump_flow: 50                   # PT67  L/min (40-60 L/min quoted)
   pump_flow_per_krpm: 0.06        # only for pump_type: mechanical
   radiator: Mishimoto MMPS-YXR700-08   # PT66; tested 19-28 kW rejection at 40-60 L/min (PT67)
-  heat_to_coolant: 0.27           # ASSUMED  fraction of fuel energy (fit_thermal)
+  heat_to_coolant: 0.144          # fit      fraction of fuel energy (same fit; only the three together are determined). Was a guess of 0.27
   heat_to_oil: 0.06               # ASSUMED
-  thermal_mass_coolant: 18000     # ASSUMED  J/K coolant + block/head (fit_thermal)
+  thermal_mass_coolant: 60900     # fit      J/K coolant + block/head (same fit). Was a guess of 18000
   thermal_mass_oil: 9000          # PT33  dry sump, 1 gal Mobil 1 10W-40 reservoir + lines
   oil_to_coolant_ua: 400          # ASSUMED  W/K R6 water-to-oil cooler (oil runs ~15 K above coolant)
   start_temp: 75                  # LOG      degC coolant at the start of a run

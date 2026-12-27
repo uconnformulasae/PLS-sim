@@ -130,7 +130,7 @@ def tire_studio(car="ic", overrides=None):
     if tp.rim_diameter:
         from fsae_vd import wheel as wl, hardpoints as hp
         wheel = {**{k: (_num(v) if isinstance(v, (int, float)) else v) for k, v in wl.rim(tp).items()}, "spin_inertia": _num(wl.rim_spin_inertia(tp)),
-                 "inertia": {"front": _j(wl.breakdown(cfg, True)), "rear": _j(wl.breakdown(cfg, False))}, "fit": {}}
+                 "inertia": {"front": _j(wl.breakdown(cfg, True)), "rear": _j(wl.breakdown(cfg, False, veh))}, "fit": {}}
         for which in ("front", "rear"):
             f = getattr(cfg, which).hardpoint_file
             if f and Path(f).exists():

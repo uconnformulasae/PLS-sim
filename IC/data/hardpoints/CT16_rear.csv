@@ -1,0 +1,60 @@
+,Name:,CT-16IC Suspension Rear (measured from CAD),,,,,,
+,Type:,Suspension,Created by:,sw_read.py,,Created on:,12/25/2026,
+,Version:,2.0.2,Modified by:,,,Modified on:,,
+Comments:,Measured 2026-12-25 from the hole centers of the placed parts in A0-CT16IC Full Car Model.SLDASM. NOT in the CAD: NSMA_PPAttPnt (rear pull rod not placed; front ball position carried over on the rear bracket); UBAR_AttPnt and CHAS_PivPnt (no rear anti-roll bar placed; CT-17 values moved with the rocker). CHECK CHAS_TiePnt: the rod end is not bolted to a tab in the CAD and is 29 mm shorter than the CT-17. Wheel alignment is the CT-17 design value.,,,,,,,
+,,,,,,,,
+,,,,,,,,
+,,,,,,,,
+User Options,Length,millimeter,mm,,,,,
+,Angle,degree,deg,,,,,
+,Coordinate System,"[[1,0,0]
+ [0,1,0]
+ [0,0,1]]",,,,,,
+,,,,,,,,
+Double A-Arm,Point Name,Left,,,,Right,,
+,,X,Y,Z,,X,Y,Z
+,CHAS_LowFor,-1454.825,242.637,128.780,,-1454.825,-242.637,128.780
+,CHAS_LowAft,-1641.248,226.371,116.268,,-1641.248,-226.371,116.268
+,CHAS_UppFor,-1420.953,230.276,311.199,,-1420.953,-230.276,311.199
+,CHAS_UppAft,-1638.691,220.655,288.666,,-1638.691,-220.655,288.666
+,UPRI_LowPnt,-1542.117,518.623,105.663,,-1542.117,-518.623,105.663
+,UPRI_UppPnt,-1557.413,460.315,309.006,,-1557.413,-460.315,309.006
+,CHAS_TiePnt,-1647.949,207.946,172.753,,-1647.949,-207.946,172.753
+,UPRI_TiePnt,-1616.686,471.674,165.100,,-1616.686,-471.674,165.100
+,Tierod Attachment,Chassis,,,,,,
+,,,,,,,,
+Push Pull,Point Name,Left,,,,Right,,
+,,X,Y,Z,,X,Y,Z
+,NSMA_PPAttPnt_L,-1555.840,466.314,288.087,,-1555.840,-466.314,288.087
+,CHAS_AttPnt_L,-1279.417,255.338,125.564,,-1279.417,-255.338,125.564
+,CHAS_RocAxi_L,-1445.806,218.100,212.450,,-1445.806,-218.100,212.450
+,CHAS_RocPiv_L,-1458.271,236.848,166.911,,-1458.271,-236.848,166.911
+,ROCK_RodPnt_L,-1501.543,230.404,176.103,,-1501.543,-230.404,176.103
+,ROCK_CoiPnt_L,-1435.063,327.970,198.072,,-1435.063,-327.970,198.072
+,,,,,,,,
+U-Bar,Point Name,Left,,,,Right,,
+,,X,Y,Z,,X,Y,Z
+,NSMA_UBarAttPnt_L,-1449.345,271.895,178.896,,-1449.345,-271.895,178.896
+,UBAR_AttPnt_L,-1374.781,244.062,146.388,,-1374.781,-244.062,146.388
+,CHAS_PivPnt_L,-1397.387,244.062,92.032,,-1397.387,-244.062,92.032
+,,,,,,,,
+Wheels,Point Name,Left,,,,Right,,
+,Half Track,584.200,,,,584.200,,
+,Longitudinal Offset,-1549.400,,,,-1549.400,,
+,Lateral Offset,0.000,,,,0.000,,
+,Vertical Offset,0.000,,,,0.000,,
+,Static Camber,-1.250,,,,-1.250,,
+,Static Toe,0.000,,,,0.000,,
+,Rim Diameter,254.000,,,,254.000,,
+,Tire Diameter,406.400,,,,406.400,,
+,Tire Width,190.500,,,,190.500,,
+,,,,,,,,
+Attachment,Element,,Attached To,,,,,
+,Push Pull,NSMA_PPAttPnt,Double A-Arm,Upright,,,,
+,U-Bar,NSMA_UBarAttPnt,Push Pull,Rocker,,,,
+,,,,,,,,
+Reference Point,Reference Point Name,,Attachement,,X,Y,Z,
+,,,,,,,,
+Stiffness,Element,Attachement,Left,,Middle,,Right,
+,Spring,Push Pull,1.000,,,,1.000,
+,U-Bar,U-Bar,,,1.000,,,

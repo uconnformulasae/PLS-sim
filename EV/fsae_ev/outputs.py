@@ -21,7 +21,7 @@ import pandas as pd
 
 from ._paths import EV_ROOT
 from .config import status_counts
-from .lapsim_ev import LIMITS, energy_breakdown
+from . import lapsim_ev
 
 RESULTS = EV_ROOT / "results" / "lapsim"
 
@@ -68,7 +68,7 @@ def summary_text(res, status=None, sweep=None, gearing=None) -> str:
               f"({s['min_cell_V']:.2f} V per cell)",
               f"  motor peak {s['peak_motor_torque_Nm']:.0f} N m, rms {s['rms_motor_torque_Nm']:.0f} N m, {s['max_motor_rpm']:.0f} rpm; "
               f"top speed {s['top_speed_kph']:.0f} km/h",
-              "  time limited by: " + ", ".join(f"{c.replace('_', ' ')} {s[f'time_{c}_%']:.0f} %" for c in LIMITS
+              "  time limited by: " + ", ".join(f"{c.replace('_', ' ')} {s[f'time_{c}_%']:.0f} %" for c in lapsim_ev.LIMITS
                                                 if s[f"time_{c}_%"] >= 0.5)]
     if res.endurance is not None:
         d = res.endurance
@@ -158,7 +158,7 @@ def write_results(res, status=None, out_dir=None, sweep=None, gearing=None, figu
     js = {"car": res.vehicle.cfg.name, "placeholder_note": placeholder_note(status), "times_s": res.times,
           "points": res.points, "notes": res.notes,
           "laps": {e: lr.summary for e, lr in res.laps.items() if hasattr(lr, "summary")},
-          "energy_breakdown_kWh": {e: energy_breakdown(lr).to_dict() for e, lr in res.laps.items() if hasattr(lr, "pt")}}
+          "energy_breakdown_kWh": {e: lapsim_ev.energy_breakdown(lr).to_dict() for e, lr in res.laps.items() if hasattr(lr, "pt")}}
     if res.endurance is not None:
         js["endurance"] = {"laps_completed": len(res.endurance), **res.endurance.attrs,
                            "time_s": float(res.endurance["lap_time_s"].sum()),

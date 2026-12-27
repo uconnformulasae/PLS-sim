@@ -185,12 +185,24 @@ def apply_ambient(pt: PTConfig, amb: dict):
 
 
 # --------------------------------------------------------------------------- gearing
-def _steady(df, min_v=6.0, hold_s=0.5, fs=50.0):
+def _steady(df, min_v=6.0, hold_s=0.5, fs=50.0, ay_max=0.25):
+    """Free-rolling samples: one gear held, little acceleration and (with an IMU) near straight, |ay| < ay_max [g].
+    In a corner the driven tires slip and scrub: the 2026 logs read 0.182-0.190 m there against 0.200 m straight."""
     g = df["gear_raw"].to_numpy()
     w = int(hold_s * fs)
     from scipy.ndimage import maximum_filter1d, minimum_filter1d
     stable = minimum_filter1d(g, 2 * w + 1) == maximum_filter1d(g, 2 * w + 1)
-    return stable & (df["v_s"] > min_v) & (np.abs(df["a"]) < 1.5) & (df["rpm"] > 4000) & (df["gear_cut"] <= 1)
+    straight = np.abs(df["ay_imu"]) < ay_max if "ay_imu" in df else True
+    return stable & straight & (df["v_s"] > min_v) & (np.abs(df["a"]) < 1.5) & (df["rpm"] > 4000) & (df["gear_cut"] <= 1)
+
+
+def speed_checked_logs(logs: dict) -> dict:
+    """The logs whose GPS speed the car's own accelerometer confirms (``_orient_imu`` found the fore/aft axis:
+    d(GPS speed)/dt follows it, |r| >= 0.5). A log without that can carry a speed trace that is late or has gaps
+    against the ECU channels (the 2026 endurance logs: 10 m/s^2 in 5th gear), which reads as a small rolling radius
+    and a scattered engine torque. All logs when none passes."""
+    good = {k: d for k, d in logs.items() if "ax_imu" in d}
+    return good or logs
 
 
 def identify_gearing(logs: dict, pt: PTConfig, tire_radius: float):
@@ -199,9 +211,11 @@ def identify_gearing(logs: dict, pt: PTConfig, tire_radius: float):
     For every steady sample rpm / v = overall_ratio * 60 / (2 pi r_eff). The ratio steps between
     neighboring logged gears don't depend on r_eff or the sprockets, so they identify which
     real gear each logged number is (offset). The overall ratios then give the final drive
-    * (r / r_eff); with the rear sprocket known the front sprocket is the nearest integer."""
+    * (r / r_eff); with the rear sprocket known the front sprocket is the nearest integer.
+    Only logs with a confirmed speed (``speed_checked_logs``), and only near-steady, near-straight samples
+    (``_steady``): under power, braking or cornering the driven tires slip and rpm / v is not the rolling radius."""
     rows = []
-    for name, df in logs.items():
+    for name, df in speed_checked_logs(logs).items():
         m = _steady(df)
         for g in np.unique(df["gear_raw"][m]):
             sel = m & (df["gear_raw"] == g)
@@ -268,6 +282,35 @@ def apply_gearing(pt: PTConfig, gid: dict, front=None, rear=None, tire_radius=0.
     return pt
 
 
+def rolling_radius_factor(logs: dict, pt: PTConfig, tire_radius: float, m: float, resist):
+    """Rolling radius / unloaded radius at zero tire force. ``identify_gearing`` takes the median of speed / rpm over
+    steady running, where the tires still drive the car and slip: that slip reads as a smaller wheel (2026 logs: 0.997
+    off throttle, 0.983 on a light throttle, 0.979 its median). Here the ratio is a straight line in the tire force
+    F = m a + R(v) (robust slope), read at F = 0. Skidpad logs are left out (cornering scrub). None: too little data."""
+    F, r = [], []
+    gr = np.asarray(pt.gearbox.gear_ratios, float)
+    fd = pt.final_drive.rear_sprocket / pt.final_drive.front_sprocket
+    for name, d in speed_checked_logs(logs).items():
+        if "skidpad" in name.lower():
+            continue
+        g = real_gear(d, pt)
+        ok = np.asarray(_steady(d, min_v=8.0)) & (g >= 1) & (g <= gr.size)
+        if "brake_f" in d:
+            ok &= d["brake_f"].to_numpy() < 1.0
+        w = d["rpm"].to_numpy() * 2 * np.pi / 60 / (pt.gearbox.primary_ratio * fd * gr[np.clip(g, 1, gr.size) - 1])
+        q = d["v_s"].to_numpy() / np.maximum(w, 1e-6) / tire_radius
+        ok &= (q > 0.93) & (q < 1.06)
+        F.append((m * d["a"].to_numpy() + resist(d["v_s"].to_numpy()))[ok])
+        r.append(q[ok])
+    F, r = (np.concatenate(F), np.concatenate(r)) if F else (np.zeros(0), np.zeros(0))
+    if F.size < 200 or np.ptp(np.percentile(F, [5, 95])) < 200.0:
+        return None
+    k = np.unique(np.linspace(0, F.size - 1, 2000).astype(int))
+    from scipy.stats import theilslopes
+    slope, at0, *_ = theilslopes(r[k], F[k])
+    return {"factor": float(at0), "per_kN": float(1000 * slope), "n": int(F.size)}
+
+
 def real_gear(df, pt):
     return np.rint(df["gear_raw"].to_numpy()).astype(int) - int(pt.gearbox.gear_channel_offset)
 
@@ -326,22 +369,28 @@ def launch_info(df, pt, tire_radius):
 
 
 # --------------------------------------------------------------------------- torque from WOT
-def wot_points(logs: dict, veh, pt: PTConfig, tps_min=95.0, min_gear=2, slip_tol=0.04):
-    """Crank torque (and MAP) at every clean full-throttle sample.
+def wot_points(logs: dict, veh, pt: PTConfig, tps_min=95.0, min_gear=2, slip_tol=0.04, drive_slip=0.12, ay_max=0.4):
+    """Crank torque (and MAP) at every clean full-throttle sample of the logs with a confirmed speed
+    (``speed_checked_logs``). The engine may run up to ``drive_slip`` above the free-rolling rpm (the driven tires'
+    slip under power) and ``slip_tol`` below it. Near straight only, |ay| < ``ay_max`` [g] (with an IMU): the force
+    balance has no cornering drag, so a corner exit reads as missing engine torque.
     T_crank from F = m_eq(gear) * a + R(v), inverted through the driveline model."""
     dt = veh.dt
     out = []
-    for name, df in logs.items():
+    for name, df in speed_checked_logs(logs).items():
         g = real_gear(df, pt)
         ok = (df["tps"] > tps_min) & (df["gear_cut"] <= 1) & (df["v_s"] > 4) & (g >= min_gear) & (g <= dt.n_gears)
         if "rev_limit" in df:
             ok &= df["rev_limit"] < 0.5
+        if "ay_imu" in df:
+            ok &= np.abs(df["ay_imu"]) < ay_max
         ok = np.array(ok, dtype=bool)
         if ok.sum() < 10:
             continue
         gg = np.clip(g, 1, dt.n_gears)
         rpm_road = dt.rpm(df["v_s"].to_numpy(), gg)
-        ok &= np.abs(df["rpm"].to_numpy() / np.maximum(rpm_road, 1) - 1) < slip_tol
+        over = df["rpm"].to_numpy() / np.maximum(rpm_road, 1) - 1
+        ok &= (over > -slip_tol) & (over < drive_slip)
         # keep only samples whose gear has been held >= 0.3 s (no shift transient)
         from scipy.ndimage import minimum_filter1d, maximum_filter1d
         st = minimum_filter1d(g, 31) == maximum_filter1d(g, 31)
@@ -385,6 +434,7 @@ def dyno_engine(pt: PTConfig):
     p = pt.copy()
     p.ambient.pressure, p.ambient.temperature = pt.engine.dyno_pressure, pt.engine.dyno_temperature
     p.engine.torque_scale = 1.0
+    p.engine.track_shape_rpm, p.engine.track_shape = [], []           # the dyno engine has no track calibration
     return Engine(p)
 
 
@@ -509,7 +559,7 @@ def track_torque_factor(pts: pd.DataFrame, veh, rpm_min=8000):
     """Logged crank torque (from F = m_eq a + R with the configured drag) / modeled WOT torque at
     the track ambient: how much of the dyno engine the car delivered on track. Robust median."""
     d = pts[pts["rpm"] > rpm_min]
-    model = veh.engine.torque_wot(d["rpm"].to_numpy()) / max(veh.ptc.engine.torque_scale, 1e-9)
+    model = veh.engine.torque_wot(d["rpm"].to_numpy()) / np.maximum(veh.engine.scale(d["rpm"].to_numpy()), 1e-9)
     ratio = d["T_crank"].to_numpy() / np.maximum(model, 1.0)
     q = np.quantile(ratio, [0.25, 0.5, 0.75])
     return {"factor": float(q[1]), "iqr": (float(q[0]), float(q[2])), "n": int(len(d))}
@@ -566,6 +616,51 @@ def fit_thermal(df, pt: PTConfig, params=("heat_to_coolant", "ua_ref", "thermal_
     return best, {k: float(v) for k, v in zip(params, r.x * x0)} | {"rms_C": float(np.sqrt(np.mean((out["Tc"] - ect) ** 2)))}, \
         pd.DataFrame({"t": t, "ect_log": ect, "ect_model": out["Tc"], "fan": out["fan"], "v": v, "rpm": rpm,
                       "fuel_kW": fuel_W / 1e3, "Q_rad_kW": out["Q_rad"] / 1e3})
+
+
+def fit_thermal_stints(logs, pt: PTConfig, params=("heat_to_coolant", "ua_ref", "thermal_mass_coolant"), stride=25):
+    """One set of cooling parameters for several logged stints ({name: log}), driven by the logged speed, engine speed and
+    fuel flow. Two repairs the 2026 logs need: where the speed channel is dead while the engine is pulling (speed under
+    1 m/s above 6000 rpm) the stint's own mean speed is used, and a stint that starts hot (> 100 C) starts with its oil
+    at the steady offset above the coolant. The air is each log's own intake temperature.
+    Returns (config, {parameter: value, "rms_C": {name: rms}}). The parameters trade against each other: use all three."""
+    from .fuel import props
+    from .thermal import Thermal, ThermalState
+    fp = props(pt.fuel.type)
+    data = {}
+    for k, log in logs.items():
+        d = log.iloc[::stride]
+        v, rpm = d["v_s"].clip(lower=0).to_numpy().copy(), d["rpm"].to_numpy()
+        pull = rpm > 6000
+        dead = pull & (v < 1.0)
+        if dead.any() and (pull & ~dead).any():
+            v[dead] = v[pull & ~dead].mean()
+        data[k] = (d["t"].to_numpy(), v, rpm, d["fuel_rate_lps"].clip(lower=0).to_numpy() * 1e-3 * fp.rho * fp.lhv,
+                   d["ect"].to_numpy(), float(d["act"].median()) if "act" in d else pt.ambient.temperature)
+    x0 = np.array([getattr(pt.cooling, p) for p in params], float)
+
+    def sim(x, k):
+        t, v, rpm, P, ect, amb = data[k]
+        p = pt.copy()
+        for n, val in zip(params, x):
+            setattr(p.cooling, n, float(val))
+        p.ambient.temperature = amb
+        th = Thermal(p)
+        hot = p.cooling.heat_to_oil * float(P.mean()) / p.cooling.oil_to_coolant_ua if ect[0] > 100 else 0.0
+        s, Tc = ThermalState(float(ect[0]), float(ect[0]) + hot), np.empty(t.size)
+        for i in range(t.size):
+            if i:
+                s, _ = th.step(s, t[i] - t[i - 1], v[i], rpm[i], P[i])
+            Tc[i] = s.Tc
+        return Tc
+
+    r = optimize.least_squares(lambda q: np.concatenate([(sim(q * x0, k) - data[k][4])[::4] for k in data]),
+                               np.ones_like(x0), bounds=(0.1, 6.0), diff_step=0.02)
+    best, info = pt.copy(), {p: float(v) for p, v in zip(params, r.x * x0)}
+    for p, v in info.items():
+        setattr(best.cooling, p, v)
+    info["rms_C"] = {k: float(np.sqrt(np.mean((sim(r.x * x0, k) - data[k][4]) ** 2))) for k in data}
+    return best, info
 
 
 # --------------------------------------------------------------------------- fuel

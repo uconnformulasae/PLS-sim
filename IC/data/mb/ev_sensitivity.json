@@ -1,0 +1,423 @@
+{
+ "car": "ev",
+ "events": {
+  "acceleration": {
+   "time": 3.8471702996691266,
+   "model": "mbd",
+   "reach": 2.0,
+   "slopes": {
+    "front.spring_rate": {
+     "setting": "spring rate front [lbf/in]",
+     "value": 61294.39233626673,
+     "step": 4378.170881161909,
+     "slope": 7.77626930151921e-08
+    },
+    "rear.spring_rate": {
+     "setting": "spring rate rear [lbf/in]",
+     "value": 43781.70881161909,
+     "step": 4378.170881161909,
+     "slope": -1.1350202336337204e-07
+    },
+    "front.arb_blade_length": {
+     "setting": "ARB blade length front [in]",
+     "value": 0.10665459999999999,
+     "step": 0.00254,
+     "slope": 2.700231114820469e-06
+    },
+    "rear.arb_blade_length": {
+     "setting": "ARB blade length rear [in]",
+     "value": 0.10744200000000001,
+     "step": 0.00254,
+     "slope": -8.979086153519524e-06
+    },
+    "front.arb_od": {
+     "setting": "ARB tube OD front [in]",
+     "value": 0.0127,
+     "step": 0.0015875,
+     "slope": -3.6117254419056244e-05
+    },
+    "rear.arb_od": {
+     "setting": "ARB tube OD rear [in]",
+     "value": 0.0127,
+     "step": 0.0015875,
+     "slope": 0.00012098948376854058
+    },
+    "front.arb_wall": {
+     "setting": "ARB tube wall front [in]",
+     "value": 0.0007111999999999999,
+     "step": 0.00017779999999999998,
+     "slope": -0.00016791707382138058
+    },
+    "rear.arb_wall": {
+     "setting": "ARB tube wall rear [in]",
+     "value": 0.0007111999999999999,
+     "step": 0.00017779999999999998,
+     "slope": 0.0005625067678241567
+    },
+    "front.damping_ratio_bump": {
+     "setting": "damping ratio bump front [-]",
+     "value": 0.9,
+     "step": 0.05,
+     "slope": -0.0001395882634502854
+    },
+    "rear.damping_ratio_bump": {
+     "setting": "damping ratio bump rear [-]",
+     "value": 0.9,
+     "step": 0.05,
+     "slope": -0.0038987615741037374
+    },
+    "front.damping_ratio_rebound": {
+     "setting": "damping ratio rebound front [-]",
+     "value": 0.8,
+     "step": 0.05,
+     "slope": 0.0015637224650921766
+    },
+    "rear.damping_ratio_rebound": {
+     "setting": "damping ratio rebound rear [-]",
+     "value": 0.8,
+     "step": 0.05,
+     "slope": -0.001313947773451396
+    },
+    "front.static_camber_deg": {
+     "setting": "static camber front [deg]",
+     "value": -1.25,
+     "step": 0.25,
+     "slope": 3.741557037795218e-05
+    },
+    "rear.static_camber_deg": {
+     "setting": "static camber rear [deg]",
+     "value": -1.25,
+     "step": 0.25,
+     "slope": -0.014104129021297318
+    },
+    "tires.lambda_mu": {
+     "setting": "tire grip scale lambda_mu [-]",
+     "value": 0.6385,
+     "step": 0.02,
+     "slope": -2.189662187103014
+    },
+    "mass.mass_no_driver": {
+     "setting": "vehicle mass without driver [kg]",
+     "value": 240.0,
+     "step": 1.0,
+     "slope": 0.0022927873609333016
+    },
+    "mass.driver_mass": {
+     "setting": "driver mass [kg]",
+     "value": 68.0,
+     "step": 1.0,
+     "slope": 0.0022927873609333016
+    },
+    "mass.front_weight_fraction": {
+     "setting": "front weight fraction [-]",
+     "value": 0.47,
+     "step": 0.01,
+     "slope": 1.4882025546173905
+    },
+    "mass.cg_height": {
+     "setting": "CG height [mm]",
+     "value": 0.29209999999999997,
+     "step": 0.005,
+     "slope": -1.0398850862518572
+    },
+    "brakes.front_bias": {
+     "setting": "brake bias front [-]",
+     "value": 0.6,
+     "step": 0.01,
+     "slope": -9.995893002212597e-09
+    },
+    "aero.calib_ClA": {
+     "setting": "whole-car ClA [m^2]",
+     "value": 1.987,
+     "step": 0.1,
+     "slope": -0.014016040774713634
+    },
+    "aero.calib_CdA": {
+     "setting": "whole-car CdA [m^2]",
+     "value": 1.208,
+     "step": 0.05,
+     "slope": 0.08609879914258212
+    }
+   }
+  },
+  "skidpad": {
+   "time": 5.227176440045218,
+   "model": "mbd",
+   "reach": 2.0,
+   "slopes": {
+    "front.spring_rate": {
+     "setting": "spring rate front [lbf/in]",
+     "value": 61294.39233626673,
+     "step": 4378.170881161909,
+     "slope": 1.8278910429501785e-06
+    },
+    "rear.spring_rate": {
+     "setting": "spring rate rear [lbf/in]",
+     "value": 43781.70881161909,
+     "step": 4378.170881161909,
+     "slope": -2.9843580787953673e-06
+    },
+    "front.arb_blade_length": {
+     "setting": "ARB blade length front [in]",
+     "value": 0.10665459999999999,
+     "step": 0.00254,
+     "slope": -0.18618281394535396
+    },
+    "rear.arb_blade_length": {
+     "setting": "ARB blade length rear [in]",
+     "value": 0.10744200000000001,
+     "step": 0.00254,
+     "slope": 0.2679921226561096
+    },
+    "front.arb_od": {
+     "setting": "ARB tube OD front [in]",
+     "value": 0.0127,
+     "step": 0.0015875,
+     "slope": 2.495149875332246
+    },
+    "rear.arb_od": {
+     "setting": "ARB tube OD rear [in]",
+     "value": 0.0127,
+     "step": 0.0015875,
+     "slope": -3.5965961585019404
+    },
+    "front.arb_wall": {
+     "setting": "ARB tube wall front [in]",
+     "value": 0.0007111999999999999,
+     "step": 0.00017779999999999998,
+     "slope": 11.634479568937392
+    },
+    "rear.arb_wall": {
+     "setting": "ARB tube wall rear [in]",
+     "value": 0.0007111999999999999,
+     "step": 0.00017779999999999998,
+     "slope": -16.814251208064203
+    },
+    "front.damping_ratio_bump": {
+     "setting": "damping ratio bump front [-]",
+     "value": 0.9,
+     "step": 0.05,
+     "slope": 0.0
+    },
+    "rear.damping_ratio_bump": {
+     "setting": "damping ratio bump rear [-]",
+     "value": 0.9,
+     "step": 0.05,
+     "slope": 0.0
+    },
+    "front.damping_ratio_rebound": {
+     "setting": "damping ratio rebound front [-]",
+     "value": 0.8,
+     "step": 0.05,
+     "slope": 0.0
+    },
+    "rear.damping_ratio_rebound": {
+     "setting": "damping ratio rebound rear [-]",
+     "value": 0.8,
+     "step": 0.05,
+     "slope": 0.0
+    },
+    "front.static_camber_deg": {
+     "setting": "static camber front [deg]",
+     "value": -1.25,
+     "step": 0.25,
+     "slope": -0.003838393284338437
+    },
+    "rear.static_camber_deg": {
+     "setting": "static camber rear [deg]",
+     "value": -1.25,
+     "step": 0.25,
+     "slope": -0.0003855509680317226
+    },
+    "tires.lambda_mu": {
+     "setting": "tire grip scale lambda_mu [-]",
+     "value": 0.6385,
+     "step": 0.02,
+     "slope": -3.3234551448776406
+    },
+    "mass.mass_no_driver": {
+     "setting": "vehicle mass without driver [kg]",
+     "value": 240.0,
+     "step": 1.0,
+     "slope": 0.0014037431799640565
+    },
+    "mass.driver_mass": {
+     "setting": "driver mass [kg]",
+     "value": 68.0,
+     "step": 1.0,
+     "slope": 0.0014037431799640565
+    },
+    "mass.front_weight_fraction": {
+     "setting": "front weight fraction [-]",
+     "value": 0.47,
+     "step": 0.01,
+     "slope": -0.22766235097240184
+    },
+    "mass.cg_height": {
+     "setting": "CG height [mm]",
+     "value": 0.29209999999999997,
+     "step": 0.005,
+     "slope": 1.8194076328811981
+    },
+    "brakes.front_bias": {
+     "setting": "brake bias front [-]",
+     "value": 0.6,
+     "step": 0.01,
+     "slope": 0.0
+    },
+    "aero.calib_ClA": {
+     "setting": "whole-car ClA [m^2]",
+     "value": 1.987,
+     "step": 0.1,
+     "slope": -0.03695769070436228
+    },
+    "aero.calib_CdA": {
+     "setting": "whole-car CdA [m^2]",
+     "value": 1.208,
+     "step": 0.05,
+     "slope": 0.004403654523201794
+    }
+   }
+  },
+  "autocross": {
+   "time": 38.062283265754225,
+   "model": "mbd",
+   "reach": 2.0,
+   "slopes": {
+    "front.spring_rate": {
+     "setting": "spring rate front [lbf/in]",
+     "value": 61294.39233626673,
+     "step": 4378.170881161909,
+     "slope": -4.24258102642759e-06
+    },
+    "rear.spring_rate": {
+     "setting": "spring rate rear [lbf/in]",
+     "value": 43781.70881161909,
+     "step": 4378.170881161909,
+     "slope": 5.294712064807175e-06
+    },
+    "front.arb_blade_length": {
+     "setting": "ARB blade length front [in]",
+     "value": 0.10665459999999999,
+     "step": 0.00254,
+     "slope": 0.4985038867774923
+    },
+    "rear.arb_blade_length": {
+     "setting": "ARB blade length rear [in]",
+     "value": 0.10744200000000001,
+     "step": 0.00254,
+     "slope": -0.5618039667953846
+    },
+    "front.arb_od": {
+     "setting": "ARB tube OD front [in]",
+     "value": 0.0127,
+     "step": 0.0015875,
+     "slope": -6.667796603686942
+    },
+    "rear.arb_od": {
+     "setting": "ARB tube OD rear [in]",
+     "value": 0.0127,
+     "step": 0.0015875,
+     "slope": 7.570076825728629
+    },
+    "front.arb_wall": {
+     "setting": "ARB tube wall front [in]",
+     "value": 0.0007111999999999999,
+     "step": 0.00017779999999999998,
+     "slope": -31.000055552277317
+    },
+    "rear.arb_wall": {
+     "setting": "ARB tube wall rear [in]",
+     "value": 0.0007111999999999999,
+     "step": 0.00017779999999999998,
+     "slope": 35.19495510750738
+    },
+    "front.damping_ratio_bump": {
+     "setting": "damping ratio bump front [-]",
+     "value": 0.9,
+     "step": 0.05,
+     "slope": -0.01851606006766815
+    },
+    "rear.damping_ratio_bump": {
+     "setting": "damping ratio bump rear [-]",
+     "value": 0.9,
+     "step": 0.05,
+     "slope": -0.007012333947784555
+    },
+    "front.damping_ratio_rebound": {
+     "setting": "damping ratio rebound front [-]",
+     "value": 0.8,
+     "step": 0.05,
+     "slope": 0.007577215950647087
+    },
+    "rear.damping_ratio_rebound": {
+     "setting": "damping ratio rebound rear [-]",
+     "value": 0.8,
+     "step": 0.05,
+     "slope": 0.024841495192831076
+    },
+    "front.static_camber_deg": {
+     "setting": "static camber front [deg]",
+     "value": -1.25,
+     "step": 0.25,
+     "slope": 0.0027133761723945327
+    },
+    "rear.static_camber_deg": {
+     "setting": "static camber rear [deg]",
+     "value": -1.25,
+     "step": 0.25,
+     "slope": -0.027513253148683248
+    },
+    "tires.lambda_mu": {
+     "setting": "tire grip scale lambda_mu [-]",
+     "value": 0.6385,
+     "step": 0.02,
+     "slope": -24.828532875072007
+    },
+    "mass.mass_no_driver": {
+     "setting": "vehicle mass without driver [kg]",
+     "value": 240.0,
+     "step": 1.0,
+     "slope": 0.018833290517960677
+    },
+    "mass.driver_mass": {
+     "setting": "driver mass [kg]",
+     "value": 68.0,
+     "step": 1.0,
+     "slope": 0.018833290517960677
+    },
+    "mass.front_weight_fraction": {
+     "setting": "front weight fraction [-]",
+     "value": 0.47,
+     "step": 0.01,
+     "slope": 1.3586088456271739
+    },
+    "mass.cg_height": {
+     "setting": "CG height [mm]",
+     "value": 0.29209999999999997,
+     "step": 0.005,
+     "slope": 5.464349974060667
+    },
+    "brakes.front_bias": {
+     "setting": "brake bias front [-]",
+     "value": 0.6,
+     "step": 0.01,
+     "slope": -0.33603087229536754
+    },
+    "aero.calib_ClA": {
+     "setting": "whole-car ClA [m^2]",
+     "value": 1.987,
+     "step": 0.1,
+     "slope": -0.6445610539887525
+    },
+    "aero.calib_CdA": {
+     "setting": "whole-car CdA [m^2]",
+     "value": 1.208,
+     "step": 0.05,
+     "slope": 0.42331406296547414
+    }
+   }
+  }
+ },
+ "built": "2026-12-26 17:57"
+}

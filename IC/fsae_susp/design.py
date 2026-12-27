@@ -623,7 +623,8 @@ class SuspensionDesign:
                 write_optimumk(ax, f)
             cax.hardpoint_file = str(f)
             cax.hardpoints = None
-            cax.static_camber_deg, cax.static_toe_deg = ax.wheel["camber_deg"], ax.wheel["toe_deg"]
+            cax.static_camber_deg = ax.wheel["camber_deg"]
+            cax.static_toe_deg = 0.0            # the wheel's toe is in the hard-point file; the config value adds to it
             cax.rod_type = ax.rod_type
             s = ax.members["rod"]
             cax.rod_od, cax.rod_id, cax.rod_E = s["od"], s["od"] - 2 * s["wall"], MATERIALS[s["material"]]["E"]

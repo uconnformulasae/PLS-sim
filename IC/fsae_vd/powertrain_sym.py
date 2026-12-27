@@ -55,6 +55,23 @@ class SmoothPWL:
         self.max_err = float(np.max(np.abs(A @ self.coef - y)))
         self.x_range = (float(x.min()), float(x.max()))
 
+    @classmethod
+    def through(cls, x, y, knots, width):
+        """The curve through the data at the knots (straight between them, corners rounded over ``width``) instead of
+        a least-squares fit. A fit rings on both sides of a step and can leave the range of the data; this cannot."""
+        x, y = np.asarray(x, float), np.asarray(y, float)
+        f = cls.__new__(cls)
+        f.knots, f.e = np.asarray(knots, float), float(width)
+        xk = np.r_[x.min(), f.knots, x.max()]
+        yk = np.interp(xk, x, y)
+        slope = np.diff(yk) / np.diff(xk)
+        f.coef = np.r_[0.0, slope[0], np.diff(slope)]
+        # the rounded corners' tails do not vanish: put the mean error to zero
+        f.coef[0] = float(np.mean(np.interp(x, xk, yk) - f._basis(x) @ f.coef))
+        f.max_err = float(np.max(np.abs(f._basis(x) @ f.coef - y)))
+        f.x_range = (float(x.min()), float(x.max()))
+        return f
+
     def _basis(self, x):
         d = x[:, None] - self.knots[None, :]
         return np.column_stack([np.ones_like(x), x, 0.5 * (d + np.sqrt(d * d + self.e ** 2))])
@@ -95,7 +112,7 @@ class PowertrainSym:
         self.omega = omega
         self.f_Tmax = SmoothPWL(omega, T_max, _knots(omega, T_max), width=0.5)
         self.f_Tmin = SmoothPWL(omega, T_min, _knots(omega, T_min), width=0.5)
-        self.f_I = SmoothPWL(omega, I_dl, _knots(omega, I_dl), width=0.5) if np.ptp(I_dl) > 0 else None
+        self.f_I = SmoothPWL.through(omega, I_dl, _knots(omega, I_dl), width=0.5) if np.ptp(I_dl) > 0 else None
         self.I_const = float(I_dl[0])
         self._I_floor = 0.1 * max(float(np.min(I_dl)), 1e-4)
         self.notes = notes
@@ -110,9 +127,10 @@ class PowertrainSym:
         return self.f_Tmin(w)
 
     def I_driveline(self, w):
-        """Reflected driveline inertia at axle speed w. The smooth fit rings at the steps (gear change,
-        clutch lock-up) and can dip below zero there, which a split-axle carrier (small inertia of its own)
-        cannot take: floored smoothly at 10 % of the smallest tabulated value."""
+        """Reflected driveline inertia at axle speed w, floored smoothly at 10 % of the smallest tabulated value (a
+        split-axle carrier has little inertia of its own). The curve runs through the table (``SmoothPWL.through``):
+        a least-squares fit went to -0.14 kg m^2 below the clutch lock-up speed, where the truth is +0.03, and
+        the floor then put a kink into the optimizer's equations."""
         if self.f_I is None:
             return self.I_const
         I = self.f_I(w)

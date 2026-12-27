@@ -7,7 +7,7 @@ this rim: its MF 6.1 fit is the TTC Round 8 run on an 8 in rim (tires.tir_file).
 * ``rim_spin_inertia``: the rim's own spin inertia from its mass and size (barrel and flanges at the bead seat,
   the face as a disc).
 * ``corner_inertia`` / ``spin_inertias``: one wheel corner's spin inertia, tire + rim + hub and rotor (the rear
-  wheel in the tire model also carries its share of the driveline). These are what the lap uses whenever
+  wheel in the tire model also carries its share of the driveline, ``driveline_share``). These are what the lap uses whenever
   ``tire_dynamics.wheel_inertia_*`` or the powertrain's ``wheels.*_corner_inertia`` are left empty (None);
   a number given there overrides the calculation.
 * ``rim_fit``: where the hub face is and whether the upright fits inside the wheel. ET is the distance from the
@@ -82,21 +82,39 @@ def corner_inertia(tires, front: bool = True) -> float | None:
     return None if any(x is None for x in parts) else float(sum(parts))
 
 
-def breakdown(cfg, front: bool = True) -> dict:
+def driveline_share(cfg, veh=None) -> float:
+    """Driveline spin inertia on each rear wheel [kg m^2] when the axle is not split: ``tire_dynamics.driveline_inertia_rear``
+    when given, else half the differential and rear sprocket + one half-shaft of the vehicle's powertrain config
+    (``veh.ptc``; the fsae_pt defaults without one). 0 for an EV: its ``drivetrain.inertia`` (or hub motors) holds these
+    parts and reaches the wheels with the motor's inertia."""
+    given = cfg.tire_dynamics.driveline_inertia_rear
+    if given is not None:
+        return float(given)
+    if hasattr(veh, "ep"):
+        return 0.0
+    from fsae_pt.config import Differential, FinalDrive, Halfshaft
+    ptc = getattr(veh, "ptc", None)
+    df = getattr(ptc, "differential", None) or Differential()
+    fd = getattr(ptc, "final_drive", None) or FinalDrive()
+    hs = getattr(ptc, "halfshaft", None) or Halfshaft()
+    return 0.5 * (float(df.inertia) + float(fd.sprocket_inertia)) + float(hs.inertia)
+
+
+def breakdown(cfg, front: bool = True, veh=None) -> dict:
     """The parts of one wheel's spin inertia as the lap uses it [kg m^2] (for reports and the website)."""
     t, td = cfg.tires, cfg.tire_dynamics
     d = {"tire": t.tire_spin_inertia, "rim": rim_spin_inertia(t), "hub_rotor": t.hub_rotor_inertia_front if front else t.hub_rotor_inertia_rear}
     if not front:
-        d["driveline"] = td.driveline_inertia_rear
+        d["driveline"] = driveline_share(cfg, veh)
     given = td.wheel_inertia_front if front else td.wheel_inertia_rear
-    d["total"] = float(given) if given is not None else wheel_inertia(cfg, front)
+    d["total"] = float(given) if given is not None else wheel_inertia(cfg, front, veh)
     d["calculated"] = given is None
     return d
 
 
-def wheel_inertia(cfg, front: bool = True) -> float:
+def wheel_inertia(cfg, front: bool = True, veh=None) -> float:
     """Spin inertia the tire model gives each wheel [kg m^2]: ``tire_dynamics.wheel_inertia_*`` when given, else the
-    calculated corner (rear: plus ``driveline_inertia_rear``)."""
+    calculated corner (rear: plus ``driveline_share``)."""
     td = cfg.tire_dynamics
     given = td.wheel_inertia_front if front else td.wheel_inertia_rear
     if given is not None:
@@ -104,12 +122,12 @@ def wheel_inertia(cfg, front: bool = True) -> float:
     c = corner_inertia(cfg.tires, front)
     if c is None:                                       # not enough parts given: the old assumed totals
         c = 0.18 if front else 0.20
-    return c if front else c + float(td.driveline_inertia_rear)
+    return c if front else c + driveline_share(cfg, veh)
 
 
-def spin_inertias(cfg) -> tuple:
+def spin_inertias(cfg, veh=None) -> tuple:
     """(front, rear) wheel spin inertia for the tire model [kg m^2]."""
-    return wheel_inertia(cfg, True), wheel_inertia(cfg, False)
+    return wheel_inertia(cfg, True, veh), wheel_inertia(cfg, False, veh)
 
 
 def pt_corner_inertia(cfg, pt_wheels, front: bool = True) -> float:

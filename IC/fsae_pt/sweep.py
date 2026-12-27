@@ -22,7 +22,8 @@ import pandas as pd
 from fsae_vd import scoring
 from fsae_vd.track import circle
 
-from .lapsim_pt import PTTables, accel_run, skidpad_time, solve_pt
+from . import lapsim_pt
+from .tables import PTTables
 from .vehicle_pt import PTVehicle
 
 EVENTS = ("acceleration", "skidpad", "autocross", "endurance")
@@ -45,20 +46,20 @@ def quick_events(cfg, pt, tracks, events=EVENTS, tggv=None, veh=None, n_end=None
     ev = cfg.events
     out = {}
     if "acceleration" in events:
-        r = accel_run(veh, tggv, T, ev.accel_length)
+        r = lapsim_pt.accel_run(veh, tggv, T, ev.accel_length)
         out["acceleration"] = r.summary["fsae_time_s"]
         out["trap_speed_kph"] = r.summary["trap_speed_kph"]
     if "skidpad" in events:
-        out["skidpad"] = skidpad_time(veh, tggv, ev.skidpad_radius)[0]
+        out["skidpad"] = lapsim_pt.skidpad_time(veh, tggv, ev.skidpad_radius)[0]
     if "autocross" in events and "autocross" in tracks:
-        r = solve_pt(tracks["autocross"], veh, tggv, T, v0=0.0)
+        r = lapsim_pt.solve_pt(tracks["autocross"], veh, tggv, T, v0=0.0)
         out["autocross"] = r.time
         out["autocross_fuel_L"] = r.summary["fuel_L"]
     if "endurance" in events and "endurance" in tracks:
         tr = tracks["endurance"]
         n = n_end or max(1, int(round(ev.endurance_distance / tr.length)))
-        f = solve_pt(tr, veh, tggv, T, v0=0.0)
-        fl = solve_pt(tr, veh, tggv, T, flying=True)
+        f = lapsim_pt.solve_pt(tr, veh, tggv, T, v0=0.0)
+        fl = lapsim_pt.solve_pt(tr, veh, tggv, T, flying=True)
         out["endurance"] = 2 * f.time + (n - 2) * fl.time
         out["endurance_lap"] = fl.time
         out["endurance_fuel_L"] = 2 * f.summary["fuel_L"] + (n - 2) * fl.summary["fuel_L"]

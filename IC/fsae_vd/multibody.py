@@ -144,7 +144,7 @@ class Chassis:
                 vg = T.v                  # cannot read, so it used to fall through to tire-limited drive)
                 Fd = T.F * veh.m / T.meq
             elif hasattr(veh, "dt"):      # fsae_pt car: per-gear WOT force / equivalent mass (clutch slip at launch)
-                from fsae_pt.lapsim_pt import PTTables
+                from fsae_pt.tables import PTTables
                 T = PTTables(veh)
                 vg = T.v
                 Fd = np.max(T.F * veh.m / T.meq_v, axis=0)

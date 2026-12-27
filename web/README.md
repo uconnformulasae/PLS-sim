@@ -7,7 +7,7 @@ GitHub Pages). It runs this lap simulation (`IC/`, `EV/`) through the bridge in 
 |---|---|
 | `bridge/lapsim_web.py` | the JSON bridge between `fsae_vd` / `fsae_pt` / `fsae_ev` and the site (schema, run, sweep, geometry, transient, topology and the 3-D part loads, studies, import / export, logged runs: `log_import`, `log_sensitivity`, `log_optimize` for the real car). **Single source:** the site's build copies it to `PLS/assets/py/`. |
 | `bridge/wing_sections.json` | wing sections cut from the CAD (`export_wings.py`) |
-| `export_mb.py` | minimum-lap-time multibody runs (CasADi, native only) -> `PLS/assets/data/mb/<car>.json` |
+| `export_mb.py` | multibody laps of the IC car and the EV with grades and points (`--car ic ev`, full multibody by default; CasADi, native only) -> `PLS/assets/data/mb/<car>.json` |
 | `export_cfd.py` | saved `fsae_cfd` runs for the 3-D flow replay -> `PLS/assets/data/cfd/` |
 | `export_wings.py` | CAD wing sections -> `bridge/wing_sections.json` |
 | `export_input_effects.py` | which inputs change the simulation -> `PLS/assets/data/input_effects.json` (the site hides the unused ones). Re-run after a model or config change; about an hour per car, `--jobs 4` to share it out |

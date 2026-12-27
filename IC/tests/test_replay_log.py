@@ -56,3 +56,36 @@ def test_reset_where_the_model_cannot_follow(model):
     assert r.metrics["resets"] >= 1
     assert set(r.events.columns) >= {"s", "reason", "v_model", "v_log"}
     assert RL.replay(model, run, mode="speed", resets=False).completed is False
+
+
+def test_pedals_mode_in_the_logged_gear(model):
+    """gear="log": the engine torque at the driver's (logged) gear, its rpm from the model's rear wheels."""
+    from fsae_vd.chassis_corner_sym import CornerChassisModel
+    with pytest.raises(ValueError):                       # the default model clips the torque to its best gear
+        RL.replay(model, synthetic_run(12.0), mode="pedals", gear="log")
+    model = CornerChassisModel(model.veh, driveline="halfshafts", saturate_drive=False)
+    run = synthetic_run(12.0)
+    dt = model.veh.dt
+    run.df["gear"], run.df["rpm"] = 3.0, float(dt.rpm(np.array([12.0]), np.array([3]))[0])
+    r = RL.replay(model, run, mode="pedals", gear="log")
+    assert r.completed, r.error
+    used = r.df["gear_used"].dropna()
+    assert len(used) and (used == 3).all()
+    rpm_v = dt.rpm(r.df["v_model"].to_numpy(), np.full(len(r.df), 3))      # the model's own speed in 3rd
+    assert np.nanmedian(r.df["rpm_model"] / rpm_v) == pytest.approx(1.0, rel=0.05)
+    with pytest.raises(ValueError):
+        RL.replay(model, run, mode="pedals", gear="best")
+
+
+def test_track_torque_shape_scales_the_engine():
+    """engine.track_shape multiplies torque_scale by rpm (flat beyond its ends); empty -> torque_scale alone."""
+    from fsae_pt.engine import Engine
+    pt = G.golden_study().ptc0.copy()
+    rpm = np.array([5000.0, 8000.0, 10000.0, 13000.0])
+    T0 = Engine(pt).torque_wot(rpm)
+    pt.engine.track_shape_rpm, pt.engine.track_shape = [7000.0, 9000.0, 11000.0], [0.8, 1.0, 1.1]
+    e = Engine(pt)
+    assert np.allclose(e.scale(rpm) / pt.engine.torque_scale, [0.8, 0.9, 1.05, 1.1])
+    assert np.allclose(e.torque_wot(rpm)[:3], T0[:3] * [0.8, 0.9, 1.05])
+    op = e.operating_point(np.array([8000.0]), 0.5 * e.torque_wot(np.array([8000.0])))
+    assert 0.0 < float(op["throttle"][0]) < 1.0

@@ -311,7 +311,7 @@ def _aero():
 
 def _engine():
     return (_grp("engine", [
-        P("pt.engine.torque_scale", "torque scale (tune)", "", 0.01, note="1.0 normal tune; 0.973 endurance tune"),
+        P("pt.engine.torque_scale", "torque scale (tune)", "", 0.01, note="0.932 = the 2026 logs over the dyno curve; endurance tune x 0.973"),
         P("pt.engine.rev_limit", "rev limit", "rpm", 100, kind="int"),
         P("pt.engine.launch_rpm", "launch rpm", "rpm", 100, kind="int"),
         P("pt.engine.min_drive_rpm", "lowest usable rpm", "rpm", 100, kind="int"),

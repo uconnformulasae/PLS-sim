@@ -16,7 +16,8 @@ from matplotlib.patches import Patch
 from fsae_vd.units import G0
 
 from .drivetrain import STAGES
-from .lapsim_pt import LIMIT_COLORS, LIMITS, PTTables
+from . import lapsim_pt
+from .tables import PTTables
 
 CAT = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
 INK, INK2, GRID = "#0b0b0b", "#52514e", "#d9d8d3"
@@ -337,7 +338,7 @@ def _limit_band(ax, lr, y0=0, h=1):
         j = i
         while j < len(s) - 1 and lim[j] == lim[i]:
             j += 1
-        ax.axvspan(s[i], s[j], ymin=0, ymax=1, color=LIMIT_COLORS.get(lim[i], GRID), lw=0)
+        ax.axvspan(s[i], s[j], ymin=0, ymax=1, color=lapsim_pt.LIMIT_COLORS.get(lim[i], GRID), lw=0)
         i = j
 
 
@@ -352,7 +353,7 @@ def lap_trace(lr, logged=None, title=None):
         ax[2].fill_between(lr.s, 0, np.where(m, g, np.nan), color=gc(g), step="mid", lw=0)
     ax[2].plot(lr.s, p["gear"], color=INK, lw=1, drawstyle="steps-mid")
     ax[3].plot(lr.s, p["throttle"], color=CAT[5])
-    ax[3].fill_between(lr.s, 0, np.where(lr.ax < -0.3, -np.clip(-lr.ax / G0, 0, 2) * 50, 0), color=LIMIT_COLORS["braking"],
+    ax[3].fill_between(lr.s, 0, np.where(lr.ax < -0.3, -np.clip(-lr.ax / G0, 0, 2) * 50, 0), color=lapsim_pt.LIMIT_COLORS["braking"],
                        alpha=0.5, lw=0, label="braking (g x 50)")
     ax[4].plot(lr.s, lr.ax / G0, color=CAT[1], label="longitudinal")
     ax[4].plot(lr.s, lr.ay / G0, color=CAT[6], label="lateral")
@@ -376,8 +377,8 @@ def lap_trace(lr, logged=None, title=None):
     ax[4].set(ylabel="g")
     ax[4].legend(fontsize=8, loc="upper right", ncol=2)
     ax[5].set(xlabel="distance [m]", ylabel="limit")
-    handles = [Patch(color=LIMIT_COLORS[k], label=k.replace("_", " ")) for k in LIMITS]
-    ax[5].legend(handles=handles, ncol=len(LIMITS), fontsize=8, loc="upper center", bbox_to_anchor=(0.5, -1.6))
+    handles = [Patch(color=lapsim_pt.LIMIT_COLORS[k], label=k.replace("_", " ")) for k in lapsim_pt.LIMITS]
+    ax[5].legend(handles=handles, ncol=len(lapsim_pt.LIMITS), fontsize=8, loc="upper center", bbox_to_anchor=(0.5, -1.6))
     fig.tight_layout()
     return fig
 
@@ -401,12 +402,12 @@ def track_maps(lr):
     ax[0].add_collection(lc)
     ax[0].legend(handles=[Patch(color=gc(g), label=f"gear {g}") for g in range(1, ng + 1)], fontsize=8, loc="center left", bbox_to_anchor=(1.01, 0.5))
     ax[0].set_title("Gear")
-    lim_idx = {k: i for i, k in enumerate(LIMITS)}
-    cmap2 = ListedColormap([LIMIT_COLORS[k] for k in LIMITS])
-    lc2 = LineCollection(seg, cmap=cmap2, norm=BoundaryNorm(np.arange(-0.5, len(LIMITS) + 0.5), len(LIMITS)), linewidths=4)
+    lim_idx = {k: i for i, k in enumerate(lapsim_pt.LIMITS)}
+    cmap2 = ListedColormap([lapsim_pt.LIMIT_COLORS[k] for k in lapsim_pt.LIMITS])
+    lc2 = LineCollection(seg, cmap=cmap2, norm=BoundaryNorm(np.arange(-0.5, len(lapsim_pt.LIMITS) + 0.5), len(lapsim_pt.LIMITS)), linewidths=4)
     lc2.set_array(np.array([lim_idx.get(c, 6) for c in lr.limit[:n - 1]]))
     ax[1].add_collection(lc2)
-    ax[1].legend(handles=[Patch(color=LIMIT_COLORS[k], label=k.replace("_", " ")) for k in LIMITS], fontsize=8, loc="center left", bbox_to_anchor=(1.01, 0.5))
+    ax[1].legend(handles=[Patch(color=lapsim_pt.LIMIT_COLORS[k], label=k.replace("_", " ")) for k in lapsim_pt.LIMITS], fontsize=8, loc="center left", bbox_to_anchor=(1.01, 0.5))
     ax[1].set_title("What limits the car")
     lc3 = LineCollection(seg, cmap=SEQ, linewidths=4)
     lc3.set_array(lr.v[:n - 1] * 3.6)
@@ -433,8 +434,8 @@ def lap_histograms(lr):
     ax[0].set(title="Time in gear", xlabel="gear", ylabel="% of lap")
     ax[1].hist(p["rpm"], bins=np.arange(3000, 13600, 250), weights=dt, color=CAT[0], edgecolor="white")
     ax[1].set(title="Time at engine speed", xlabel="rpm", ylabel="s")
-    tl = [dt[lr.limit == c].sum() / lr.time * 100 for c in LIMITS]
-    ax[2].barh([c.replace("_", " ") for c in LIMITS], tl, color=[LIMIT_COLORS[c] for c in LIMITS], height=0.6)
+    tl = [dt[lr.limit == c].sum() / lr.time * 100 for c in lapsim_pt.LIMITS]
+    ax[2].barh([c.replace("_", " ") for c in lapsim_pt.LIMITS], tl, color=[lapsim_pt.LIMIT_COLORS[c] for c in lapsim_pt.LIMITS], height=0.6)
     for i, v_ in enumerate(tl):
         ax[2].text(v_ + 0.5, i, f"{v_:.1f}", va="center", fontsize=8, color=INK)
     ax[2].set(title="What limits the car (time)", xlabel="% of lap")
@@ -798,7 +799,7 @@ def endurance_summary(df, laps, logged_thermal=None):
     ax[1, 0].bar(df.index, df["fuel_L"] * 1e3, color=CAT[2], width=0.7)
     ax[1, 0].set(title=f"Fuel per lap (total {df['fuel_L'].sum():.2f} L)", xlabel="lap", ylabel="mL")
     ax[1, 1].plot(df.index, df["fuel_left_L"], "o-", color=CAT[2])
-    ax[1, 1].axhline(0, color=LIMIT_COLORS["braking"], lw=1.2)
+    ax[1, 1].axhline(0, color=lapsim_pt.LIMIT_COLORS["braking"], lw=1.2)
     ax[1, 1].set(title="Fuel left in the tank", xlabel="lap", ylabel="L", ylim=(min(0, df["fuel_left_L"].min()) - 0.2, None))
     ax[1, 2].plot(df.index, 100 * df["battery_soc"], "o-", color=CAT[6])
     ax[1, 2].set(title="Battery state of charge", xlabel="lap", ylabel="%")
@@ -891,7 +892,7 @@ def dyno_vs_model(pt, dyno, tq_bins=None, track_factor=None):
     from .engine import Engine
     r = np.arange(3000, 14300, 50.0)
     ed = dyno_engine(pt); ed.e.rev_limit = 1e9
-    p0 = pt.copy(); p0.engine.torque_scale = 1.0
+    p0 = pt.copy(); p0.engine.torque_scale = 1.0; p0.engine.track_shape_rpm, p0.engine.track_shape = [], []
     et = Engine(p0); et.e.rev_limit = 1e9
     fig, ax = plt.subplots(1, 2, figsize=(14, 4.6))
     ax[0].plot(dyno["rpm"], dyno["T_crank"], "o", color=INK2, ms=5, label="motor dyno (binder p.61)")
