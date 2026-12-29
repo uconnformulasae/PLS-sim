@@ -255,7 +255,7 @@ def save_tubes(tubes, path, note=""):
     with open(path, "w", newline="") as fh:
         if note:
             fh.write(f"# {note}\n")
-        w = csv.writer(fh)
+        w = csv.writer(fh, lineterminator="\n")      # same line ends as the note line: no diff when re-saved
         w.writerow(FIELDS)
         for t in tubes:
             w.writerow([f"{v:.6f}" for v in (*t.p0, *t.p1, t.od, t.wall)] + [t.shape, int(t.bend), t.member])

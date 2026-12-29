@@ -2,14 +2,20 @@
 (ipywidgets), on top of ``mb_study`` (the same commands work from code).
 
     from fsae_vd.mb_panel import MBPanel
-    panel = MBPanel(car, TS)                  # car: fsae_susp.baseline_car(ROOT, TS) (or anything with .cfg, .ptc)
+    panel = MBPanel(car, TS)                  # car: fsae_susp.stored_car(ROOT, TS) (or anything with .cfg, .ptc)
     panel.show()
 
     MBPanel(car, TS, design=SU.SuspensionDesign.load("my_design"))   # a saved suspension design
     MBPanel(car, TS, design=susp_panel.design)                        # the suspension panel's design as it stands
 
-Tabs
-    event and model   event (or a track file), corner / axle model, mesh, track corridor or center line,
+Top row (all that a run needs)
+    event             one of the four events, the brake test, or a track file
+    level             quick (axle model), standard (corner model) or predictive (full multibody car, split rear axle,
+                      courses on their center line: ``mb_events.predictive_settings``); it sets the model boxes below
+    Run / Stop        one event;  All events + points: every event of the track set at this level, scored
+
+"All settings" (closed until wanted) holds the tabs
+    event and model   full multibody / corner / axle model, driveline, mesh, track corridor or center line,
                       steering limits, start speed, tire temperature, iteration limit; a run-time estimate
     car setup         springs, bars, dampers, camber, grip, mass, CG, inertia, brake bias, aero, engine:
                       every box shows the present value, a changed box is highlighted
@@ -32,12 +38,22 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from . import mb_events as ME
 from . import mb_study as MB
 from . import plots_mb as PM
 
 GRADE_COLOR = {"A": "#008300", "B": "#b58500", "C": "#d06a0a", "F": "#b3261e", "?": "#666"}
 LEVEL_MARK = {"ok": ("&#10003;", "#008300"), "info": ("&#8505;", "#2a78d6"), "warn": ("&#9888;", "#b58500"),
               "fail": ("&#10007;", "#b3261e")}
+LEVELS = [("quick", "quick"), ("standard", "standard"), ("predictive", "predictive"), ("custom", "custom")]
+LEVEL_HELP = {**ME.LEVELS, "custom": "whatever the boxes under 'All settings' say"}
+
+
+def level_settings(st: MB.MBSettings, level: str, event: str) -> MB.MBSettings:
+    """``st`` with the model, driveline, mesh and center line of a level ("custom": unchanged)."""
+    return st if level == "custom" else ME.level_settings(level, event, base=st)
+
+
 PLOTS = [("map", "track map"), ("speed", "speed"), ("inputs", "inputs"), ("gg", "g-g"), ("tires", "tires"),
          ("chassis", "chassis"), ("powertrain", "powertrain"), ("robustness", "robustness")]
 
@@ -58,15 +74,27 @@ STYLE = """<style>
 </style>"""
 
 
+def _figure_output(fig):
+    """A plotly figure as one notebook output. Written out here because a figure shown from the run thread
+    displays itself as a side effect and the plot area would stay empty."""
+    import json
+    return {"output_type": "display_data", "metadata": {},
+            "data": {"application/vnd.plotly.v1+json": json.loads(fig.to_json()),
+                     "text/html": fig.to_html(include_plotlyjs="cdn", full_html=False)}}
+
+
 class MBPanel:
-    def __init__(self, car, track_set=None, design=None, root=None, settings: MB.MBSettings | None = None):
+    def __init__(self, car, track_set=None, design=None, root=None, settings: MB.MBSettings | None = None,
+                 level: str | None = None):
         import ipywidgets as W
         self.W = W
         self.car, self.ts, self.root = car, track_set, root
         self.design = design
         self.study = self._make_study(design)
         self.settings = settings or MB.MBSettings()
+        self.level = level or ("custom" if settings is not None else "standard")
         self.result = None
+        self.events_result = None
         self.sweep_df = None
         self._thread = None
         self._stop = False
@@ -74,6 +102,7 @@ class MBPanel:
         self._t_start = 0.0
         self._build()
         self._load_setup()
+        self._apply_level()
         self._update_estimate()
 
     # ------------------------------------------------------------------ study / design
@@ -96,7 +125,12 @@ class MBPanel:
         lay = lambda w: W.Layout(width=w)
         sty = {"description_width": "170px"}
         events = [e for e in MB.EVENTS if self._has_event(e)] + ["custom track file"]
-        self.w_event = W.Dropdown(options=events, value="skidpad", description="event", style=sty, layout=lay("420px"))
+        self.w_event = W.Dropdown(options=events, value="skidpad", description="event", style={"description_width": "50px"},
+                                  layout=lay("300px"))
+        self.w_level = W.ToggleButtons(options=LEVELS, value=self.level, description="level",
+                                       style={"description_width": "50px", "button_width": "100px"},
+                                       tooltips=[LEVEL_HELP[k] for _, k in LEVELS])
+        self.w_level_note = W.HTML()
         self.w_file = W.Text(placeholder="data/tracks/<folder>/<file>.csv or a logged .xrk", description="track file",
                              style=sty, layout=lay("600px"))
         self.w_file.layout.display = "none"
@@ -107,6 +141,9 @@ class MBPanel:
                                                  "load transfer, jacking and anti from the dynamics",
                                                  "unsprung masses, wheel spin, hardpoint kinematics, combined-slip tires, powertrain torque",
                                                  "lumped axles, fixed-relaxation lateral slip, powertrain force limit"])
+        self.w_driveline = W.Dropdown(options=[("one rear axle speed (rigid)", "rigid"),
+                                               ("split rear axle: halfshafts and the differential between them", "halfshafts")],
+                                      value=st.driveline, description="driveline", style=sty, layout=lay("520px"))
         self.w_ds = W.FloatSlider(value=st.ds, min=0.5, max=4.0, step=0.25, description="mesh [m]", style=sty,
                                   layout=lay("520px"), readout_format=".2f")
         self.w_hw = W.FloatSlider(value=st.half_width, min=0.4, max=3.5, step=0.05, description="track half width [m]",
@@ -128,9 +165,9 @@ class MBPanel:
         self.w_iter = W.IntSlider(value=st.max_iter, min=100, max=6000, step=100, description="max iterations",
                                   style=sty, layout=lay("520px"))
         self.w_est = W.HTML()
-        tab_event = W.VBox([W.HBox([self.w_event, self.w_file]), self.w_model, self.w_ds,
+        tab_event = W.VBox([self.w_model, self.w_driveline, self.w_ds,
                             W.HBox([self.w_hw, self.w_cl]), self.w_margin, self.w_srate, self.w_smax, self.w_v0,
-                            W.HBox([self.w_ttemp, self.w_ttemp_c]), self.w_iter, self.w_est])
+                            W.HBox([self.w_ttemp, self.w_ttemp_c]), self.w_iter])
         # car setup
         designs = self._designs()
         self.w_design = W.Dropdown(options=["car as built"] + designs, value="car as built",
@@ -199,6 +236,9 @@ class MBPanel:
         # actions and progress
         self.b_run = W.Button(description="Run", button_style="primary", icon="play")
         self.b_stop = W.Button(description="Stop", button_style="danger", icon="stop", disabled=True)
+        self.b_all = W.Button(description="All events + points", icon="flag-checkered", layout=lay("190px"),
+                              tooltip="every event of the track set at this level, with FSAE points")
+        self.events_html = W.HTML()
         self.save_name = W.Text(placeholder="results folder tag (optional)", layout=lay("220px"))
         self.b_save = W.Button(description="Save results", icon="save")
         self.prog = W.IntProgress(value=0, min=0, max=st.max_iter, layout=lay("420px"))
@@ -219,6 +259,10 @@ class MBPanel:
         self.results_box.layout.display = "none"
         # events
         self.b_run.on_click(lambda _b: self.run())
+        self.b_all.on_click(lambda _b: self.run_events())
+        self.w_level.observe(lambda _c: self._apply_level(), names="value")
+        for w in (self.w_model, self.w_driveline, self.w_ds, self.w_cl):
+            w.observe(lambda _c: self._on_model_box(), names="value")
         self.b_stop.on_click(lambda _b: self.stop())
         self.b_save.on_click(lambda _b: self._guard(self.save))
         self.b_apply.on_click(lambda _b: self._guard(self.apply_setup))
@@ -235,9 +279,13 @@ class MBPanel:
         self.w_ttemp.observe(lambda _c: self._on_ttemp(), names="value")
         self._on_ttemp()
         self._sweep_defaults()
-        self.widget = W.VBox([W.HTML(STYLE + "<h3 style='margin:4px 0'>Multibody lap simulation</h3>"), self.tabs,
-                              W.HBox([self.b_run, self.b_stop, self.prog, self.save_name, self.b_save]), self.status,
-                              self.results_box])
+        self.more = W.Accordion(children=[self.tabs], selected_index=None)
+        self.more.set_title(0, "All settings: model, car setup, checks, sweep, compare")
+        self.widget = W.VBox([W.HTML(STYLE + "<h3 style='margin:4px 0'>Multibody lap simulation</h3>"),
+                              W.HBox([self.w_event, self.w_file]), self.w_level, self.w_level_note, self.w_est,
+                              W.HBox([self.b_run, self.b_stop, self.b_all, self.prog]), self.status,
+                              self.more, self.events_html, self.results_box,
+                              W.HBox([self.save_name, self.b_save])])
 
     def show(self):
         from IPython.display import display
@@ -271,7 +319,27 @@ class MBPanel:
         ev = self.w_event.value
         if ev == "skidpad":
             self.w_hw.value = min(self.w_hw.value, 1.5)
+        self._apply_level()
         self._update_estimate()
+
+    def _apply_level(self):
+        """Put the level's model, driveline, mesh and center line into the boxes (custom: leave them)."""
+        lvl = self.w_level.value
+        self.w_level_note.value = f"<span style='color:#666'>{LEVEL_HELP[lvl]}</span>"
+        if lvl == "custom":
+            return
+        st = level_settings(self.current_settings(), lvl, self.w_event.value)
+        self._setting_level = True
+        try:
+            self.w_model.value, self.w_driveline.value = st.model, st.driveline
+            self.w_ds.value, self.w_cl.value = st.ds, st.center_line
+        finally:
+            self._setting_level = False
+        self._update_estimate()
+
+    def _on_model_box(self):
+        if not getattr(self, "_setting_level", False) and self.w_level.value != "custom":
+            self.w_level.value = "custom"            # a box was changed by hand: the level no longer describes the run
 
     def _on_ttemp(self):
         td = self.study.cfg0.tire_dynamics
@@ -287,7 +355,8 @@ class MBPanel:
         return MB.MBSettings(model=self.w_model.value, ds=float(self.w_ds.value), half_width=float(self.w_hw.value),
                              center_line=bool(self.w_cl.value), margin=float(self.w_margin.value),
                              steer_rate=float(self.w_srate.value), steer_max_deg=float(self.w_smax.value),
-                             v0=float(self.w_v0.value), tire_temp_C=tt, max_iter=int(self.w_iter.value),
+                             v0=float(self.w_v0.value), tire_temp_C=tt, driveline=self.w_driveline.value,
+                             max_iter=int(self.w_iter.value),
                              replay=bool(self.w_replay.value), replay_driver=self.w_rdrv.value,
                              replay_grades_mbd=bool(self.w_rgrade.value), mesh_check=bool(self.w_mesh.value),
                              independent_check=bool(self.w_indep.value), compare_logs=bool(self.w_logs.value),
@@ -303,7 +372,7 @@ class MBPanel:
             t = self.study.estimate_seconds(ev, st)
             n = int(round(L / st.ds))
             color = "#b3261e" if t > 1200 else ("#b58500" if t > 240 else "#008300")
-            hint = " - try the axle model or a coarser mesh first" if t > 1200 else ""
+            hint = " - try the quick level or a coarser mesh first" if t > 1200 else ""
             self.w_est.value = (f"<span style='color:{color}'>{ev}: {L:.0f} m, {n} intervals, about "
                                 f"{t / 60:.1f} min on this machine{hint}</span>")
         except Exception as e:
@@ -367,7 +436,7 @@ class MBPanel:
 
     # ------------------------------------------------------------------ run
     def _busy(self, on):
-        for b in (self.b_run, self.b_sweep, self.b_apply, self.b_reset_setup, self.b_save):
+        for b in (self.b_run, self.b_all, self.b_sweep, self.b_apply, self.b_reset_setup, self.b_save):
             b.disabled = on
         self.b_stop.disabled = not on
 
@@ -423,6 +492,67 @@ class MBPanel:
             self._thread.start()
         return self.result
 
+    def run_events(self, block=False, events=None):
+        """Every event of the track set at the present level, scored (``mb_events.score``); the endurance is the whole
+        distance (``mb_endurance``) unless the level is quick. One event that fails does not lose the others."""
+        if self._thread is not None and self._thread.is_alive():
+            self._say("already running - press Stop first", bad=True)
+            return
+        try:
+            self.apply_setup()
+        except Exception as e:
+            self._say(f"setup: {e}", bad=True)
+            return
+        base, lvl = self.current_settings(), self.w_level.value
+        events = [e for e in (events or ME.EVENTS) if self._has_event(e)]
+        self._stop = False
+        self.prog.max, self.prog.value = base.max_iter, 0
+        self._t_start = time.time()
+
+        def job():
+            laps, failed = {}, []
+            try:
+                self._busy(True)
+                for e in events:
+                    st = level_settings(base, lvl, e)
+                    say = lambda t, e=e: self._say(f"{e}: {t}")
+                    try:
+                        if e == "endurance" and st.model != "axle":
+                            from . import mb_endurance
+                            full = mb_endurance.run(self.study, st, stage=say)
+                            laps[e] = full.flying
+                            laps[e].endurance = full
+                        else:
+                            laps[e] = self.study.run(e, st, progress=self._progress, stage=say)
+                    except MB.StopRequested:
+                        failed.append(f"{e}: stopped")
+                        break
+                    except Exception as err:  # noqa: BLE001
+                        failed.append(f"{e}: failed ({type(err).__name__}: {err})")
+                res = ME.score(self.study.configs()[0].events, laps)
+                res.notes = failed + res.notes
+                self.events_result = res
+                notes = "".join(f"<li>{n}</li>" for n in res.notes)
+                self.events_html.value = ("<b>All events</b> (" + lvl + ")" + _html_table(res.table().reset_index(), "{:.3f}") +
+                                          (f"<ul style='margin:4px 0;color:#666'>{notes}</ul>" if notes else ""))
+                if laps:
+                    self.result = list(laps.values())[-1]
+                    self._show_result(self.result)
+                self._say(f"{len(laps)} of {len(events)} events done in {time.time() - self._t_start:.0f} s", bad=bool(failed))
+            except Exception as e:
+                self._say(f"{type(e).__name__}: {e}", bad=True)
+            finally:
+                self._busy(False)
+                self._thread = None
+
+        if block:
+            self._thread = threading.current_thread()
+            job()
+        else:
+            self._thread = threading.Thread(target=job, daemon=True)
+            self._thread.start()
+        return self.events_result
+
     # ------------------------------------------------------------------ results
     def _show_result(self, r):
         col = GRADE_COLOR.get(r.grade, "#666")
@@ -432,7 +562,7 @@ class MBPanel:
                         for lv, t in r.checks)
         self.checks_html.value = f"<b>{r.event}: {r.time:.3f} s</b> ({r.settings.model} model)<ul style='margin:4px 0;padding-left:4px'>{items}</ul>"
         s = r.summary()
-        self.summary_html.value = _html_table(s.to_frame("this run").T)
+        self.summary_html.value = _html_table(s.dropna().to_frame("this run").T)   # only what this run has
         L = float(r.df["s"].iloc[-1])
         self._loading_s = True
         self.w_s.max = L
@@ -456,9 +586,7 @@ class MBPanel:
               "robustness": lambda: PM.robustness(r, sm)}[key]
         out = self.plot_out[key]
         try:
-            fig = fn()
-            out.outputs = ()
-            out.append_display_data(fig)
+            out.outputs = (_figure_output(fn()),)
         except Exception as e:
             out.outputs = ()
             out.append_stdout(f"{type(e).__name__}: {e}\n")
@@ -504,7 +632,7 @@ class MBPanel:
                 df.index.name = lab
                 self.sweep_df = df
                 self.sweep_out.outputs = ()
-                self.sweep_out.append_display_data(PM.sweep_plot(df, lab))
+                self.sweep_out.outputs += (_figure_output(PM.sweep_plot(df, lab)),)
                 cols = ["grade", "lap time [s]", "quasi-steady [s]", "replay [s]", "optimal", "IPOPT iterations", "wall time [s]"]
                 from IPython.display import HTML
                 self.sweep_out.append_display_data(HTML(STYLE + _html_table(df[cols])))
@@ -538,7 +666,7 @@ class MBPanel:
         self.cmp_out.append_display_data(HTML(STYLE + _html_table(tab.set_index("event", append=True))))
         base = runs[-1]
         others = {f"{i}: {r.name}": r for i, r in zip(idx[:-1], runs[:-1]) if r.event == base.event}
-        self.cmp_out.append_display_data(PM.speed(base, others))
+        self.cmp_out.outputs += (_figure_output(PM.speed(base, others)),)
 
     def _rename_last(self):
         if not self.study.history:

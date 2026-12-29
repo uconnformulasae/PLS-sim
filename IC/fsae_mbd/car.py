@@ -39,7 +39,7 @@ import math
 
 import numpy as np
 
-from fsae_vd.tire_dynamic import V_CAMBER
+from fsae_vd.tire_dynamic import V_CAMBER, V_CARCASS, W_SLIDE
 
 from .forces import AntiRollBar, BumpStop, Damper, Spring
 from .kane import KaneSystem, Part
@@ -276,7 +276,11 @@ class MultibodyCar:
             sx = min(max(Ck / kx, cm.relax_min), 1.0)
             sy = min(max(Ca / ky, cm.relax_min), 1.5)
             avx = max(_sabs(vxw, cm.sm.speed), 1.5)
-            kap = min(max(cux[i] / sx, -1.0), 3.0)
+            dux[i] = Om[i] * Re - vxw - avx / sx * cux[i]
+            low = max(1 - (vxw / V_CARCASS) ** 2, 0.0) ** 2                         # near standstill: slide back, carcass damping
+            if cm.slip_max > 0:
+                dux[i] -= low * W_SLIDE * (cux[i] - sx * min(max(cux[i] / sx, -cm.slip_max), cm.slip_max))
+            kap = min(max(cux[i] / sx + low * cm.cx * dux[i] / Ck, -1.0), 3.0)
             alp = math.atan(cuy[i] / sy)
             lean = c.side * (cm.cam0[0 if c.front else 1] + km.camber(t)) - math.degrees(phi)
             if Fz > 1.0 and self.friction > 0:
@@ -290,7 +294,6 @@ class MultibodyCar:
             wdir = math.tanh(Om[i] / cm.sm.wheel_speed)
             sysk.Q[10 + i] += Tdrv[i] - (Tb[i] + cm.crr * Fz * Rl) * wdir
             sysk.Q[6 + i] += Tdrv[i] * c.beta
-            dux[i] = Om[i] * Re - vxw - avx / sx * cux[i]
             duy[i] = -vyw - avx / sy * cuy[i]
             if want_channels:
                 for key, val in (("Fz", Fz), ("Fx", fx), ("Fy", fy), ("travel", t), ("camber", lean),

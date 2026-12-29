@@ -44,6 +44,7 @@ import fsae_vd as vd, fsae_pt as fp
 from fsae_vd import aero_cfd as AC, aero_study as AS
 pd.set_option("display.width", 220, "display.max_columns", 40, "display.precision", 4)
 
+# ============================ SETTINGS: everything meant to be changed is in this cell ====================
 RESOLUTION = "medium"     # CFD grid: quick (60 mm) / coarse (45 mm) / medium (32 mm) / fine (24 mm)
 FIT_SPEED = 20.1          # m/s: 45 mph, the coast-down calibration speed
 RUN_CFD = False           # True: run missing CFD states here (~25-35 min each at quick);
@@ -122,7 +123,10 @@ for s in states:
 results = AC.run_states(states, resolution=RESOLUTION, only_cached=not RUN_CFD, cache=CACHE,
                        car_lengths=CAR_LENGTHS, average_from=AVERAGE_FROM)
 missing = [s.name for s in states if s.name not in results]
-assert not [m for m in missing if S[m].role == "fit"], f"fit states missing {missing}: set RUN_CFD = True or run tools/cfd_lapsim.py"
+if [m for m in missing if S[m].role == "fit"]:
+    raise SystemExit(f"MISSING DATA: the CFD runs of the fit states are not in the cache {CACHE} (missing: {missing}). "
+                     "Set RUN_CFD = True in the first code cell (about 30 min per state at RESOLUTION = 'quick'), "
+                     "or fill the cache in the background: python tools/cfd_lapsim.py --stage cfd")
 """)
 code(r"""
 rows = []

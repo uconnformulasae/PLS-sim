@@ -253,3 +253,37 @@ def test_derivatives_finite_with_powertrain(ic_veh):
         x = M.static_state(max(v, 0.5))
         x[27:31] *= om_scale
         assert np.all(np.isfinite(np.asarray(J(x, [0.0, T, 0.0], [0.0, 0.0]))))
+
+
+def test_ic_fuel_at_closed_throttle_follows_the_logs(ic_veh, ic_pt):
+    """The ECU keeps fueling at closed throttle and cuts above about 10 000 rpm (2026 logs). The optimizer's fuel model
+    has the same flow in the gear it is in, away from the shifts."""
+    e = ic_veh.engine
+    rate = e.overrun_fuel(np.array([7500.0, 8500.0, 11500.0])) / e.fuel.rho * 1e6
+    assert rate[0] == pytest.approx(1.56) and rate[1] > rate[0] and rate[2] < 0.5
+    assert np.allclose(e.operating_point(np.array([8500.0]), -5.0)["m_fuel"], e.overrun_fuel(8500.0))
+    want = e.overrun_fuel(ic_pt.store["rpm"])
+    got = ic_pt.P_source(ic_pt.omega, np.full(ic_pt.omega.size, -50.0)) / ic_pt.store["lhv"]
+    assert np.mean(np.abs(got - want)) < 0.05 * np.max(want)
+
+
+def test_ic_overrun_fuel_cut_without_a_table():
+    import fsae_pt as fp
+    p = fp.load_pt_config(PT)
+    p.engine.overrun_fuel_rpm, p.engine.overrun_fuel_rate = [], []
+    veh = fp.PTVehicle(vd.load_config(CFG), p)
+    assert veh.engine.overrun_fuel(8000.0) == 0.0 and veh.engine.overrun_fuel(3500.0) > 0.0
+    pt = PowertrainSym.from_vehicle(veh)
+    fast = pt.store["rpm"] > 6000                                    # near idle the engine still gets its idle flow
+    fuel = pt.P_source(pt.omega, np.full(pt.omega.size, -50.0)) / pt.store["lhv"]
+    assert np.all(np.abs(fuel[fast]) < 0.1 * veh.engine.idle_fuel())
+
+
+def test_ic_fuel_changes_do_not_touch_the_torque(ic_veh):
+    import fsae_pt as fp
+    p = fp.load_pt_config(PT)
+    p.engine.fuel_scale, p.engine.lambda_part = 0.8 * p.engine.fuel_scale, 1.0     # less fuel, whatever the stored scale is
+    rpm = np.linspace(5000, 13000, 9)
+    e = fp.PTVehicle(vd.load_config(CFG), p).engine
+    assert np.allclose(e.torque_wot(rpm), ic_veh.engine.torque_wot(rpm))
+    assert np.all(ic_veh.engine.operating_point(rpm, 25.0)["m_fuel"] > 1.15 * e.operating_point(rpm, 25.0)["m_fuel"])

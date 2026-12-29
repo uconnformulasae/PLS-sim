@@ -40,7 +40,8 @@ fsae_mbd/            full-car multibody core (roadmap B4-B6): 6-DOF sprung body,
     validate_mb.py         time-domain replay, numpy transient check, logged accel / autocross helpers
     predictive_driver.py   model-predictive replay driver (20 m look-ahead on the car's own model): the drivability check
     mb_study.py            runs with setup changes, caching, robustness checks and grades, sweeps
-    mb_events.py           the four events on the multibody car with grades and FSAE points (IC and EV)
+    mb_events.py           the four events on the multibody car with grades and FSAE points (IC and EV); the three
+                           levels of detail (quick / standard / predictive)
     mb_panel.py            the multibody panel (ipywidgets + plotly)
     plots_mb.py            interactive figures of a multibody lap
 configs/ct17_baseline.yaml    the car (edit this)
@@ -48,8 +49,11 @@ notebooks/vehicle_dynamics.ipynb
 notebooks/compare/00_all_subsystems ... 14_events_tracks_scoring   change any subsystem in several distinct ways at
                               once: one panel column per variant, ranked against the car as built (fsae_compare/;
                               tools/make_compare_notebooks.py writes them; notebooks/compare/README.md explains)
-notebooks/multibody/0_multibody_panel.ipynb      multibody lap simulation: boxes, sliders, buttons, interactive figures
-notebooks/multibody/1_multibody_scripted.ipynb   the same in code (tools/make_multibody_notebooks.py writes both)
+notebooks/README.md                              which notebook for what, and how every notebook is laid out
+notebooks/multibody/0_multibody_panel.ipynb      multibody lap simulation: event + level (quick / standard / predictive) + Run,
+                              all events with points; setup, checks, sweeps and comparisons folded under "All settings"
+notebooks/multibody/1_multibody_scripted.ipynb   the same in code, plus points, the endurance with heat and fuel, setup slopes,
+                              the figure-eight skidpad, a logged run replayed (tools/make_multibody_notebooks.py writes both)
 tools/validate_multibody.py   multibody vs quasi-steady vs the 2026 Michigan logs
 tests/                        unit tests (real data only; no synthetic data in the project)
 data/{hardpoints,dyno,frame,tracks,ttc,logs,cad}   in git: hardpoints, dyno, frame tubes, tracks, fitted .tir; local only: raw TTC, logs, CAD
@@ -436,6 +440,8 @@ The skidpad is the steady grip limit on the driven circle (8.77 m), not a free l
 Endurance (`mb_endurance`) solves one flying lap and marches the 22 km around it. The lap's own multipliers say what each
 N m of drive torque is worth in seconds (`ocp.torque_price`), so every lap gets the time of its own coolant temperature and
 fuel mass (IC) or charge, cell and motor temperature (EV), plus the time lost by the two starts from rest. Tire wear is not in it.
+28 Dec 2026: IC 1225.4 s, 5.14 L, coolant up to 114.7 °C; EV 1219.1 s, 6.31 kWh (placeholder motor values). The fuel and
+cooling values are fitted to logs that include the 2026 endurance, so matching them is not a prediction.
 
 `mb_sensitivity` uses the same multipliers for setup sweeps: the slope of the lap time with any setup value, dampers and
 inertias included, for two rebuilds of the problem instead of two solves. Slopes are first order; solve again

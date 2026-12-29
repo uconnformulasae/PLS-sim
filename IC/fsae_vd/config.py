@@ -310,6 +310,8 @@ class TireDynamics:
     slip_stiffness_per_load: float = F(30.0, "longitudinal slip stiffness C_kappa/Fz (simple tire model)", "ASSUMED", "-")
     carcass_kx: float = F(175e3, "longitudinal carcass stiffness at nominal pressure (sets relaxation length)", "ASSUMED", "N/m")
     carcass_ky: float = F(70e3, "lateral carcass stiffness at nominal pressure (sets relaxation length)", "ASSUMED", "N/m")
+    carcass_cx: float = F(0.0, "longitudinal carcass damping at standstill, faded to none at V_CARCASS (5 m/s), where rolling damps the carcass (multibody and corner models)", "ASSUMED", "N*s/m")
+    carcass_slip_max: float = F(0.0, "slip ratio at which a sliding tire stops stretching its carcass near standstill (faded as carcass_cx; 0 = no limit)", "ASSUMED", "-")
     carcass_pressure_exponent: float = F(0.5, "carcass stiffness ~ (p/p_nom)^n", "ASSUMED", "-")
     relaxation_min: float = F(0.04, "lower bound on relaxation length (also keeps the 2 ms multibody step stable)", "", "m")
     sliding_friction_ratio: float = F(0.80, "locked-wheel / peak friction (simple tire model)", "ASSUMED", "-")
@@ -441,7 +443,8 @@ class CarConfig:
         return obj
 
     def set(self, path: str, value):
-        """Set a value by dotted path, e.g. cfg.set('rear.spring_rate', '275 lbf/in')."""
+        """Set a value by dotted path, e.g. cfg.set('rear.spring_rate', '275 lbf/in').
+        A new ambient pressure or temperature also sets the air density (aero.rho) that follows from it."""
         *parents, leaf = path.split(".")
         obj = self
         for part in parents:
@@ -449,6 +452,10 @@ class CarConfig:
         if not hasattr(obj, leaf):
             raise AttributeError(f"no config field '{path}'")
         setattr(obj, leaf, _convert(leaf, value))
+        a = self.aero
+        if obj is a and leaf.startswith("ambient_") and None not in (a.ambient_pressure, a.ambient_temperature_C):
+            a.rho = None
+            a.rho = a.density()
         return self
 
     def copy(self) -> "CarConfig":

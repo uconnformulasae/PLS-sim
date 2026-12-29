@@ -69,7 +69,11 @@ class Engine:
     crank_inertia: float = F(0.010, "", "ASSUMED", "kg m^2")
     derate_start_temp: float = F(105.0, "", "ASSUMED", "degC")
     derate_per_degC: float = F(0.008, "", "ASSUMED", "1/K")
-    overrun_fuel_cut: bool = F(True, "", "ASSUMED", "")
+    overrun_fuel_cut: bool = F(True, "no fuel at closed throttle (only without the overrun_fuel_rate table)", "ASSUMED", "")
+    overrun_fuel_rpm: list = FL(list, "rpm points of the closed-throttle fuel flow (empty: overrun_fuel_cut decides)", "LOG", "rpm")
+    overrun_fuel_rate: list = FL(list, "fuel flow at closed throttle at overrun_fuel_rpm, held flat beyond its ends", "LOG", "mL/s")
+    fuel_zero_torque: Optional[float] = F(None, "fuel flow at zero crank torque / full-throttle flow at the same rpm; the flow is "
+                                          "linear in torque between (None: from friction, pumping and eta_indicated)", "LOG", "-")
     fuel_scale: float = F(1.0, "injected fuel / modeled fuel (fitted from the ECU fuel-flow channel)", "fit", "-")
     intake_runner_length: float = F(0.1044, "", "PT19", "m")
     exhaust_primary_length: float = F(0.38, "", "ASSUMED", "m")
@@ -94,6 +98,7 @@ class Fuel:
     start_fill: float = F(5.2e-3, "", "PT41", "m^3")
     endurance_fuel_normal: Optional[float] = F(None, "binder endurance fuel, normal tune", "PT64", "m^3")
     endurance_fuel_endurance_tune: Optional[float] = F(None, "binder endurance fuel, endurance tune", "PT64", "m^3")
+    endurance_tune_used: bool = F(True, "the endurance is run on the endurance tune (else on the normal map)", "", "")
     endurance_tune_fuel_scale: float = F(0.930, "", "PT64", "-")
     endurance_tune_torque_scale: float = F(0.973, "brake torque of the endurance tune / normal tune", "PT64", "-")
     injectors: str = F("", "", "PT41", "")
@@ -121,6 +126,17 @@ class Gearbox:
     lowest_running_gear: int = F(1, "lowest gear used after the launch (drivers often hold 2nd in hairpins)", "", "")
     gear_channel_offset: int = F(2, "logged gear - real gear", "LOG", "")
     shifter: str = F("electro-pneumatic paddle", "", "LOG", "")
+
+
+@dc.dataclass
+class Driver:
+    """How the drivers use the engine over an endurance (heat and fuel only, ``fsae_vd.mb_endurance.ICStore``)."""
+    upshift_rpm: list = FL(list, "engine speed of the 1-2, 2-3, ... upshift (empty: always the best gear)", "LOG", "rpm")
+    downshift_rpm: list = FL(list, "engine speed of the 2-1, 3-2, ... downshift", "LOG", "rpm")
+    trail_throttle: float = F(0.0, "share of the time without drive that the throttle is still open", "LOG", "-")
+    trail_fuel: Optional[float] = F(None, "fuel flow then / full-throttle flow at the same rpm (None: engine.fuel_zero_torque)", "LOG", "-")
+    light_load_fuel: Optional[float] = F(None, "fuel flow at the lightest drive / full-throttle flow at the same rpm, as driven on track; "
+                                         "from there linear in torque (None: engine.fuel_zero_torque)", "LOG", "-")
 
 
 @dc.dataclass
@@ -239,6 +255,7 @@ class PTConfig:
     fuel: Fuel = dc.field(default_factory=Fuel)
     clutch: Clutch = dc.field(default_factory=Clutch)
     gearbox: Gearbox = dc.field(default_factory=Gearbox)
+    driver: Driver = dc.field(default_factory=Driver)
     final_drive: FinalDrive = dc.field(default_factory=FinalDrive)
     differential: Differential = dc.field(default_factory=Differential)
     halfshaft: Halfshaft = dc.field(default_factory=Halfshaft)

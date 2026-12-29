@@ -53,6 +53,7 @@ import pandas as pd
 from scipy.ndimage import gaussian_filter1d
 
 from .chassis_corner_sym import I_OM
+from .driver_guess import pedal_data, pedal_force, pedals
 from .units import G0
 
 GPS_SIGMA = 1.0         # m: smoothing of the GPS line (10 Hz GPS noise)
@@ -189,7 +190,7 @@ def replay(model, run: LoggedRun, mode="pedals", dt=0.01, preview=0.35, k_n=0.08
     kr = float(tpb.torque_per_bar_rear or 0.0) * 1e5
     a_log = np.gradient(log["v"].to_numpy(), log["t"].to_numpy())
     R = model.S.R0
-    step = _stepper(model, dt)
+    step, car = _stepper(model, dt), pedal_data(model)
     x = model.static_state(float(log["v"].iloc[0]), kap(0.0))
     u = np.zeros(model.nu)
     z = model.solve_algebraic(x, u, kap(0.0))
@@ -227,9 +228,8 @@ def replay(model, run: LoggedRun, mode="pedals", dt=0.01, preview=0.35, k_n=0.08
             T_d = T_lo + thr * (T_hi - T_lo)
         else:
             a_cmd = float(np.interp(s, s_log, a_log)) + k_v * (lg("v", s) - float(x[2]))
-            F = veh.m * a_cmd + float(ch["drag"][0])
-            T_d = float(np.clip(F * R, T_lo, T_hi)) if F > 0 else T_lo
-            T_b = max(-F * R, 0.0)
+            F = pedal_force(car, a_cmd, float(ch["drag"][0]), v, float(x[3]), float(x[4]), delta)
+            T_d, T_b = pedals(F * R, T_lo, T_hi)
         sr = np.asarray(ch["slip_ratio"]).ravel()
         b_scale = (max(b_scale - PEDAL_OFF * dt, 0.0) if sr.min() < -KAPPA_LOCK and T_b > 0 else
                    min(b_scale + PEDAL_ON * dt, 1.0))

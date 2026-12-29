@@ -44,7 +44,7 @@ import numpy as np
 
 from fsae_vd.chassis_corner_sym import X_DRIVELINE, CornerChassisModel, _poly, _sabs, _sclip, _smax, _smin
 from fsae_vd.chassis_sym import ROAD_FLAT, aero_from_fit, road_functions, road_gravity
-from fsae_vd.tire_dynamic import V_CAMBER
+from fsae_vd.tire_dynamic import V_CAMBER, V_CARCASS, W_SLIDE
 
 CORNERS = ("fl", "fr", "rl", "rr")
 POS_NAMES = ("n", "xi", "z", "phi", "theta") + tuple(f"tr_{c}" for c in CORNERS)
@@ -351,7 +351,11 @@ class MBChassisModel:
             sx_ = _sclip(Ck / cm.kxy[i][0], cm.relax_min, 1.0, 1e-3)
             sy_ = _sclip(Ca / cm.kxy[i][1], cm.relax_min, 1.5, 1e-3)
             avx = _smax(_sabs(vxw, sm.speed), 1.5, 0.05)
-            kap = _sclip(cux[i] / sx_, -1.0, 3.0, sm.slip)
+            dux = om[i] * Re - vxw - avx / sx_ * cux[i]
+            low = ca.fmax(1 - (vxw / V_CARCASS) ** 2, 0.0) ** 2                  # near standstill: slide back, carcass damping
+            if cm.slip_max > 0:
+                dux = dux - low * W_SLIDE * (cux[i] - sx_ * _sclip(cux[i] / sx_, -cm.slip_max, cm.slip_max, sm.slip))
+            kap = _sclip(cux[i] / sx_ + low * cm.cx * dux / Ck, -1.0, 3.0, sm.slip)
             alp = ca.atan(cuy[i] / sy_)
             cam = cm.cam0[i // 2] + km.camber(t)
             lean = c["side"] * cam - phi * (180.0 / math.pi)
@@ -361,7 +365,7 @@ class MBChassisModel:
             add_point_force(V_cp, fx * xg + fy * yg + Fz[i] * EZ)
             wdir = ca.tanh(om[i] / sm.wheel_speed)
             Q[10 + i] = Q[10 + i] + Td[i] - (Tb[i] + cm.crr * Fz[i] * Rl) * wdir
-            d_ux.append(om[i] * Re - vxw - avx / sx_ * cux[i])
+            d_ux.append(dux)
             d_uy.append(-vyw - avx / sy_ * cuy[i])
             for key, val in (("Fx", fx), ("Fy", fy), ("slip_ratio", kap), ("slip_angle", alp), ("lean", lean),
                              ("util", ca.sqrt((fx / Dx) ** 2 + (fy / Dy) ** 2)), ("vxw", vxw), ("vyw", vyw),

@@ -53,8 +53,90 @@ def _path_stepper(model, dt, tol=1e-6, calc_ic=True):
     return ca.integrator("path_step", "idas", dae, 0.0, dt, {"abstol": tol, "reltol": tol, "calc_ic": calc_ic})
 
 
+LQR_WEIGHTS = {"n": 10.0, "xi": 10.0, "v": 5.0, "r": 5.0, "u": 1.0, "omega": 1.0}
+
+
+LQR_FELT = ("n", "xi", "u", "v", "r", "omega")    # what a driver feels: line, heading, speed, slide, wheel spin
+
+
+def lqr_gains(model, track, res, weights=None, rest=0.01, rho=1.0, ds_sub=0.1, felt=LQR_FELT):
+    """Time-varying LQR gains along an optimal lap: for each mesh interval k, K[k] (nu x nx) such that
+    u = u_opt - K[k] (x - x_opt) holds the car on the optimum. The dynamics dx/ds = f(x, u, z), g(x, u, z) = 0
+    are linearized at each mesh point with the algebraic states eliminated (A = f_x - f_z g_z^-1 g_x, likewise
+    B), discretized exactly over the interval (zero-order hold) in the optimizer's scaled units, and the
+    finite-horizon Riccati recursion runs backward from the finish. ``weights``: state weight per name (or name
+    prefix, e.g. "omega" for all four wheels; default ``LQR_WEIGHTS``), ``rest`` for every other state;
+    ``rho``: input weight (scaled units; a number, or {input name: weight}); ``felt``: the states the
+    feedback uses (names or prefixes; None: all) - the gains on the stiff internal states (suspension, tire
+    relaxation, halfshaft twist) are dropped, as a driver does not react to them; ``ds_sub`` [m]: the recursion's step - the replay applies the gain
+    continuously, so it is designed nearly continuous (each mesh interval's model held over its sub-steps)."""
+    from scipy.linalg import expm
+    from .ocp import _scale, road_at
+    xn, un = list(model.x_names), list(model.u_names)
+    nx, nu, nz = model.nx, model.nu, model.nz
+    sx, su = _scale(xn), _scale(un)
+    w = {**LQR_WEIGHTS, **(weights or {})}
+    q = np.array([w.get(nm, w.get(nm.split("_")[0], rest)) for nm in xn])
+    on_road = hasattr(model, "f_space_road")
+    x, u, z = ca.SX.sym("x", nx), ca.SX.sym("u", nu), ca.SX.sym("z", nz)
+    kap, rd = ca.SX.sym("kappa"), ca.SX.sym("road", 3)
+    out = model.f_space_road(x, u, z, kap, rd) if on_road else model.f_space(x, u, z, kap)
+    f, g = out[0], out[2]
+    lin = ca.Function("lin", [x, u, z, kap, rd], [ca.jacobian(f, x), ca.jacobian(f, u), ca.jacobian(f, z),
+                                                  ca.jacobian(g, x), ca.jacobian(g, u), ca.jacobian(g, z)])
+    S, X, U = res.s_mesh, res.x_mesh, res.u_mesh
+    N = U.shape[1]
+    per = float(S[-1]) if getattr(res, "closed", track.closed) else None
+    Dx, Du = np.diag(sx), np.diag(su)
+    Ad, Bd = [], []
+    for k in range(N):
+        sk = float(S[k])
+        kk = float(np.interp(sk, track.s, track.kappa, period=per))
+        road = road_at(track, np.array([sk]))[:, 0] if on_road else np.array([0.0, 0.0, 1.0])
+        zk = model.solve_algebraic(X[:, k], U[:, k], kk, **({"road": road} if on_road else {}))
+        fx, fu, fz, gx, gu, gz = (np.asarray(m) for m in lin(X[:, k], U[:, k], zk, kk, road))
+        A = fx - fz @ np.linalg.solve(gz, gx)
+        B = fu - fz @ np.linalg.solve(gz, gu)
+        As, Bs = np.linalg.solve(Dx, A @ Dx), np.linalg.solve(Dx, B @ Du)
+        M = np.zeros((nx + nu, nx + nu))
+        M[:nx, :nx], M[:nx, nx:] = As, Bs
+        E = expm(M * min(ds_sub, float(S[k + 1] - sk)))
+        if np.all(np.isfinite(E)) and np.max(np.abs(np.linalg.eigvals(E[:nx, :nx]))) < 1e3:
+            Ad.append(E[:nx, :nx])
+            Bd.append(E[:nx, nx:])
+        else:
+            # a stiff internal mode linearized where it is locally violently unstable (halfshafts: the
+            # Drexler's smoothed lock in the 2026 slalom, growth ~1e38 over 2 m) - nothing a driver controls,
+            # and it would blow the Riccati recursion up: the neighbouring interval's model stands in
+            Ad.append(None)
+            Bd.append(None)
+    good = [k for k in range(N) if Ad[k] is not None]
+    if not good:
+        raise RuntimeError("lqr_gains: no interval with a usable linearization")
+    for k in range(N):
+        if Ad[k] is None:
+            j = min(good, key=lambda g_: abs(g_ - k))
+            Ad[k], Bd[k] = Ad[j], Bd[j]
+    Q = np.diag(q)
+    R = np.diag([rho.get(nm, 1.0) for nm in un]) if isinstance(rho, dict) else rho * np.eye(nu)
+    keep = np.array([felt is None or nm in felt or nm.split("_")[0] in felt for nm in xn], float)
+    P = Q.copy()
+    K = [None] * N
+    for k in range(N - 1, -1, -1):
+        A, B = Ad[k], Bd[k]
+        hk = float(S[k + 1] - S[k])
+        ns = max(1, int(round(hk / min(ds_sub, hk))))
+        for _ in range(ns):                              # costs per sub-step scaled to keep them per metre
+            Ks = np.linalg.solve(R * (hk / ns) + B.T @ P @ B, B.T @ P @ A)
+            P = Q * (hk / ns) + A.T @ P @ (A - B @ Ks)
+            P = 0.5 * (P + P.T)
+        K[k] = (Du @ Ks @ np.linalg.inv(Dx)) * keep      # physical units: du = -K dx
+    return K
+
+
 def replay(model, track, res, dt=0.01, feedback=True, k_n=0.2, k_xi=1.0, k_v=None, t_max=None, k_slip=3000.0,
-           start_speed=None, driver="predictive", steer_max_deg=25.0, dt_ctrl=0.05, predictive=None):
+           start_speed=None, k_r=0.0, driver="predictive", lqr=None, steer_max_deg=25.0, dt_ctrl=0.05,
+           predictive=None):
     """Forward time simulation of ``res`` (an OCPResult of ``model`` on ``track``): the drivability check.
 
     ``driver="predictive"`` (the standard): ``predictive_driver.PredictiveDriver`` re-plans a 20 m look-ahead
@@ -72,6 +154,12 @@ def replay(model, track, res, dt=0.01, feedback=True, k_n=0.2, k_xi=1.0, k_v=Non
     The optimum sits on the tire's force peak, where the wheel's spin mode is neutral, so without
     it any small error tips the wheel over the peak and it spins or locks.
 
+    ``driver="lqr"``: instead, every input gets the time-varying LQR feedback along the optimal lap
+    (``lqr_gains``; ``lqr``: its keyword arguments): u = u_opt(s) - K(s) (x - x_opt(s)) on the full state,
+    the way a driver holds a car at the limit by the slide, not only by the line. The simple driver's
+    single-channel corrections cannot hold a lap that runs the rear tires on their peak through a fast
+    weave (2026 autocross, mbd: the rear slip angle overshoots the peak and the car spins at ~300 m).
+
     ``start_speed`` [m/s]: begin at the first mesh point at or above this speed (credited with the
     optimal time to reach it). Default: 5 m/s on an open track for the lumped-axle model, whose
     fixed-relaxation slip states are too stiff to integrate from a 1 m/s launch; 0 otherwise."""
@@ -83,6 +171,8 @@ def replay(model, track, res, dt=0.01, feedback=True, k_n=0.2, k_xi=1.0, k_v=Non
     k_v = k_v if k_v is not None else (150.0 if torque else 600.0)
     xn = list(model.x_names)
     i_n, i_xi, i_u = xn.index("n"), xn.index("xi"), xn.index("u")
+    i_r = xn.index("r") if "r" in xn else None
+    K = lqr_gains(model, track, res, **(lqr or {})) if driver in ("lqr", "lqr_steer") else None
     mpc = None
     if driver == "predictive":
         from .predictive_driver import PredictiveDriver
@@ -131,8 +221,24 @@ def replay(model, track, res, dt=0.01, feedback=True, k_n=0.2, k_xi=1.0, k_v=Non
                 outs = model.outputs(x, u, z, 0.0)
                 u[i_dr] = float(np.clip(u[i_dr], float(outs[oname.index("T_drive_min")]),
                                         float(outs[oname.index("T_drive_max")])))
-        elif feedback:
-            u[i_d] += -k_n * (x[i_n] - n_ref) - k_xi * (x[i_xi] - xi_ref)
+        elif K is not None and driver == "lqr_steer":     # LQR on the steering, the simple driver's pedals
+            x_ref = np.array([np.interp(s, S, X[j]) for j in range(X.shape[0])])
+            u[i_d] -= float(K[k][i_d] @ (x - x_ref))
+            u[i_d] = float(np.clip(u[i_d], -np.radians(steer_max_deg), np.radians(steer_max_deg)))
+        if K is not None and driver == "lqr":
+            x_ref = np.array([np.interp(s, S, X[j]) for j in range(X.shape[0])])
+            u -= K[k] @ (x - x_ref)
+            u[i_br] = max(u[i_br], 0.0)
+            u[i_d] = float(np.clip(u[i_d], -np.radians(steer_max_deg), np.radians(steer_max_deg)))
+            if "T_drive_max" in oname:
+                outs = model.outputs(x, u, z, 0.0)
+                u[i_dr] = float(np.clip(u[i_dr], float(outs[oname.index("T_drive_min")]),
+                                        float(outs[oname.index("T_drive_max")])))
+        elif feedback and mpc is None:
+            if K is None:
+                u[i_d] += -k_n * (x[i_n] - n_ref) - k_xi * (x[i_xi] - xi_ref)
+                if k_r and i_r is not None:
+                    u[i_d] -= k_r * (x[i_r] - float(np.interp(s, S, X[i_r])))
             dv = u_ref - x[i_u]
             if dv > 0:
                 u[i_dr] += k_v * dv
@@ -218,10 +324,14 @@ def lap_from_ocp(veh, track, res):
     """The OCP speed profile as a quasi-steady ``LapResult`` (speed, ax, ay, t, and the quasi-static
     vehicle state along it), e.g. as the speed reference of ``multibody.Chassis``."""
     from .lapsim import LapResult
-    S, X = res.s_mesh, res.x_mesh
-    xn = list(res.df.columns)
-    u = X[2]
-    v = np.hypot(X[2], X[3])
+    # speed by channel name: the state order differs between the models (the multibody car's third and
+    # fourth states are heave and roll, not the two speeds)
+    df = getattr(res, "df", None)
+    if df is not None and {"s", "u", "v"} <= set(df.columns):
+        S, v = df["s"].to_numpy(float), np.hypot(df["u"].to_numpy(float), df["v"].to_numpy(float))
+    else:
+        S, X = res.s_mesh, res.x_mesh
+        v = np.hypot(X[2], X[3])
     s = np.asarray(track.s, float)
     v_s = np.interp(s, S, v)
     ax = np.r_[np.diff(v_s ** 2) / (2 * np.diff(s)), 0.0]

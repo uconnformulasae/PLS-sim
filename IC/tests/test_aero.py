@@ -39,6 +39,8 @@ def test_calibrated_to_coastdown_and_balance(cfg, veh):
         assert float(r["balance"][0]) > cfg.aero.calib_front_axle_share
     # density from the Michigan ambient
     assert cfg.aero.rho == pytest.approx(95.9e3 / (287.058 * 298.15), rel=1e-6)
+    hot = cfg.copy().set("aero.ambient_temperature_C", 35.0)                     # and it follows a later change
+    assert hot.aero.rho == pytest.approx(95.9e3 / (287.058 * 308.15), rel=1e-6)
 
 
 def test_drag_moment_unloads_front(veh):

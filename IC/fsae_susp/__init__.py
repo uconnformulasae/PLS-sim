@@ -17,11 +17,11 @@ Notebooks: notebooks/suspension/ (written by tools/make_suspension_notebooks.py)
 from .design import (SuspensionDesign, AxleDesign, MATERIALS, POINTS, LINKS, MEMBERS, add_material, list_designs,
                      write_optimumk, DESIGNS)
 from .loads import Influence, link_forces, load_case, member_check, peak_link_loads, lap_link_loads, wheel_forces
-from .study import Car, Result, baseline_car, run, compare, compare_kinematics, sweep, check, frame_check, metrics, kinematics_table, tidy
+from .study import Car, Result, baseline_car, stored_car, run, compare, compare_kinematics, sweep, check, frame_check, metrics, kinematics_table, tidy
 from .panel import Panel
 from . import plots
 
 __all__ = ["SuspensionDesign", "AxleDesign", "MATERIALS", "POINTS", "LINKS", "MEMBERS", "add_material", "list_designs",
            "write_optimumk", "DESIGNS", "Influence", "link_forces", "load_case", "member_check", "peak_link_loads",
-           "lap_link_loads", "wheel_forces", "Car", "Result", "baseline_car", "run", "compare", "compare_kinematics",
+           "lap_link_loads", "wheel_forces", "Car", "Result", "baseline_car", "stored_car", "run", "compare", "compare_kinematics",
            "sweep", "check", "frame_check", "metrics", "kinematics_table", "tidy", "Panel", "plots"]

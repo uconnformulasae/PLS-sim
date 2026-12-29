@@ -23,5 +23,5 @@ notes:                                      # file stem -> description (track ta
   autocross_2026: 2026 Michigan autocross, as set out (logged GPS line + cone corridor, tools/track_from_logs.py)
   autocross_2024: 2024 autocross (comparison layout)
   endurance_2026_backstretch: 2026 endurance lap, back-stretch layout (alternative)
-  endurance_2026_full_site: 2026 endurance, full-site layout (used for endurance; 4.5 m rules corridor)
+  endurance_2026_full_site: 2026 endurance, full-site layout, from the organizers' map (tools/course_from_map.py; 4.5 m rules corridor)
   brake_test_runup_2026: brake test run-up straight

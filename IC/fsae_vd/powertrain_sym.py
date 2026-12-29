@@ -168,7 +168,8 @@ class PowertrainSym:
         s = self.store
         a, b, c = s["fa"](w), s["fb"](w), s["fc"](w)
         on = _sigmoid(T - 1.0, 2.0)
-        m = on * (a + b * T + c * T * T) + (1 - on) * s["m_overrun"]
+        over = s["m_overrun"](w) if callable(s["m_overrun"]) else s["m_overrun"]
+        m = on * (a + b * T + c * T * T) + (1 - on) * over
         return m * s["lhv"]
 
     # -------------------------------------------------------------- EV accumulator
@@ -249,9 +250,13 @@ class PowertrainSym:
         ok = T_max > 1.0
         knots = np.linspace(w[ok].min(), w[ok].max(), 30)[1:-1]
         fa, fb, fc = (SmoothPWL(w[ok], coefs[ok, j], knots) for j in range(3))
-        cut = bool(eng.e.overrun_fuel_cut)
+        over = np.asarray(eng.overrun_fuel(rpm), float)                  # closed throttle, in the best gear
+        if np.ptp(over) > 0:
+            m_over = SmoothPWL.through(w, over, _knots(w, over), width=0.5)
+        else:
+            m_over = float(over[0])
         store = {"fa": fa, "fb": fb, "fc": fc, "lhv": float(eng.fuel.lhv),
-                 "m_overrun": 0.0 if cut else float(eng.idle_fuel()), "gear": gear, "rpm": rpm,
+                 "m_overrun": m_over, "gear": gear, "rpm": rpm,
                  "fuel_fit_rows": coefs}
         notes = ["powertrain: IC best-gear envelope (continuous gear, no shift time)",
                  "powertrain: fuel flow fitted per speed as a quadratic in axle torque"]

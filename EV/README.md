@@ -19,7 +19,8 @@ EV/
   fsae_ev/                    EV powertrain + lap simulation (Python package)
   tools/ev_lapsim.py          run everything from the command line
   tools/make_ev_notebook.py   builds notebooks/ev_lapsim.ipynb
-  notebooks/ev_lapsim.ipynb   the same run, step by step with every figure
+  notebooks/ev_lapsim.ipynb   the same run, step by step with every figure: pick the car and the layout in its
+                              settings cell; ends with the layouts side by side and the events on the multibody model
   tests/                      physics-consistency checks
   data/                       motor curves, logs (empty)
   results/lapsim/<date_time>/ one folder per run (not in git)

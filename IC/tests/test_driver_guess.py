@@ -1,4 +1,6 @@
 """Optimizer starting lap driven by the chassis model itself (fsae_vd.driver_guess): no quasi-steady input."""
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -82,6 +84,26 @@ def test_driven_lap_is_a_usable_guess(model):
     assert 5.0 < g.info["lap_time"] < 40.0
 
 
+def test_pedals_give_the_torque_asked_for():
+    """The engine's braking counts: engine and brakes together make the torque, and the brakes only what the engine cannot."""
+    for T in (300.0, 50.0, 0.0, -40.0, -100.0, -900.0):
+        drive, brake = DG.pedals(T, -100.0, 250.0)
+        assert drive - brake == pytest.approx(min(T, 250.0))
+        assert brake == 0.0 or drive == -100.0
+
+
+def test_driver_holds_the_plan(model, limits):
+    """Through a slalom and its braking and drive zones the car stays at the planned speed (it used to run up to 1 m/s
+    under it). At 60 % of the limits, about the logged drivers' pace; near the limit the pedals ease off for wheel slip."""
+    tr = slalom()
+    plan = DG.speed_plan(tr, limits, 0.6, v0=10.0)
+    lap, err = DG.drive_lap(model, tr, plan, v0=10.0)
+    assert err == ""
+    on = lap["s"] > 20.0
+    e = (lap["u"] - np.interp(lap["s"], plan["s"], plan["v"]))[on]
+    assert abs(e.mean()) < 0.1 and np.sqrt(np.mean(e ** 2)) < 0.2, (e.mean(), e.std())
+
+
 def test_plan_profile(model):
     """The model's own speed plan as the trims' profile: at the model's limits, positive, a lap time."""
     tr = slalom()
@@ -89,6 +111,39 @@ def test_plan_profile(model):
     assert p.s.shape == p.v.shape == p.ax.shape
     assert p.v.min() > 0.0 and p.v[0] <= 1.0 + 1e-9
     assert 5.0 < p.time < 40.0
+
+
+def test_speed_plan_with_a_driver_pattern(limits):
+    """Shares for corners, drive and braking: a gentler foot is slower on the straights, not in the corners."""
+    from fsae_vd.track import from_csv
+    tr = from_csv(Path(__file__).resolve().parents[1] / "data" / "tracks" / "ic_tracks2026" / "endurance_2026_full_site.csv")
+    full, soft = DG.speed_plan(tr, limits, 0.9), DG.speed_plan(tr, limits, 0.9, pattern=(1.0, 0.5, 0.6))
+    assert np.allclose(full["v"], DG.speed_plan(tr, limits, 0.9, pattern=(1, 1, 1))["v"])
+    assert np.all(soft["v"] <= full["v"] + 1e-9) and soft["v"].max() < full["v"].max() - 1.0
+    assert soft["v"].min() == pytest.approx(full["v"].min(), rel=0.01)
+
+
+def test_driven_line_opens_only_the_tight_corners():
+    """A closed course with a 5 m hairpin at each end: the line opens the hairpins, stays inside the cones and on the center line
+    elsewhere, and its curvature still turns once round."""
+    a = np.linspace(-np.pi / 2, np.pi / 2, 40)
+    x = np.r_[np.linspace(0, 60, 120, endpoint=False), 60 + 5 * np.cos(a), np.linspace(60, 0, 120, endpoint=False), -5 * np.cos(a)]
+    y = np.r_[np.full(120, -5.0), 5 * np.sin(a), np.full(120, 5.0), -5 * np.sin(a)]
+    tr = from_xy(x, y, 0.5, 0.05, name="hairpins", closed=True).with_width(2.25)
+    ln = DG.driven_line(tr, 7.0)
+    n = 2.25 - ln.w_left
+    assert ln.closed and ln.length == pytest.approx(tr.length, abs=4.0)
+    for apex in (np.argmax(ln.x), np.argmin(ln.x)):                          # wide in, cut in at the apex, wide out (left turns)
+        assert n[apex] > -0.05 and n[apex] - max(np.roll(n, -apex)[14], np.roll(n, -apex)[-14]) > 0.5
+    assert np.abs(tr.kappa).max() > 1 / 6 and np.abs(ln.kappa).max() < 1 / 6.5
+    assert np.abs(n).max() <= 2.25 - 0.7 + 1e-6 and min(ln.w_left.min(), ln.w_right.min()) >= 0.7 - 1e-6
+    straight = np.abs(ln.x - 30.0) < 10.0
+    assert np.abs(n[straight]).max() < 0.1
+    assert np.trapezoid(ln.kappa, ln.s) == pytest.approx(np.trapezoid(tr.kappa, tr.s), abs=0.02)
+    assert np.hypot(np.diff(ln.x), np.diff(ln.y)).sum() == pytest.approx(ln.length, rel=0.01)
+    assert DG.driven_line(tr, 3.0) is tr                      # nothing tighter than that: the course itself
+    with pytest.raises(ValueError):
+        DG.driven_line(slalom())
 
 
 def test_optimizer_from_the_speed_plan(veh):

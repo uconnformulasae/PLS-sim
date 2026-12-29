@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses as dc
+from pathlib import Path
 import io
 
 import numpy as np
@@ -41,6 +42,19 @@ def baseline_car(root, track_set=None, **kw) -> Car:
     with contextlib.redirect_stdout(io.StringIO()):
         cfg, ptc, logs, info = fp.calibrate.build_car(root, verbose=False, **kw)
     return Car(cfg, ptc, info)
+
+
+def stored_car(root, track_set=None, vehicle="ct17_baseline.yaml", powertrain="ct17_powertrain.yaml") -> Car:
+    """The car exactly as its config files store it: no engine refit to the logs on loading. This is the car the
+    website solves (web/bridge/lapsim_web._load), so laps, points and saved laps agree between the two."""
+    import fsae_pt as fp
+    import fsae_vd as vd
+    root = Path(root)
+    cfg = vd.load_config(str(root / "configs" / vehicle))
+    ptc = fp.load_pt_config(str(root / "configs" / powertrain))
+    if track_set is not None:
+        track_set.apply(cfg)
+    return Car(cfg, ptc, {"source": "stored configs", "vehicle": vehicle, "powertrain": powertrain})
 
 
 @dc.dataclass

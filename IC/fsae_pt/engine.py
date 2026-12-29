@@ -193,15 +193,29 @@ class Engine:
             # Tb/der = a*m - Tf - (p_exh - m/k) * c4    -> linear in m
             m = (Tq / np.maximum(der * self.scale(rpm), 1e-3) + self.friction_torque(rpm) + self.e.exhaust_back_pressure * c4) / (a + c4 / k)
             m = np.clip(m, 0.0, w["m_air"])
+        mf = self.e.fuel_scale * m / (self.fuel.afr * lam)
+        if self.e.fuel_zero_torque is not None:                          # logged: linear in torque, the air follows the fuel
+            f0 = float(self.e.fuel_zero_torque)
+            load = np.clip(Tq / np.maximum(w["torque"], 1e-3), 0.0, 1.0)
+            mf = w["m_fuel"] * (f0 + (1 - f0) * load)
+            lam = self.e.lambda_part + (self.e.lambda_wot - self.e.lambda_part) * np.clip((load - 0.85) / 0.15, 0, 1)
+            m = np.minimum(mf * self.fuel.afr * lam / self.e.fuel_scale, w["m_air"])
         pm = m / k
-        overrun = torque <= 0.0
-        cut = overrun & bool(self.e.overrun_fuel_cut) & (rpm > self.e.idle_rpm + 1000)
-        mf = np.where(overrun, np.where(cut, 0.0, self.idle_fuel()), self.e.fuel_scale * m / (self.fuel.afr * lam))
+        mf = np.where(torque <= 0.0, self.overrun_fuel(rpm), mf)
         P = np.maximum(Tq, 0) * omega(rpm)
         return {"rpm": rpm, "torque": Tq, "power": P, "m_air": m, "map": pm,
                 "throttle": np.clip(m / np.maximum(w["m_air"], 1e-9), 0, 1), "m_fuel": mf,
                 "bsfc_g_kwh": np.where(P > 500, mf * 3.6e9 / np.maximum(P, 1.0), np.nan),
                 "fuel_power": mf * self.fuel.lhv, "lambda": lam}
+
+    def overrun_fuel(self, rpm):
+        """Fuel flow [kg/s] at closed throttle with the car driving the engine: the logged flow over rpm when the
+        config has it, else nothing (overrun_fuel_cut, above idle) or the idle flow."""
+        e, rpm = self.e, np.asarray(rpm, float)
+        if e.overrun_fuel_rpm and e.overrun_fuel_rate:
+            return np.interp(rpm, e.overrun_fuel_rpm, e.overrun_fuel_rate) * 1e-6 * self.fuel.rho
+        cut = bool(e.overrun_fuel_cut) & (rpm > e.idle_rpm + 1000)
+        return np.where(cut, 0.0, self.idle_fuel())
 
     def idle_fuel(self):
         return 0.12e-3                       # kg/s, ~0.6 L/h at idle
@@ -214,8 +228,11 @@ class Engine:
         k = self.demand_coef(R.ravel())
         lam = self.e.lambda_part + (self.e.lambda_wot - self.e.lambda_part) * np.clip((Lg.ravel() - 0.85) / 0.15, 0, 1)
         Tb = self.indicated_torque(R.ravel(), m, lam) - self.friction_torque(R.ravel()) - self.pumping_torque(m / k)
-        P = Tb * omega(R.ravel())
         mf = self.e.fuel_scale * m / (self.fuel.afr * lam)
+        if self.e.fuel_zero_torque is not None:                          # as operating_point
+            f0 = float(self.e.fuel_zero_torque)
+            Tb = w["torque"] / self.scale(R.ravel()) * (mf / w["m_fuel"] - f0) / (1 - f0)
+        P = Tb * omega(R.ravel())
         bsfc = np.where(P > 500, mf * 3.6e9 / np.maximum(P, 1), np.nan)
         return R, Lg, Tb.reshape(R.shape), bsfc.reshape(R.shape), (m / k).reshape(R.shape)
 

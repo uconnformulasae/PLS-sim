@@ -17,7 +17,7 @@ name: CT17_R6_powertrain
 
 ambient:
   pressure: 95.9 kPa              # LOG      engine-off MAP (barometric) in the 2026 MIS logs
-  temperature: 25                 # ASSUMED  degC (logged intake air 29-34 degC)
+  temperature: 25.8               # LOG      degC, the ambient the 2026 logs give (fsae_pt.identify.ambient_from_logs). Was 25 (ASSUMED)
   intake_temp_rise: 5             # LOG      degC, ACT above ambient (S8_act1)
 
 engine:
@@ -43,21 +43,33 @@ engine:
   # volumetric efficiency vs rpm (referenced to plenum density). Prior shape for a
   # restricted R6; fsae_pt.identify.fit_engine() replaces it with the logged-data fit.
   ve_rpm: [3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000, 11000, 12000, 13000, 14000]
-  ve:     [0.62, 0.70, 0.78, 0.84, 0.88, 0.92, 0.95, 0.97, 0.98, 0.97, 0.94, 0.90]
-  eta_indicated: 0.4142           # fit      gross indicated efficiency at lambda 0.9: 85 hp spec at 101.3 kPa (was 0.37 ASSUMED);
-                                  #          at the track's 95.9 kPa the engine makes 79.0 hp (motor dyno, PT17: 79.2 hp)
-  lambda_wot: 0.92                # LOG      median WOT lambda (S8_lam1_01 0.90-1.0)
-  lambda_part: 1.00               # LOG      part load
+  ve:     [0.5963, 0.6724, 0.7488, 0.8260, 0.9107, 1.0271, 1.1634, 1.2513, 1.2652, 1.2169, 1.1523, 1.0864]
+                                  # LOG      fit_engine on the 2026 full-throttle log points, stored 2026-12-28 so the notebooks and the website
+                                  #          run one engine. Values above 1 go with the low eta_indicated below: the fit fixes their
+                                  #          product (torque) and the fuel flow, not each alone. Was the prior shape
+                                  #          [0.62, 0.70, 0.78, 0.84, 0.88, 0.92, 0.95, 0.97, 0.98, 0.97, 0.94, 0.90]
+  eta_indicated: 0.3441           # LOG      fit_engine with the ve above (2026 logs), stored 2026-12-28. Was 0.4142, fitted to the 85 hp spec
+                                  #          at 101.3 kPa (fit_spec_power): that engine gave 15 % too much full-throttle torque against the
+                                  #          logs and pulled 16-26 m/s in 1.85 s; this one +6 % and 1.92 s; the logged runs took 1.99-2.12 s
+  lambda_wot: 0.947               # LOG      median full-throttle lambda of the points the engine is fitted to. Was 0.92
+  lambda_part: 0.85               # LOG      part throttle: median 0.84-0.86 in the 2026 autocross, skidpad and endurance (Finn) logs.
+                                  #          Was 1.00. Jack's endurance log has a dead lambda channel (exactly 1.000 throughout)
   # friction mean effective pressure  FMEP = a + b*Sp + c*Sp^2  [kPa], Sp = mean piston speed [m/s]
-  fmep_a: 30                      # ASSUMED  kPa
-  fmep_b: 5.0                     # ASSUMED  kPa/(m/s)
-  fmep_c: 0.30                    # ASSUMED  kPa/(m/s)^2
+  fmep_a: 33.80                   # LOG      kPa; the assumed 30 / 5.0 / 0.30 x 1.127 (fit_engine, 2026 logs)
+  fmep_b: 5.634                   # LOG      kPa/(m/s)
+  fmep_c: 0.3380                  # LOG      kPa/(m/s)^2
   exhaust_back_pressure: 105 kPa  # ASSUMED  for pumping losses
   crank_inertia: 0.010            # ASSUMED  kg m^2 crank + alternator rotor + primary drive gear (at crank)
   derate_start_temp: 105          # ASSUMED  degC coolant temperature where the ECU starts pulling timing
   derate_per_degC: 0.008          # ASSUMED  torque fraction lost per degC above that
-  overrun_fuel_cut: true          # ASSUMED  Syvecs overrun fuel cut active
-  fuel_scale: 1.0                 # fit      logged injector flow / modeled fuel flow (fit_engine)
+  fuel_zero_torque: 0.47          # LOG      fuel at zero torque / full throttle, same rpm. Torque from the car's acceleration in a held gear
+                                  #          (engine speed, brakes off) and logged fuel flow, over manifold pressure, all 2026 logs:
+                                  #          0.45-0.49 (10-90 %), subsets 0.40-0.52. Friction and pumping alone gave 0.2
+  overrun_fuel_cut: true          # ASSUMED  only used without the table below
+  overrun_fuel_rpm:  [6500, 7500, 8500, 9500, 10500, 12000]   # LOG  closed throttle, autocross and endurance logs: the ECU keeps
+  overrun_fuel_rate: [1.41, 1.56, 1.89, 1.70, 0.44, 0.42]     # LOG  mL/s, mean per rpm band. It mostly cuts above 10 000 rpm only
+  fuel_scale: 1.005               # LOG      logged injector flow / modeled fuel flow at full throttle, for the ve and eta stored here
+                                  #          (model / log over the nine 2026 logs: median 1.03, 0.94-1.09). Was 1.18 with the earlier ve and eta
   # simplified wave-tuning what-if: changing a length moves the VE peak in rpm
   intake_runner_length: 4.11 in   # PT19  (CT-17, -2.312 in vs CT-15)
   exhaust_primary_length: 0.38 m  # ASSUMED  titanium equal-length 4-2-1 (PT24-29); length not stated
@@ -79,6 +91,8 @@ fuel:
   start_fill: 5.2 L               # full tank
   endurance_fuel_normal: 5.006 L  # PT64 binder estimate, normal tune (validation)
   endurance_fuel_endurance_tune: 4.654 L   # PT64 endurance tune (validation)
+  endurance_tune_used: false      # LOG      the 2026 endurance ran the normal map: S8_calSelect never changes, and Finn's full-throttle fuel
+                                  #          flow, ignition (40 deg) and lambda (0.91-0.93) are those of the autocross
   endurance_tune_fuel_scale: 0.930  # PT64 4.654/5.006
   endurance_tune_torque_scale: 0.973   # PT64 brake torque of the endurance tune against the normal one
   injectors: Bosch EV6 210 cc/min   # PT41/42
@@ -92,16 +106,28 @@ gearbox:
   gear_ratios: [2.583, 2.000, 1.667, 1.444, 1.286, 1.150]   # R6  31/12 32/16 30/18 26/18 27/21 23/20
   primary_efficiency: 0.985       # ASSUMED  straight-cut primary gear
   mesh_efficiency: 0.980          # ASSUMED  one gear pair per gear (constant mesh)
-  loss_scale: 1.0                 # fit      all stage losses x this, so crank -> hub = hub dyno (PT63)
+  loss_scale: 0.784               # fit      all stage losses x this, so crank -> hub = hub dyno (PT63); calibrate_driveline_to_hub. Was 1.0
   spin_loss_a: 0.4                # ASSUMED  N m at the output shaft, oil churning + bearings
   spin_loss_b: 0.0008             # ASSUMED  N m/(rad/s)
   output_inertia: 0.004           # ASSUMED  kg m^2 output shaft + countershaft sprocket
-  upshift_time: 0.090             # LOG      s torque interruption (gear-up solenoid / ignition cut)
+  upshift_time: 0.100             # LOG      s torque interruption (gear-up solenoid / ignition cut), median of 120 logged upshifts. Was 0.090
   downshift_time: 0.150           # LOG      s (braking zone, no lap-time cost in the QSS model)
   shift_rpm: null                 # null = optimal (crossing of tractive-force curves, capped by rev limit)
   lowest_running_gear: 1          # 2 = never use 1st after the launch (what the 2026 drivers did)
   gear_channel_offset: 2          # LOG      logged S8_gear = real gear + 2 (from ratio steps)
   shifter: electro-pneumatic paddle   # LOG (S8_paddleSwitch, gearUp/DownOut)
+
+driver:                           # how the endurance is driven: heat and fuel only (fsae_vd/mb_endurance.py)
+  upshift_rpm: [11000, 10800, 11440, 11500, 11500]    # LOG  medians of the 2026 endurance stints (96 upshifts; 5-6 assumed)
+  downshift_rpm: [5900, 7370, 7830, 7800, 7800]       # LOG  medians (91 downshifts); 2-1: lower quartile of only 4
+  # The three below: logged fuel flow against the torque the logged motion needs (inertia, drag, rolling, cornering drag), 2026
+  # endurance and autocross of both drivers, 415 s. A log left out of the fit: +3 %, -11 %, -1 %, +1 % of its fuel; with 0.47
+  # everywhere and 0.54 -12 to -20 %
+  trail_throttle: 0.48            # LOG      share of the time without drive that the throttle is still open (0.41-0.55 by log)
+  trail_fuel: 0.70                # LOG      fuel then / full throttle, same rpm (0.66-0.80 by log)
+  light_load_fuel: 0.64           # LOG      fuel at the lightest drive / full throttle, same rpm (0.59-0.67 by log). More than the
+                                  #          engine's steady 0.47 (fuel_zero_torque, held gear); why is not known: a throttle that
+                                  #          is never still, enrichment, more resistance than modeled
 
 final_drive:
   front_sprocket: 11              # PT55  11T Yamaha R6 sprocket
@@ -153,8 +179,9 @@ wheels:
 cooling:
   core_width: 0.30 m              # ASSUMED  radiator core
   core_height: 0.25 m             # ASSUMED
-  ua_ref: 444                     # fit      W/K core UA at the reference air flow: both 2026 endurance stints (identify.fit_thermal_stints);
-                                  #          coolant within 2.9 / 3.7 C rms, 1.7 C on the autocross log it was not fitted to. Was a guess of 900
+  ua_ref: 391                     # fit      W/K core UA at the reference air flow: both 2026 endurance stints (identify.fit_thermal_stints,
+                                  #          GPS dropouts filled from engine speed and gear less 6.4 % slip, thermal mass held). Coolant within 2.5 / 2.4 C rms;
+                                  #          2.1 / 5.3 C on the two autocross logs it was not fitted to. Was 444 (fitted with the dropouts in)
   air_flow_ref: 0.40              # ASSUMED  m^3/s reference air flow for ua_ref
   duct_ratio: 0.30                # ASSUMED  core face velocity / vehicle speed
   fan_flow: 0.18                  # ASSUMED  m^3/s fan flow through the core at standstill
@@ -167,9 +194,9 @@ cooling:
   pump_flow: 50                   # PT67  L/min (40-60 L/min quoted)
   pump_flow_per_krpm: 0.06        # only for pump_type: mechanical
   radiator: Mishimoto MMPS-YXR700-08   # PT66; tested 19-28 kW rejection at 40-60 L/min (PT67)
-  heat_to_coolant: 0.144          # fit      fraction of fuel energy (same fit; only the three together are determined). Was a guess of 0.27
+  heat_to_coolant: 0.158          # fit      fraction of fuel energy (same fit). Was 0.144
   heat_to_oil: 0.06               # ASSUMED
-  thermal_mass_coolant: 60900     # fit      J/K coolant + block/head (same fit). Was a guess of 18000
+  thermal_mass_coolant: 60900     # HELD     J/K coolant + block/head, from the earlier fit: free, it runs off to 137 000. 45 000-80 000 predict the same laps
   thermal_mass_oil: 9000          # PT33  dry sump, 1 gal Mobil 1 10W-40 reservoir + lines
   oil_to_coolant_ua: 400          # ASSUMED  W/K R6 water-to-oil cooler (oil runs ~15 K above coolant)
   start_temp: 75                  # LOG      degC coolant at the start of a run

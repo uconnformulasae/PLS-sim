@@ -62,8 +62,8 @@ class DrivelineModel:
         self.mu_x = mu_x or float(tire.peak_fx(fz, 0.0, veh.p_r) / fz)
         self.Cmf = C
         self.k_s = pt.wheels.slip_stiffness_per_load
-        self.eta = pt.gearbox.primary_efficiency * pt.gearbox.mesh_efficiency * dt.eta_chain() * \
-            pt.differential.efficiency * dt.eta_cv()
+        self.eta = float(np.prod([1 - pt.gearbox.loss_scale * (1 - e) for e in (       # every stage, as Drivetrain.transmit
+            pt.gearbox.primary_efficiency, pt.gearbox.mesh_efficiency, dt.eta_chain(), pt.differential.efficiency, dt.eta_cv())]))
         self.T_cap = pt.clutch.torque_capacity * self.ip         # at the clutch shaft
         self.w_s = 2.0                                           # rad/s smoothing of the Coulomb law
         w = np.arange(500, pt.engine.rev_limit + 600, 100.0)

@@ -13,6 +13,8 @@ md(r"""
 # CT-17IC — spaceframe and the lap
 **The frame alone: its tubes read from the CAD, its mass and stiffness from a beam model, and what both do to the four events.**
 
+""" + NC.usage("3 min", "results/frame/<date_time>/", laps="qss-only") + r"""
+
 Chain: *`A13-17IC Spaceframe.SLDPRT` → tube centerlines, sizes and walls (`fsae_frame/tubes.py`) → checked against the suspension hard points → mass, CG, inertia → beam finite-element model twisted between the axles (`fsae_frame/model.py`) → the frame's torsional stiffness and mass put into the lap simulation (`fsae_frame/lapsim.py`, `fsae_vd`) → which tubes to change.*
 
 | piece | file |
@@ -43,6 +45,7 @@ from fsae_frame import lapsim as FL, plots as FP
 from fsae_frame.tubes import INCH, Tube
 pd.set_option("display.width", 220, "display.max_columns", 40, "display.precision", 3)
 
+# ============================ SETTINGS: everything meant to be changed is in this cell ====================
 FRAME_CAD = ROOT / "data" / "cad" / "A13-17IC Spaceframe.SLDPRT"                    # re-read when present; otherwise the saved tube list is used
 TUBE_LIST = ROOT / "data" / "frame" / "ct17_spaceframe_tubes.csv"
 HARDPOINTS = (ROOT / "data" / "hardpoints" / "CT17_front.csv", ROOT / "data" / "hardpoints" / "CT17_rear.csv")

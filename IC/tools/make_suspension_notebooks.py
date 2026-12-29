@@ -55,7 +55,7 @@ import fsae_susp as SU
 from fsae_susp import plots as SP
 pd.set_option("display.width", 220, "display.max_columns", 40, "display.max_rows", 200, "display.precision", 3)
 
-# ============================ WHICH DESIGN: change these ================================================
+# ============================ SETTINGS: everything meant to be changed is in this block ==================
 START_FROM = ''' + start_default + r'''     # "as built" = the CT17 hard-point files in data/hardpoints, or the name of a saved design
 SAVE_AS = None              # a name, e.g. "front_rc_lower" -> saved to designs/suspension/front_rc_lower/ at the end
 ''' + extra + r'''# ========================================================================================================
@@ -123,6 +123,8 @@ nb.md(r"""
 # Suspension 0 — quick panel
 **Boxes and buttons instead of code: type a value, press *Run lap sim*, read the change against the car as built.**
 
+""" + NC.usage("1 min to open; a lap run takes about 4 s", "results/suspension_panel/<date_time>/", settings="the boxes of the panel (and `START_FROM` in the first code cell)", laps="qss-only") + r"""
+
 Run the two cells. In the panel:
 
 | tab | what is in it |
@@ -165,6 +167,8 @@ nb = NB()
 nb.md(r"""
 # Suspension 1 — geometry: frame pickups, hard points, upright, A-arms
 **Move the points, see what the wheel does, run the lap.**
+
+""" + NC.usage("2 min", "results/suspension_geometry/<date_time>/", settings="the **SETTINGS** block of the first code cell and the *change here* cell", laps="qss-only") + r"""
 
 Chain: *hard points (the CT17 OptimumK exports, or a saved design) → your changes → 3-D linkage solution (camber, toe, roll center, anti-dive / squat, scrub, trail, motion ratio) → the four events → times, points and the vehicle-dynamics numbers, against the car as built.*
 
@@ -267,6 +271,8 @@ nb = NB()
 nb.md(r"""
 # Suspension 2 — pull / push rods, rockers, springs and bars
 **Where the rod and rocker sit, how the rocker is shaped, what spring and bar hang off it — and what that does to the motion ratio, the rates and the lap.**
+
+""" + NC.usage("2 min", "results/suspension_rods_rockers/<date_time>/", settings="the **SETTINGS** block of the first code cell and the *change here* cell", laps="qss-only") + r"""
 
 Chain: *rod end points, rocker pivot, axis and arms, damper mount → rocker rotation and damper length over wheel travel → motion ratio → wheel rate, ride frequency, roll stiffness and its front / rear split → the four events.*
 
@@ -375,6 +381,8 @@ nb = NB()
 nb.md(r"""
 # Suspension 3 — tubes, wall thickness, material, link loads
 **What each link is made of, what it weighs, what force it carries over the lap, and how much margin it has.**
+
+""" + NC.usage("2 min", "results/suspension_members_loads/<date_time>/", settings="the **SETTINGS** block of the first code cell and the *change here* cell", laps="qss-only") + r"""
 
 Chain: *tube size, wall and material of every link, mass change of the wheel assembly → link masses → unsprung mass, car mass, CG → the four events → tire forces at every point of every lap → force in each of the six links (statics) → stress, buckling and stretch of each tube.*
 
@@ -496,6 +504,8 @@ nb = NB()
 nb.md(r"""
 # Suspension 4 — compare designs, sweep one change
 **Saved designs side by side, and one dimension walked across a range to see where the lap time goes.**
+
+""" + NC.usage("3 min", "results/suspension_compare/<date_time>/", settings="the **SETTINGS** block of the first code cell and the sweep cell", laps="qss-only") + r"""
 
 * **Compare** (section 1): every design saved by notebooks 1–3 (or the ones you list) against the car as built.
 * **Sweep** (section 2): one change applied over a list of values, the four events run for each. This is how to find out whether a dimension matters before moving it in CAD.

@@ -17,8 +17,9 @@ model alone, in two steps:
 2. Driven lap: the model is integrated in time (IDAS, the full DAE) along the center line by a driver:
        steering   preview path follower with yaw damping (as ``replay_log``):
                   delta = L kappa(s + v T_p) - k_n n - k_xi xi + k_r (kappa v - r), rate / angle limited
-       pedals     speed tracking of the plan (feed-forward of its acceleration + proportional), eased off
-                  when a wheel locks or a rear wheel spins
+       pedals     speed tracking of the plan: the force its acceleration takes against air, rolling, the front tires'
+                  cornering drag and the wheels' inertia (``pedal_force``) + proportional; engine braking first, the
+                  brakes for the rest (``pedals``); eased off when a wheel locks or a rear wheel spins
    If the model leaves the line (|n| > 1.5 m), spins or the integrator fails, the plan is redone at a lower
    margin. The lap is resampled in distance: states at the mesh points, inputs at interval midpoints,
    so ``LapOCP.solve(guess=...)`` uses it like an earlier result (``interpolate_guess``).
@@ -38,6 +39,7 @@ import casadi as ca
 import numpy as np
 import pandas as pd
 
+from .track import Track
 from .units import G0
 
 N_FAIL = 1.5            # m off the center line -> the driven lap failed (redo at a lower margin)
@@ -45,6 +47,63 @@ BETA_FAIL = 15.0        # deg body slip -> spun
 KAPPA_LOCK = 0.10       # slip ratio past which the driver eases the brake
 KAPPA_SPIN = 0.15       # rear slip ratio past which the driver eases the throttle
 PEDAL_OFF, PEDAL_ON = 10.0, 4.0     # 1/s
+# The CT-17 drivers in the 2026 endurance: shares of the car's corner speed, drive and braking limits (``pattern``), fitted to
+# 1.5 km of the endurance logs with a working gyro, on the curvature the gyro measured. Neither the course nor a lap time was used;
+# driven on ``driven_line`` they lap in 143.2 s, Finn's laps are 142.3 to 144.0 s
+LOGGED_DRIVER = (0.848, 0.564, 0.591)
+# m, the tightest line those drivers took (``driven_line``). The slowest 1 % of the logged laps is 9.3 m/s, 1 % of the gyro's
+# distance is tighter than 8.5 m; 8 to 10 m give the same lap within 1 s
+OPEN_RADIUS = 9.0
+
+
+# =========================================================================== line
+def driven_line(track, open_radius=OPEN_RADIUS, clearance=0.7):
+    """The line the logged endurance drivers take: the center line of a closed course, left only to open corners tighter than
+    ``open_radius`` [m], as far as the cones allow (``clearance``: half the car's width and a margin, from each edge). A Track
+    of its own, with its own length, curvature and edges, at 0.5 m.
+
+    Not a racing line: straightening the whole course to its full width laps 25 s faster than the drivers did, and curves
+    less than their gyro says they did."""
+    if not track.closed or track.x is None:
+        raise ValueError(f"driven_line needs a closed track with x, y ('{track.name}')")
+    L = float(track.s[-1])
+    N = int(round(L))
+    h = L / N
+    s = np.arange(N) * h
+    lo, hi = track.n_limits(s, clearance)
+    kc = np.interp(s, track.s, track.kappa, period=L)
+    if np.abs(kc).max() * open_radius <= 1.0:
+        return track
+    # offset n, heading to the course xi, the line's own curvature K; e = curvature beyond 1 / open_radius
+    n, xi, K, e = (ca.MX.sym(c, N) for c in ("n", "xi", "K", "e"))
+    nxt = lambda v: ca.vertcat(v[1:], v[0])
+    km = 0.5 * (kc + np.roll(kc, -1))
+    g = 1.0 - 0.5 * (n + nxt(n)) * km
+    xm = 0.5 * (xi + nxt(xi))
+    con = ca.vertcat(nxt(n) - n - h * g * ca.tan(xm), nxt(xi) - xi - (0.5 * (K + nxt(K)) * h * g / ca.cos(xm) - km * h), K - e, K + e)
+    # open the corner; stay near the center line; steer smoothly; of two such lines the shorter (cut in at the apex, not round
+    # the outside)
+    cost = 1e3 * ca.sumsqr(e) + 0.02 * ca.sumsqr(n) + 2.0 * ca.sumsqr(nxt(K) - K) + 0.1 * ca.sum1(h * g / ca.cos(xm))
+    nlp = ca.nlpsol("driven_line", "ipopt", {"x": ca.vertcat(n, xi, K, e), "f": cost, "g": con},
+                    {"ipopt.print_level": 0, "print_time": 0, "ipopt.sb": "yes", "ipopt.max_iter": 500})
+    z, k0, inf = np.zeros(N), 1.0 / open_radius, np.full(N, np.inf)
+    r = nlp(x0=np.r_[z, z, kc, np.maximum(np.abs(kc) - k0, 0.0)], lbx=np.r_[lo, z - 1.2, z - 1.0, z], ubx=np.r_[hi, z + 1.2, z + 1.0, z + 1.0],
+            lbg=np.r_[z, z, -inf, z - k0], ubg=np.r_[z, z, z + k0, inf])
+    if not nlp.stats()["success"]:
+        raise RuntimeError(f"driven_line on '{track.name}': {nlp.stats()['return_status']}")
+    v = np.asarray(r["x"]).ravel()
+    n, xi, K = v[:N], v[N:2 * N], v[2 * N:3 * N]
+    ds = h * (1.0 - 0.5 * (n + np.roll(n, -1)) * km) / np.cos(0.5 * (xi + np.roll(xi, -1)))
+    sl, sc = np.r_[0.0, np.cumsum(ds)], np.r_[s, L]                              # distance along the line and along the course
+    q = np.linspace(0.0, sl[-1], int(round(sl[-1] / 0.5)) + 1)
+    c = np.interp(q, sl, sc)
+    wrap = lambda a: np.interp(q, sl, np.r_[a, a[0]])
+    n, hd = wrap(n), np.interp(c, track.s, track.heading())
+    out = {f: track.at(f, c) for f in ("z", "bank", "grip") if getattr(track, f) is not None}
+    if track.has_boundaries:
+        out.update(w_left=track.at("w_left", c) - n, w_right=track.at("w_right", c) + n)
+    return Track(track.name + "_line", q, wrap(K), True, np.interp(c, track.s, track.x) - n * np.sin(hd),
+                 np.interp(c, track.s, track.y) + n * np.cos(hd), **out)
 
 
 # =========================================================================== speed plan
@@ -65,19 +124,28 @@ def model_limits(model, kappas, v_cap=40.0, dv=0.5):
             return False
         return prev is None or (abs(out[1][0] - prev[1][0]) < 0.03 and abs(beta - prev[0][i_v] / prev[0][i_u]) < 0.03)
 
+    def climb(v0, v, k, y):
+        """The steady state at v from the one at v0; in half steps where one step is too much for Newton, which happens
+        below 5 m/s (tire_dynamic.V_CARCASS), where the carcass terms of a sliding tire are stiff."""
+        out = ss.solve(v, k, 0.0, True, y)
+        if out is None and v0 < 5.0:
+            for w in np.arange(v0 + 0.5, v + 1e-9, 0.5):
+                out = ss.solve(float(w), k, 0.0, True, y)
+                if out is None:
+                    break
+                y = out[3]
+        return out
+
     vmax = []
     for k in kappas:
         y, v_ok, prev = ss.initial_y(3.0, k), 0.0, None
         v = 3.0
         while v <= v_cap:
-            out = ss.solve(v, k, 0.0, True, y)
+            out = climb(v_ok, v, k, y) if prev is not None else ss.solve(v, k, 0.0, True, y)
             if out is None and prev is None:         # a very tight corner: too much steer to find in one go, work up to it
-                y = ss.initial_y(1.0, k)
-                for u in (1.0, 2.0, v):
-                    out = ss.solve(u, k, 0.0, True, y)
-                    if out is None:
-                        break
-                    y = out[3]
+                out = ss.solve(1.0, k, 0.0, True, ss.initial_y(1.0, k))
+                if out is not None:
+                    out = climb(1.0, v, k, out[3])
             if not step_ok(prev, out, v, k):
                 break
             y, v_ok, prev = out[3], v, out
@@ -123,10 +191,13 @@ def model_limits(model, kappas, v_cap=40.0, dv=0.5):
             "a_brake": a_brake, "v_drive": vd, "a_drive": np.array(ad)}
 
 
-def speed_plan(track, lim, margin=0.9, v0=None, ds=0.5):
+def speed_plan(track, lim, margin=0.9, v0=None, ds=0.5, pattern=(1.0, 1.0, 1.0)):
     """Planned speed on the center line from ``model_limits``: corner speed x margin, then a backward
     (braking) and forward (drive) pass with the grip shared on an ellipse. ``v0``: start speed of an
-    open track (None = flying / closed). Returns DataFrame(s, v, ax, kappa)."""
+    open track (None = flying / closed). ``pattern``: the driver's shares of the corner speed, the drive and the braking
+    limit, each times margin (LOGGED_DRIVER: how the 2026 drivers spread theirs). Returns DataFrame(s, v, ax, kappa)."""
+    m_drive, m_brake = margin * pattern[1], margin * pattern[2]
+    margin = margin * pattern[0]
     L = float(track.s[-1])
     closed = bool(track.closed)
     s = np.arange(0.0, L + 1e-9, ds)
@@ -148,7 +219,7 @@ def speed_plan(track, lim, margin=0.9, v0=None, ds=0.5):
             j = (i + 1) % n if closed else i + 1
             if j >= n or (not closed and i == n - 1):
                 continue
-            a = share(v[j], k[j], margin * lim["a_brake"])
+            a = share(v[j], k[j], m_brake * lim["a_brake"])
             v[i] = min(v[i], math.sqrt(v[j] ** 2 + 2.0 * a * ds))
     if not closed and v0 is not None:
         v[0] = min(v[0], max(v0, 0.5))
@@ -156,7 +227,7 @@ def speed_plan(track, lim, margin=0.9, v0=None, ds=0.5):
         for i in range(1, n + (1 if closed else 0)):
             i0, i1 = (i - 1) % n, i % n
             ad = float(np.interp(v[i0], lim["v_drive"], lim["a_drive"]))
-            a = share(v[i0], k[i0], margin * ad)
+            a = share(v[i0], k[i0], m_drive * ad)
             v[i1] = min(v[i1], math.sqrt(v[i0] ** 2 + 2.0 * a * ds))
     ax = np.gradient(0.5 * v * v, s)
     return pd.DataFrame({"s": s, "v": v, "ax": ax, "kappa": np.interp(s, track.s, track.kappa)})
@@ -170,6 +241,30 @@ def _stepper(model, dt):
     xd, g = model.f_time(x, p[:model.nu], z, p[model.nu])
     return ca.integrator("guess_step", "idas", {"x": x, "z": z, "p": p, "ode": xd, "alg": g}, 0.0, dt,
                          {"abstol": 1e-6, "reltol": 1e-6, "max_num_steps": 20000, "calc_ic": False})
+
+
+def pedal_data(model):
+    """What ``pedal_force`` needs to know of the car: mass, equivalent mass of the spinning wheels and driveline, rolling
+    resistance [N], and the front axle's share of the cornering force."""
+    veh, cm = model.veh, getattr(model, "cm", model)
+    R = veh.cfg.tires.tire_radius
+    spin = sum(float(i) for i in getattr(cm, "inertia", ()))
+    if getattr(cm, "pt", None) is not None and hasattr(cm.pt, "I_driveline"):
+        spin += float(cm.pt.I_driveline(15.0 / R))                     # it changes little with the gear: the value at 15 m/s
+    return SimpleNamespace(m=veh.m, m_spin=spin / R ** 2, roll=float(getattr(cm, "crr", 0.0)) * veh.m * G0, front=veh.b / veh.L)
+
+
+def pedal_force(d, a, drag, u, v, r, steer):
+    """Force [N] at the driven or braked wheels for the acceleration a [m/s^2] at speed u: also what it takes to turn, the front
+    tires' side force pulling back through the steer angle and the car's own sideslip. Without these the car ran up to 1 m/s
+    under the plan in corners."""
+    return (d.m + d.m_spin) * a + drag + d.roll + d.m * r * (u * d.front * math.sin(steer) - v)
+
+
+def pedals(T, T_lo, T_hi):
+    """(drive, brake) torque for the axle torque T: the engine (or motor) brakes as far as it can (T_lo < 0) and the brakes do the
+    rest. The brakes used to do all of it with the engine braking on top, 3 m/s^2 too much."""
+    return float(np.clip(T, T_lo, T_hi)), max(T_lo - T, 0.0)
 
 
 def drive_lap(model, track, plan, dt=0.01, v0=None, preview=0.35, k_n=0.08, k_xi=0.8, k_r=0.10, k_v=2.0,
@@ -189,7 +284,7 @@ def drive_lap(model, track, plan, dt=0.01, v0=None, preview=0.35, k_n=0.08, k_xi
     R = veh.cfg.tires.tire_radius
     lon_t = "T_drive" in un
     i_d, i_dr, i_br = un.index("delta"), un.index("T_drive" if lon_t else "F_drive"), un.index("T_brake" if lon_t else "F_brake")
-    step = step or _stepper(model, dt)
+    step, car = step or _stepper(model, dt), pedal_data(model)
     v_start = max(vp(0.0) if v0 is None else v0, 3.0)
     x = model.static_state(v_start, kap(0.0))
     u = np.zeros(model.nu)
@@ -209,11 +304,9 @@ def drive_lap(model, track, plan, dt=0.01, v0=None, preview=0.35, k_n=0.08, k_xi
         d_cmd = float(np.clip(d_cmd, -dmax, dmax))
         delta += float(np.clip(d_cmd - delta, -steer_rate * dt, steer_rate * dt))
         T_hi, T_lo = (float(ch["T_drive_max"][0]), float(ch["T_drive_min"][0])) if "T_drive_max" in ch else (3000.0, 0.0)
-        a_cmd = ap(s) + k_v * (vp(s + 0.2 * vx) - vx)
-        F = veh.m * a_cmd + float(ch["drag"][0])
-        lon = R if lon_t else 1.0
-        T_d = float(np.clip(F * lon, T_lo, T_hi)) if F > 0 else T_lo
-        T_b = max(-F * lon, 0.0)
+        a_cmd = ap(s) + k_v * (vp(s) - vx)
+        F = pedal_force(car, a_cmd, float(ch["drag"][0]), vx, x[i_v], x[i_r], delta)
+        T_d, T_b = pedals(F * (R if lon_t else 1.0), T_lo, T_hi)
         sr = np.asarray(ch["slip_ratio"]).ravel() if "slip_ratio" in ch else np.zeros(4)
         b_scale = (max(b_scale - PEDAL_OFF * dt, 0.0) if sr.min() < -KAPPA_LOCK and T_b > 0
                    else min(b_scale + PEDAL_ON * dt, 1.0))
@@ -239,8 +332,9 @@ def drive_lap(model, track, plan, dt=0.01, v0=None, preview=0.35, k_n=0.08, k_xi
         if xn_[i_u] < 1.0:
             return _frame(rows, xn, un), f"stopped at s = {s:.0f} m"
         x, z = xn_, zn_
+        sd = float(ch["s_dot"][0])
         ch = model.channels(x, u, z, kc)
-        s += float(ch["s_dot"][0]) * dt
+        s += 0.5 * (sd + float(ch["s_dot"][0])) * dt       # mean of the step's two ends: the end alone runs ahead under power
         t += dt
         rows.append((s, t, x.copy(), u.copy()))
     if s < s_end:

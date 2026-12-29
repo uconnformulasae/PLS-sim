@@ -123,3 +123,9 @@ def test_multibody_simulator_is_stable_with_the_lock(veh):
     d = X[:, I_OM + 3] - X[:, I_OM + 2]
     assert np.max(np.abs(d[20:])) < 0.05
     assert np.std(np.diff(d[-30:])) < 1e-3
+
+
+def test_launch_model_scales_every_loss(veh):
+    k = veh.ptc.gearbox.loss_scale                                       # the stored scale (the hub-dyno fit)
+    a, b, c = (DrivelineModel(make(gearbox__loss_scale=x)).eta for x in (0.0, k, 1.5 * k))
+    assert a == pytest.approx(1.0) and b == pytest.approx(DrivelineModel(veh).eta) and c < b < 1.0

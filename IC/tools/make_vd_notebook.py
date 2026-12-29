@@ -11,15 +11,16 @@ C = []
 md = lambda s: C.append(nbf.v4.new_markdown_cell(s.strip()))
 code = lambda s: C.append(nbf.v4.new_code_cell(s.strip()))
 
-md(r"""
-# CT17 vehicle-dynamics section — predictive lap simulation
-
-Runs the full chain: **car configuration → data in the folders → logged-data cleaning → parameter identification → vehicle model → four dynamic events → every track → sensitivity → optimization → recommendation.**
-
-* Edit the car in `configs/ct17_baseline.yaml` (every value is commented with its source) or with `cfg.set(...)` below.
-* Data used (all from `data/`): the track set chosen by `TRACK_SET` (default `configs/tracks/ic_2026.yaml` → `data/tracks/ic_tracks2026`, layouts in `data/tracks/trackpdfs`), the CT17 hardpoints (`data/hardpoints`), the Michigan 2026 logs (`data/logs`: autocross for cleaning / fusion / laps, skidpad + autocross for grip, accel for power), the real **TTC Round 8** tire data for the 43075 16×7.5-10 LC0 on an 8-inch rim (`data/ttc`), and the engine identified from the motor dyno + logs (`data/dyno`, via `fsae_pt`).
-* Every figure and table of a run goes to `results/vehicle_dynamics/<date_time>/` (`results/vehicle_dynamics/latest` = the newest run).
-""")
+md(NC.header(
+    "CT17 vehicle dynamics: from the data to a recommended setup",
+    """
+The full chain: **car configuration → data in the folders → logged-data cleaning → parameter identification → vehicle model → the four dynamic events → every track → trackside adjustments → sensitivity → optimization → recommendation**, then the same events on the multibody model.""",
+    "about 10 min (`RUN_ADAPTATION` and `RUN_OPTIMIZATION`, off as set, each add hours)", "results/vehicle_dynamics/<date_time>/", laps="qss",
+    more="""
+* The car is `configs/ct17_baseline.yaml` (every value is commented with its source); change it there or with `cfg.set(...)` in section 1.
+* Data used (all from `data/`; sections whose data is not on this machine say so and are skipped): the track set, the CT17 hardpoints, the Michigan 2026 logs, the **TTC Round 8** tire data (43075 16×7.5-10 LC0, 8-inch rim) and the engine identified from the motor dyno and the logs.
+* Tire grip is the stored `tires.lambda_mu` (0.6385: the corner multibody model on the driven skidpad circle = the best logged 5.092 s). Every lap model scales it by its own ratio so all of them reproduce that skidpad.
+"""))
 code(r"""
 # --- 0. setup -----------------------------------------------------------
 # first time only:  !pip install numpy scipy pandas matplotlib pyyaml libxrk
@@ -38,12 +39,18 @@ from fsae_vd.units import parse_quantity as Q, to_unit, G0
 pd.set_option("display.width", 200, "display.max_columns", 30)
 
 DATA = ROOT / "data"
-SKIDPAD_RESULT = 5.092       # s, grip calibration target: best CT-17 Michigan 2026 run (R 5.057 / L 5.126)
-USE_MF61 = True              # lap simulation with the MF 6.1 tire fitted to the TTC data (False: simple model)
-RUN_ADAPTATION = True        # section 8: best trackside adjustments per event
-RUN_OPTIMIZATION = True      # section 9: sensitivity + continuous optimization (~5-10 min)
-OPT_MAXITER, OPT_POPSIZE = 25, 8
-""" + NC.run_setup("vehicle_dynamics"))
+
+# ============================ SETTINGS: everything meant to be changed is in this cell ====================
+SKIDPAD_RESULT = 5.092       # s, the logged skidpad the grip was calibrated on (best CT-17 Michigan 2026 run): a check
+USE_REFIT_TIRE = False       # False: the committed tire file and the stored grip (the same car as every other notebook,
+                             #        the website and the golden laps)
+                             # True:  lap with the MF 6.1 tire refitted here from the raw TTC data, grip refitted to
+                             #        SKIDPAD_RESULT with the quasi-steady model (to try a new tire fit)
+RUN_ADAPTATION = False       # section 8: best trackside adjustments per event. Hours: a search over every adjuster setting
+RUN_SENSITIVITY = True       # section 9: what each setup parameter is worth per event (about 2 min)
+RUN_OPTIMIZATION = False     # section 9: search for the best setup. Up to (iterations + 1) x 5 x population laps of every
+OPT_MAXITER, OPT_POPSIZE = 25, 8    # event: hours as set here; 4 and 2 give a first answer in about half an hour
+""" + NC.MB_SETTINGS + NC.run_setup("vehicle_dynamics"))
 
 md("""
 ## 0b. The data in the folders
@@ -156,15 +163,18 @@ md("""
 Two models share one interface: `pacejka_simple` (peak friction with load sensitivity and camber, Magic-Formula lateral curve, friction ellipse) and **`mf61`**, the full Pacejka Magic Formula 6.1. Both are fitted to the **FSAE TTC Round 8** free-rolling cornering runs of the CT17 tire (43075 16×7.5-10 LC0, 8-inch rim (the car's): runs 15 and 16 = slip-angle sweeps at 8–14 psi, three loads, camber −4…+4°). The cornering runs have no drive/brake data for this tire. **Braking/drive and combined slip come from a PROXY**: TTC project 1654 drive/brake runs of six other FSAE tires (`data/ttc/RunData_10inch_DriveBrake_ASCII_USCS_18x6`). Their curve *shape* (slip stiffness, curvature, combined-slip weighting) is fitted and the *peak* is set to (their own μx/μy, median over the six) × the CT17 tire's measured μy, so load and pressure sensitivity stay the CT17's. When real 43075 LC0 drive/brake runs are downloaded, list them in `notebook_utils.CT17_DRIVEBRAKE` and they are fitted directly instead.
 
 The rig's belt gives more grip than asphalt; `lambda_mu` (next cell) scales the tire to the track.
+
+The fit is redone here from the raw data so its quality can be seen (the raw TTC data is licensed and not in git; without it this cell is skipped). The laps use the committed result of the same fit, `data/ttc/ct17_43075_LC0_rim8_mf61.tir`, unless `USE_REFIT_TIRE = True`.
 """)
 code(r"""
 ttc_files = nu.ttc_files()                                                   # real TTC: CT17 tire, 8-inch rim
-print("TTC runs:", [p.name for p in ttc_files])
-ttc_data = vd.load_ttc(ttc_files)
-fit = ident.fit_ttc(ttc_data)
-ident.apply_tire_fit(cfg, fit)
-display(pd.Series({k: v for k, v in fit.items() if k != "groups"}, name="simple-model fit").to_frame())
-if USE_MF61:
+print("TTC runs:", [p.name for p in ttc_files] or "none on this machine (data/ttc is not in git): the committed tire file is used")
+ttc_data = vd.load_ttc(ttc_files) if ttc_files else None
+if ttc_data is not None:
+    fit = ident.fit_ttc(ttc_data)
+    if USE_REFIT_TIRE or cfg.tires.model != "mf61":
+        ident.apply_tire_fit(cfg, fit)
+    display(pd.Series({k: v for k, v in fit.items() if k != "groups"}, name="simple-model fit").to_frame())
     tir = RUN.file("tire_mf61.tir")
     db_files = nu.ttc_drivebrake_files()                                     # real CT17 drive/brake runs, if any
     coef, rep = ident.fit_mf61_full(ttc_data, drivebrake=vd.load_ttc(db_files) if db_files else None,
@@ -174,13 +184,15 @@ if USE_MF61:
         display(save_table(pd.DataFrame(rep["proxy_mux_over_muy"]), "tire_proxy_mux_over_muy"))   # spread over proxy tires
     stages = {k: v for k, v in rep.items() if isinstance(v, dict)}
     display(save_table(pd.DataFrame(stages).T, "tire_mf61_fit_quality"))  # RMS error and R^2 of each fitting stage
-    cfg.tires.model, cfg.tires.tir_file = "mf61", str(tir)
+    if USE_REFIT_TIRE:
+        cfg.tires.model, cfg.tires.tir_file = "mf61", str(tir)
     from fsae_vd.mf61 import MF61Tire
     save(plots.tire_curves(MF61Tire(coef), ttc_data, title="MF 6.1 fit to TTC Round 8 (43075 LC0, 8 in rim)"), "tire_mf61")
+print("tire used for the laps:", cfg.tires.model, cfg.tires.tir_file)
 """)
 md("""
 ### Grip on track, powertrain, drag
-* **Grip**: `lambda_mu` is set so the simulated skidpad equals the logged result (`SKIDPAD_RESULT`). The envelope of the logged skidpad + autocross is fitted as well, as a check.
+* **Grip**: `tires.lambda_mu` is stored in the car file: 0.6385, the value at which the corner multibody model's steady limit on the driven skidpad circle (8.77 m, from the GPS) equals the best logged run, 5.092 s. Each lap model uses a different part of the tire curve, so each has a ratio on top (`tires.lambda_mu_model_ratio`: quasi-steady 0.927, axle 0.894, full multibody 0.996) fitted to the same run. The cell prints the quasi-steady skidpad with it as a check, and the envelope of the logged skidpad + autocross as a second one. To recalibrate to a new skidpad: `fp.calibrate.build_car(ROOT, skidpad_time=...)` (corner model, a few minutes).
 * **Powertrain**: the engine and gearing identified in the powertrain notebook (motor dyno `data/dyno`, logged gears, launch, WOT torque) — `fp.calibrate.build_car` — reduced to the force / power envelope this model uses. The single-log `fit_power` on the accel log is shown for comparison only (it cannot see the gearbox).
 * **Drag**: from the aero model in the config (no coast-down log in `data/logs`).
 """)
@@ -201,8 +213,14 @@ if LOGS["accel"]:
     pw = ident.fit_power(p_acc, cfg)
     print("  for comparison, fit_power on", LOGS["accel"][0].name, ":", {k: round(float(v), 1) for k, v in pw.items() if k != "envelope"})
 
-cfg, lam = ident.grip_to_skidpad(cfg, SKIDPAD_RESULT)
-print(f"grip: lambda_mu = {lam:.3f} -> skidpad {SKIDPAD_RESULT} s")
+if USE_REFIT_TIRE:                         # a new tire fit needs its own grip scale: the quasi-steady fit, applied as that model's
+    cfg, lam = ident.grip_to_skidpad(cfg, SKIDPAD_RESULT)
+    cfg.tires.lambda_mu_model_ratio = {}
+    print(f"grip refitted for the new tire (quasi-steady): lambda_mu = {lam:.3f} -> skidpad {SKIDPAD_RESULT} s. "
+          "The multibody models need their own fit: fp.calibrate.build_car(skidpad_time=...)")
+else:
+    print(f"grip: stored lambda_mu = {cfg.tires.lambda_mu:.4f} (the corner multibody model at the logged skidpad, {SKIDPAD_RESULT} s); "
+          f"the quasi-steady laps below use it x {cfg.tires.lambda_mu_model_ratio.get('qss', 1):.3f}")
 env_logs = [plog] if plog is not None else []
 if LOGS["skidpad"]:
     with contextlib.redirect_stdout(io.StringIO()):
@@ -242,7 +260,8 @@ display(save_table(design.round(3), "design_report")); display(design_extra)
 """)
 
 md("""
-## 6. The four dynamic events (tracks of `TRACK_SET`)
+## 6. The four dynamic events (tracks of `TRACK_SET`), quasi-steady
+The archived quasi-steady solver: the grip envelope of section 5 followed around each track. It is what the studies of sections 8 and 9 run hundreds of times. The same events on the multibody model are in section 10.
 """)
 code(r"""
 # Tmin for scoring: set directly, or infer from a past result (Michigan 2026 examples)
@@ -323,7 +342,7 @@ PARAMS = [
     opt.Param("rear.static_camber_deg", (-3.0, -0.25), label="rear static camber", step=0.25),
     opt.Param("steering.ackermann_fraction", choices=[0.92, 0.99], label="Ackermann"),
 ]
-if RUN_OPTIMIZATION:
+if RUN_SENSITIVITY:
     base, sens = opt.sensitivity(cfg, PARAMS, tracks)
     display(save_table(sens.round(4), "sensitivity"))
     save(plots.sensitivity_tornado(sens), "sensitivity");
@@ -341,7 +360,8 @@ if RUN_OPTIMIZATION:
     vd.save_config(result["best_cfg"], RUN.file("recommended_setup.yaml"))
 """)
 
-md("## 10. Save")
+NC.predictive_section(md, code, cfg="cfg", ptc="ptc", qss="res", number="10. ")
+md("## 11. Save")
 code(r"""
 for e, lr in res.laps.items():
     if hasattr(lr, "frame"):

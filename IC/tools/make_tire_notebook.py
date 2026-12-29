@@ -11,7 +11,9 @@ code = lambda s: C.append(nbf.v4.new_code_cell(s.strip()))
 
 md(r"""
 # CT-17IC tires and braking — deformation, slip dynamics, wheel lock-up, temperature
-**Logged brake data → brake torque calibration → dynamic tire model (`fsae_vd/tire_dynamic.py`) → braking simulator → quasi-steady laps → transient multibody chassis.**
+**Logged brake data → brake torque calibration → dynamic tire model (`fsae_vd/tire_dynamic.py`) → braking simulator → quasi-steady laps → transient chassis.**
+
+""" + NC.usage("6 min", "results/tire_dynamics/<date_time>/", laps="qss-only") + r"""
 
 What the dynamic tire adds to the steady tire model (`tire.py` / `mf61.py`):
 
@@ -50,6 +52,7 @@ pd.set_option("display.width", 220, "display.max_columns", 40, "display.precisio
 CT16_LOG = ROOT / "data" / "logs" / "other" / "CT-16IC_Autocross_Generic testing_a_1719.xrk"
 LOG_DIR = ROOT / "data" / "logs"
 EV_BRAKE_LOGS = sorted((ROOT / "data" / "logs" / "other").glob("*brake test*.xrk"))   # the CT16-EV brake test
+# ============================ SETTINGS: everything meant to be changed is in this cell ====================
 RUN_ALL_LOGS = True      # brake analysis of every log in data/logs (~1 min)
 RUN_TRANSIENT = True     # multibody autocross with dynamic tires, with and without ABS (~1 min)
 TIRE_TEMP_C = 55.0       # tire temperature at the start of the braking studies (mid-session)

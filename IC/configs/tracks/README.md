@@ -82,6 +82,17 @@ it (more where the lines differed), and is held to the line through the slalom (
 weaves are out of phase. The real cones were wider in places: a cone survey (`from_boundaries(left_cones,
 right_cones)`) would replace this with the true corridor.
 
+`endurance_2026_full_site.csv` is traced from the organizers' map by `tools/course_from_map.py`: scale from the map's 100 ft
+grid, the drawn line (2176 m) straightened by up to 0.25 m, a third of a map pixel, to 2162 m. The file before 2026-12-27 was
+2151 m: its smoothing had shaved the slaloms. The logged GPS fixes lie on the line all the way round. Where the logged gyro
+works (45 % of the course) `tools/course_from_gyro.py` then moves the line by up to 2.3 m so that it curves as the cars turned:
+curvature of a lap left out of the fit is off by 0.008 1/m, 0.025 on the map alone. There the line is what the cars drove, not the
+middle of the cones. The other 55 % is as drawn. The correction is stored in `data/tracks/endurance26_gyro.csv`, so the
+course can be rebuilt from the map without the logs. The 0.25 m was
+set to the logged lap time (142-144 s), and so is the pace of the logged driver on it (`driver_guess.LOGGED_DRIVER`), so an endurance
+lap time here does not test the car model. The simulated driver does not take the center line but `driver_guess.driven_line`,
+which opens corners tighter than 9 m radius; the track file stays the center line.
+
 A file with the two edges instead of a center line (`xl_m, yl_m, xr_m, yr_m`, in driving order) is also read.
 The same from code:
 

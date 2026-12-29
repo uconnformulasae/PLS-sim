@@ -51,10 +51,15 @@ def test_part_throttle_lowers_plenum_and_torque(engine):
     assert half["map"][0] < full["map"][0] and half["torque"][0] < 0.6 * full["torque"][0]
 
 
-def test_engine_calibrated_to_the_spec_sheet():
-    """eta_indicated in the config is the fit to engine.spec_power (85 hp) at the dyno correction air."""
+def test_engine_calibrated_to_the_logs_and_the_motor_dyno():
+    """The stored engine is the fit to the 2026 full-throttle log points (since 2026-12-28; before, eta_indicated was
+    the fit to the 85 hp spec). At the dyno correction air it makes the motor dyno's power (PT17: 79.2 hp), and
+    fit_spec_power still finds the efficiency that would give the spec sheet's 85 hp."""
     from fsae_pt.calibrate import fit_spec_power
     from fsae_pt.identify import dyno_engine
     p = pt.load_pt_config(CFG)
-    assert dyno_engine(p).summary()["peak_power_hp"] == pytest.approx(85.0, abs=0.3)
-    assert fit_spec_power(p) == pytest.approx(p.engine.eta_indicated, abs=2e-3)
+    assert dyno_engine(p).summary()["peak_power_hp"] == pytest.approx(79.2, abs=1.0)
+    q = p.copy()
+    q.engine.eta_indicated = fit_spec_power(p)
+    assert q.engine.eta_indicated > p.engine.eta_indicated
+    assert dyno_engine(q).summary()["peak_power_hp"] == pytest.approx(85.0, abs=0.3)

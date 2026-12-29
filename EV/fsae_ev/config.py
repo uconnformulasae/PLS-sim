@@ -356,8 +356,8 @@ def load_ev_vehicle(path=VEHICLE_FILE):
             val = str((path.parent / val).resolve())
         cfg.set(key, val)
         listed.append(key)
-    if "aero.rho" not in listed and any(k.startswith("aero.ambient") for k in listed):
-        cfg.aero.rho = cfg.aero.density()
+    if "aero.rho" in listed:                       # a density in the file wins over its ambient
+        cfg.set("aero.rho", dict(_flatten(data))["aero.rho"])
     _check_confirmed(confirmed, listed, path)
     return cfg, {"listed": listed, "confirmed": confirmed, "base": str(base), "source": str(path)}
 

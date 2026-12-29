@@ -26,10 +26,11 @@ Runs the whole `fsae_ev_bms` pipeline on one log: data cleaning → per-cell SOC
 → cell temperatures → state of power → FSAE rule checks → laps, energy and balancing.
 
 **How to use**
-1. Set `LOG` in the *Data* cell to a logged run (`.csv`, `.xrk/.xrz`, or a live recording) and point `CONFIG`
-   at your pack's YAML. Run all.
-2. **MISSING DATA: no accumulator log of the CT17 EV is in `data/logs/` yet**, so the notebook stops at the
-   *Data* cell until one is added.
+1. Put a logged run of the pack (`.csv`, `.xrk/.xrz`, or a live recording) in `data/logs/` and *Run All*: the
+   newest log there is used. To pick another one set `LOG` in the *Data* cell; `CONFIG` in the *Setup* cell is
+   your pack's YAML.
+2. **MISSING DATA: no accumulator log of the CT17 EV is in `data/logs/` yet.** Until one is added the notebook
+   stops at the *Data* cell with that message (it never runs on made-up data).
 
 Everything in `configs/ev_accumulator.yaml` is an assumed value until replaced by your pack's data
 (cell fits from `fsae_ev_bms.identify`, limits from the current rulebook).
@@ -67,15 +68,19 @@ for level, msg in problems:
 md("""
 ## Data
 
-Set `LOG` to a logged run of the pack. There is no accumulator log yet (MISSING DATA), so with `LOG = None`
-the cell stops and says so.
+`LOG = None` takes the newest log in `data/logs/`. There is no accumulator log yet (MISSING DATA), so until one
+is added the cell stops and says so.
 """)
 code("""
-LOG = None                    # e.g. ROOT / "data/logs/endurance.csv"
+LOG = None                    # None = the newest log in data/logs; or e.g. ROOT / "data/logs/endurance.csv"
 
 if LOG is None:
-    raise SystemExit("MISSING DATA: no accumulator log of the CT17 EV yet - set LOG to a logged run "
-                     "(data/logs/ is empty)")
+    _logs = sorted((p for p in (ROOT / "data" / "logs").glob("*") if p.suffix.lower() in (".csv", ".xrk", ".xrz")),
+                   key=lambda p: p.stat().st_mtime)
+    LOG = _logs[-1] if _logs else None
+if LOG is None:
+    raise SystemExit("MISSING DATA: no accumulator log of the CT17 EV yet - put a logged run in data/logs/ "
+                     "or set LOG to one. Nothing below this cell can run without it.")
 data = ev.load_battery_log(LOG, cfg)
 print(f"loaded {LOG}")
 

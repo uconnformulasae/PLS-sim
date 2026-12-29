@@ -177,7 +177,7 @@ def plot_tracks(tracks: dict, ncols: int = 4):
             span = max(np.ptp(t.x), np.ptp(t.y), 1.0)
             if np.ptp(t.y) < 0.1 * span:          # a straight: show it with some height
                 yc = 0.5 * (np.max(t.y) + np.min(t.y))
-                ax.set_ylim(yc - 0.15 * span, yc + 0.15 * span)
+                ax.plot([t.x[0]] * 2, [yc - 0.15 * span, yc + 0.15 * span], alpha=0.0)   # widens the data limits
         ax.set_title(f"{name}\n{t.length:.0f} m", fontsize=9, loc="left")
         ax.tick_params(labelsize=7)
         for s in ("top", "right"):

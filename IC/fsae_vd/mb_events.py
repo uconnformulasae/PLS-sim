@@ -20,6 +20,7 @@ Rules of the scoring
 """
 from __future__ import annotations
 
+import contextlib
 import dataclasses as dc
 
 import numpy as np
@@ -40,6 +41,46 @@ def predictive_settings(event, **kw) -> MBSettings:
     circle; the acceleration has its cone lane. ``kw``: any MBSettings field on top."""
     return MBSettings(**{"model": "mbd", "driveline": "halfshafts", "center_line": event in COURSES,
                          "ds": 2.0 if event in COURSES else 1.0, **kw})
+
+
+LEVELS = {"quick": "axle model (15 states): seconds to a few minutes; a first look, sweeps",
+          "standard": "corner model (31 states): hardpoint kinematics, wheel spin, combined-slip tires",
+          "predictive": "full multibody car, split rear axle, courses on their center line: the lap the event times and "
+                        "points are taken from (an autocross takes hours)"}
+
+@contextlib.contextmanager
+def quiet():
+    """Drop what the solver libraries write to the error stream while a block runs (notebooks: the steady-state
+    searches print a warning for every start point they reject). CasADi writes through Python's sys.stderr, IPOPT
+    and the integrators through the system one, so both are turned away. Python errors still raise as usual."""
+    import io
+    import os
+    import sys
+    with contextlib.redirect_stderr(io.StringIO()):
+        try:
+            keep, null = os.dup(2), os.open(os.devnull, os.O_WRONLY)
+        except OSError:
+            yield
+            return
+        os.dup2(null, 2)
+        try:
+            yield
+        finally:
+            os.dup2(keep, 2)
+            os.close(keep)
+            os.close(null)
+
+
+def level_settings(level, event, base: MBSettings | None = None, **kw) -> MBSettings:
+    """The settings of a level of detail for ``event``: "quick" (axle model), "standard" (corner model) or "predictive"
+    (``predictive_settings``). ``base``: settings whose other fields (checks, limits) are kept; ``kw`` on top."""
+    if level not in LEVELS:
+        raise ValueError(f"level is one of {list(LEVELS)}, not {level!r}")
+    course = event in COURSES
+    lv = {"quick": dict(model="axle", driveline="rigid", center_line=False),
+          "standard": dict(model="corner", driveline="rigid", center_line=False),
+          "predictive": dict(model="mbd", driveline="halfshafts", center_line=course)}[level]
+    return dc.replace(base or MBSettings(), ds=2.0 if course else 1.0, **lv, **kw)
 
 
 @dc.dataclass
@@ -94,14 +135,16 @@ def score(events_cfg, laps: dict) -> MBEventResults:
     return MBEventResults(times, pts, laps, notes)
 
 
-def run_events_mb(study, events=EVENTS, settings: MBSettings | None = None, stage=None) -> MBEventResults:
-    """Solve and score ``events``. Wall time on the full multibody model: about 2.5 h for the 2026 autocross with its
-    replay; the acceleration about 20 min, the skidpad
+def run_events_mb(study, events=EVENTS, settings: MBSettings | None = None, stage=None, level=None) -> MBEventResults:
+    """Solve and score ``events``. ``settings``: one MBSettings for every event; else ``level`` ("quick", "standard",
+    "predictive": ``level_settings`` per event; default predictive). Wall time on the full multibody model: about 2.5 h
+    for the 2026 autocross with its replay; the acceleration about 20 min, the skidpad
     seconds. One event that fails does not lose the others."""
     laps, failed = {}, []
     for e in events:
         try:
-            st, say = settings or predictive_settings(e), (lambda t, e=e: stage(f"{e}: {t}")) if stage else None
+            st = settings or (level_settings(level, e) if level else predictive_settings(e))
+            say = (lambda t, e=e: stage(f"{e}: {t}")) if stage else None
             if e == "endurance" and st.model != "axle":            # the axle model has no torque limit to price: one lap x n
                 from . import mb_endurance
                 full = mb_endurance.run(study, st, stage=say)

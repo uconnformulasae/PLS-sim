@@ -376,6 +376,8 @@ def subsystem_notebook(spec):
 # Compare: {title}
 {intro}
 
+{NC.usage("3 min to open and run the examples; each new variant about 4 s", f"results/{run_name}/<date_time>/", settings="the boxes of the panel, or the variant list of section 2", laps="qss-only")}
+
 Every variant starts from the car as built and is run through the four dynamic events; the comparison ranks them.
 {MODEL_NOTE}
 """)
@@ -427,6 +429,8 @@ def all_notebook():
 Every value of every subsystem in one panel, grouped by subsystem, so a variant can mix changes across the car (e.g. a
 new aero package with a new spring set and gearing). The subsystem notebooks (01-14) have the same panel limited to one
 subsystem, plus that subsystem's own detail tables, sweeps and grids.
+
+{NC.usage("6 min to open and run the examples; each new variant about 4 s", "results/compare_all_subsystems/<date_time>/", settings="the boxes of the panel, or the variant list of section 2", laps="qss-only")}
 {MODEL_NOTE}
 """)
     nb.code(setup("compare_all_subsystems"))

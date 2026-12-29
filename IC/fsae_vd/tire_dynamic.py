@@ -295,6 +295,9 @@ class TireThermal:
 
 # ======================================================================= steady forces
 V_CAMBER = 1.0   # m/s: camber thrust builds up with rolling (none at standstill): lean x tanh((vx / V_CAMBER)^2)
+V_CARCASS = 5.0  # m/s: carcass_cx and carcass_slip_max (tire_dynamics) are gone from here up
+W_SLIDE = 500.0  # 1/s: how fast a carcass stretched past carcass_slip_max slides back. Without it the stretch winds up far beyond
+                 # the grip while a wheel spins near standstill, and the wheel then turns backwards to unwind it
 
 
 class SteadyForces:

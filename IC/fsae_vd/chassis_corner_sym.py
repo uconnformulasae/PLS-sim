@@ -52,7 +52,7 @@ import numpy as np
 from scipy import optimize
 
 from .chassis_sym import ROAD_FLAT, aero_from_fit, fit_aero, road_functions, road_gravity
-from .tire_dynamic import V_CAMBER
+from .tire_dynamic import V_CAMBER, V_CARCASS, W_SLIDE
 from .units import G0
 
 CORNERS = ("fl", "fr", "rl", "rr")
@@ -408,6 +408,7 @@ class CornerChassisModel:
         self.c_tire = float(tire_damping)
         self.kxy = tuple(S.carcass_stiffness(self.p[i]) for i in range(4))     # carcass (kx, ky) per corner
         self.relax_min = td.relaxation_min
+        self.cx, self.slip_max = td.carcass_cx, td.carcass_slip_max
         self.rr_frac = td.rolling_radius_fraction
         if c.tires.model == "mf61":
             if getattr(veh.tire, "no_longitudinal", False):
@@ -633,14 +634,18 @@ class CornerChassisModel:
             sx_ = _sclip(Ck / self.kxy[i][0], self.relax_min, 1.0, 1e-3)
             sy_ = _sclip(Ca / self.kxy[i][1], self.relax_min, 1.5, 1e-3)
             avx = _smax(_sabs(vxw, sm.speed), 1.5, 0.05)
-            kap = _sclip(ux[i] / sx_, -1.0, 3.0, sm.slip)
+            dux = om[i] * Re - vxw - avx / sx_ * ux[i]
+            low = ca.fmax(1 - (vxw / V_CARCASS) ** 2, 0.0) ** 2                  # near standstill: slide back; damping on the true speed
+            if self.slip_max > 0:
+                dux = dux - low * W_SLIDE * (ux[i] - sx_ * _sclip(ux[i] / sx_, -self.slip_max, self.slip_max, sm.slip))
+            kap = _sclip(ux[i] / sx_ + low * self.cx * (dux + (us - u) * cs) / Ck, -1.0, 3.0, sm.slip)
             alp = ca.atan(uy[i] / sy_)
             # camber thrust needs rolling: faded on the true speed u (vxw is built on the floored speed us)
             lean_r = lean * ca.tanh(((u - r * yi) / V_CAMBER) ** 2)
             fx, fy, Dx, Dy, _, _ = self.tire.forces_lean(kap, alp, Fz[i], lean_r, side, self.p[i], self.mu_T * grip)
             wdir = ca.tanh(om[i] / sm.wheel_speed)
             d_om.append((Td[i] - fx * Rl - (Tb[i] + self.crr * Fz[i] * Rl) * wdir) / inertia[i])
-            d_ux.append(om[i] * Re - vxw - avx / sx_ * ux[i])
+            d_ux.append(dux)
             d_uy.append(-vyw - avx / sy_ * uy[i])
             fbx, fby = fx * cs - fy * ss, fx * ss + fy * cs
             Fxb, Fyb = Fxb + fbx, Fyb + fby

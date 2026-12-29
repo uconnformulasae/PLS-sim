@@ -307,6 +307,8 @@ tire_dynamics:                      # tire deformation, slip dynamics, wheel spi
   slip_stiffness_per_load: 30.0     # ASSUMED (typical FSAE C_kappa/Fz; peak slip ~0.15)
   carcass_kx: 175 kN/m              # ASSUMED -> longitudinal relaxation ~0.12 m at 700 N
   carcass_ky: 70 kN/m               # ASSUMED -> lateral relaxation ~0.24 m at 700 N
+  carcass_cx: 2000                  # ASSUMED N*s/m, near standstill only (gone from 5 m/s): stops the carcass ringing after a torque cut
+  carcass_slip_max: 0.15            # ASSUMED near standstill only: past the peak-grip slip (0.085) the tire slides instead of stretching on
   sliding_friction_ratio: 0.80      # ASSUMED locked-wheel / peak friction
   patch_width_fraction: 0.98        # chalk test 2026-12-10 (old tires): FR 7.3 in, FL 7.4 in of 7.5 in tread used,
                                     #   rears full width (1.0). Fronts left the OUTSIDE edge -> slightly too much

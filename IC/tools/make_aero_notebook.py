@@ -10,8 +10,10 @@ md = lambda s: C.append(nbf.v4.new_markdown_cell(s.strip()))
 code = lambda s: C.append(nbf.v4.new_code_cell(s.strip()))
 
 md(r"""
-# CT-17IC aerodynamics — attitude-sensitive aero in the lap simulation
-**Front wing + rear wing + body, coupled to the suspension (`fsae_vd`) and powertrain (`fsae_pt`) models, checked by a transient multibody chassis.**
+# CT-17IC aerodynamics: attitude-sensitive aero in the lap simulation
+**Front wing + rear wing + body, coupled to the suspension (`fsae_vd`) and powertrain (`fsae_pt`) models, checked by a transient chassis and by the multibody events.**
+
+""" + NC.usage("8 min (4 min with `RUN_SWEEPS` and `RUN_TRANSIENT` off)", "results/aerodynamics/<date_time>/", laps="qss") + r"""
 
 Chain: *aero binder (CFD split, coast-down, CoP) → component aero model → fixed point with ride height / pitch / roll / body slip in every vehicle state → GGV → the four events gear by gear → aero channels, wing loads, energy → aero variants and design sweeps → transient multibody (pitch, roll, yaw dynamics) vs the quasi-steady laps and the Michigan logs → crosswind.*
 
@@ -45,15 +47,16 @@ from fsae_vd.track import straight, circle
 from fsae_vd.units import G0, LBF
 pd.set_option("display.width", 220, "display.max_columns", 40, "display.precision", 3)
 
+# ============================ SETTINGS: everything meant to be changed is in this cell ====================
 RUN_SWEEPS = True        # ClA x CdA map, balance and wing-height sweeps (~2 min)
 RUN_TRANSIENT = True     # multibody check of every event (~20 s) and the crosswind study (~1 min)
 DRIVER_LEVEL = 0.98      # transient driver: fraction of the quasi-steady speed profile
-""" + NC.run_setup("aerodynamics"))
+""" + NC.MB_SETTINGS + NC.run_setup("aerodynamics"))
 NC.tracks_section(md, code)
 
 md("""
 ## 1. The calibrated car
-`fp.calibrate.build_car` identifies the powertrain from the Michigan logs and scales tire grip so the skidpad matches 5.092 s — **with the full aero model in the loop**, so grip is not asked to cover for aero. Everything below holds that grip constant.
+`fp.calibrate.build_car` identifies the powertrain from the Michigan logs and takes the stored tire grip (`tires.lambda_mu` 0.6385: the corner multibody model's steady limit on the driven skidpad circle = the logged 5.092 s, **with the full aero model in the loop**, so grip is not asked to cover for aero; each lap model has its own ratio on top). Everything below holds that grip constant.
 """)
 code(r"""
 with contextlib.redirect_stdout(io.StringIO()):          # (libxrk prints unit warnings)
@@ -84,7 +87,7 @@ md("""
 Columns: **heave** (front wing closer to the ground, along the ground-effect curve), **pitch** (incidence and front-wing height), **roll** (wing halves at different heights), **body slip** in a straight line (crosswind-like yaw), and **curvature** (yaw rate: curved flow plus the cornering body slip). Bottom row: balance.
 """)
 
-md("## 3. The four events (quasi-steady, gear by gear, aero in every state)")
+md("## 3. The four events (quasi-steady, gear by gear, aero in every state)\nThe archived quasi-steady solver: what the variants and sweeps of sections 4 and 5 run many times. The same events on the multibody model are in section 7.")
 code(r"""
 res = fp.run_events_pt(cfg, ptc, veh=veh)
 tracks = fp.make_tracks(cfg)
@@ -166,7 +169,9 @@ if RUN_SWEEPS:
 """)
 
 md("""
-## 6. Transient multibody check — pitch, roll and yaw dynamics
+## 6. Transient chassis check: pitch, roll and yaw dynamics
+The quick time-domain chassis (seconds per lap) that follows the quasi-steady speed profile with a driver: it shows what the aero does while the car pitches, rolls and yaws, and it can take wind. The optimal laps of the multibody model are in section 7.
+
 `fsae_vd.multibody.Chassis`: planar motion (u, v, yaw rate), sprung heave / pitch / roll with the springs, ARBs, dampers and anti geometry, tire slip lag (relaxation length), the same tires and aero (aero evaluated at the instantaneous ride heights, roll, body slip and yaw rate), and a path-following driver at 98 % of the quasi-steady speed profile with ideal traction control. Inertias are estimated (wings included) until CAD values are entered.
 """)
 code(r"""
@@ -237,8 +242,9 @@ if RUN_TRANSIENT and "endurance" in laps:
     save(pa.crosswind(cw_plot.sort_values(["wind_mps", "direction_deg"])), "crosswind")
 """)
 
+NC.predictive_section(md, code, cfg="cfg", ptc="ptc", qss="res", number="7. ")
 md("""
-## 7. Data that would firm up the model (largest effect first)
+## 8. Data that would firm up the model (largest effect first)
 1. **Front-wing ground clearance** (static, measured) and a **CFD ride-height / pitch sweep** of the front wing → replaces the published ground-effect shape (`aero.ground_effect`) and `dClA_dalpha`.
 2. **Tire cornering stiffness** — the baseline assumes 25 /rad; the TTC Round 8 fit to the CT17 tire (vehicle_dynamics notebook, 43075 LC0 on a 7 in rim) gives ~36 /rad at 1000 N. It sets the body slip angle, so the wings' yaw angles and the tire cornering drag.
 3. **CFD at yaw** (e.g. 0 / 5 / 10°) for each wing → `yaw_loss_10deg`, `side_area`; and the **heights of the drag centers** (`z`) — the drag moment is the biggest new effect on balance.

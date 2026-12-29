@@ -178,7 +178,7 @@ def export(car, events, model="mbd", mesh_check=False, logs=True, sensitivity=Fa
     if car == "ev":
         from fsae_ev import study_ev
         S = study_ev(objs["vehicle"], objs["ev"], objs["pack"])
-        power = "fsae_ev motor, inverter and accumulator (start-of-event limits)"
+        power = "fsae_ev motor, inverter and accumulator (start-of-event limits; endurance lap at mid-run charge)"
     else:
         S = MB.Study(objs["vehicle"], objs["pt"], None, root=ROOT / "IC")
         power = "fsae_pt engine and gearbox (drive-force limit)"

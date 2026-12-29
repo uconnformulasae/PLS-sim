@@ -618,9 +618,25 @@ def fit_thermal(df, pt: PTConfig, params=("heat_to_coolant", "ua_ref", "thermal_
                       "fuel_kW": fuel_W / 1e3, "Q_rad_kW": out["Q_rad"] / 1e3})
 
 
+def engine_speed_repair(d, pt: PTConfig, rolling_radius=0.187, tol=0.15):
+    """Logged speed [m/s] with the GPS dropouts filled from the engine speed and the gear: in gear above 4000 rpm, where the
+    two differ by more than ``tol``. The 2026 endurance logs need it (GPS good 28 % and 13 % of the driving; its mean
+    reads 7-11 m/s where the engine says 15-16). The rolling radius is the free 0.200 m less 6.4 % average tire slip: GPS
+    against engine distance in the four 2026 autocross runs is 0.929-0.944. Logs without a gear channel come back unchanged."""
+    v = d["v_s"].clip(lower=0).to_numpy().copy()
+    if "gear_raw" not in d:
+        return v
+    gr, g = np.asarray(pt.gearbox.gear_ratios, float), real_gear(d, pt)
+    fd = pt.final_drive.rear_sprocket / pt.final_drive.front_sprocket
+    ve = d["rpm"].to_numpy() * 2 * np.pi / 60 / (pt.gearbox.primary_ratio * fd * gr[np.clip(g, 1, gr.size) - 1]) * rolling_radius
+    bad = (g >= 1) & (g <= gr.size) & (d["rpm"].to_numpy() > 4000) & (np.abs(v - ve) > tol * ve)
+    v[bad] = ve[bad]
+    return v
+
+
 def fit_thermal_stints(logs, pt: PTConfig, params=("heat_to_coolant", "ua_ref", "thermal_mass_coolant"), stride=25):
     """One set of cooling parameters for several logged stints ({name: log}), driven by the logged speed, engine speed and
-    fuel flow. Two repairs the 2026 logs need: where the speed channel is dead while the engine is pulling (speed under
+    fuel flow. Repairs the 2026 logs need: GPS dropouts are filled from engine speed and gear (engine_speed_repair); where the speed channel is dead while the engine is pulling (speed under
     1 m/s above 6000 rpm) the stint's own mean speed is used, and a stint that starts hot (> 100 C) starts with its oil
     at the steady offset above the coolant. The air is each log's own intake temperature.
     Returns (config, {parameter: value, "rms_C": {name: rms}}). The parameters trade against each other: use all three."""
@@ -630,7 +646,7 @@ def fit_thermal_stints(logs, pt: PTConfig, params=("heat_to_coolant", "ua_ref", 
     data = {}
     for k, log in logs.items():
         d = log.iloc[::stride]
-        v, rpm = d["v_s"].clip(lower=0).to_numpy().copy(), d["rpm"].to_numpy()
+        v, rpm = engine_speed_repair(d, pt), d["rpm"].to_numpy()
         pull = rpm > 6000
         dead = pull & (v < 1.0)
         if dead.any() and (pull & ~dead).any():

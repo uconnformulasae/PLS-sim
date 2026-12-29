@@ -9,17 +9,16 @@ C = []
 md = lambda s: C.append(nbf.v4.new_markdown_cell(s.strip()))
 code = lambda s: C.append(nbf.v4.new_code_cell(s.strip()))
 
-md(r"""
-# CT17 powertrain — Yamaha R6, 6-speed, chain, Drexler FSAE V3 LSD
-**Predictive lap simulation, powertrain section, coupled to the CT17 suspension / vehicle-dynamics model (`fsae_vd`).**
-
-Chain: *configs → ECU logs → identification (gearing, shifts, launch, engine VE/efficiency from WOT torque + MAP, cooling) → coupled car (suspension + tires + aero + powertrain) → events gear by gear → driveline, diff, loads → endurance thermal / fuel / electrical → design & setup studies.*
-
-* Edit the car in `configs/ct17_powertrain.yaml` (powertrain) and `configs/ct17_baseline.yaml` (suspension, tires, mass, aero) or with `ptc.set(...)` / `cfg.set(...)` below.
-* Values tagged **PT<n>** come from the CT-17 IC Powertrain Design Binder (Michigan 2026), page *n*: 11/32 sprockets, Drexler 43 N m / 60° / 45°, motor + hub dyno, 5.2 L tank, EWP80 pump, ...
-* Every value tagged **ASSUMED** in the YAML is an estimate; `ptc.assumed_report()` lists them (section 1). Replace them as you measure.
-* Every figure and table of a run goes to `results/powertrain/<date_time>/` (`results/powertrain/latest` = the newest run).
-""")
+md(NC.header(
+    "CT17 powertrain: Yamaha R6, 6-speed, chain, Drexler FSAE V3 LSD",
+    """
+**The powertrain, coupled to the CT17 suspension / vehicle-dynamics model (`fsae_vd`).** *configs → ECU logs → identification (gearing, rolling radius, shifts, launch, engine VE / efficiency from WOT torque + MAP, cooling, fuel) → coupled car → events gear by gear → driveline, diff, loads → endurance thermal / fuel / electrical → design and setup studies*, then the same events on the multibody model.""",
+    "10 to 15 min", "results/powertrain/<date_time>/", laps="qss", more="""
+* The car is `configs/ct17_powertrain.yaml` (powertrain) and `configs/ct17_baseline.yaml` (suspension, tires, mass, aero); change parts there or with `ptc.set(...)` / `cfg.set(...)` in section 1.
+* Values tagged **PT<n>** come from the CT-17 IC Powertrain Design Binder (Michigan 2026), page *n*; **LOG** from the 2026 logs; **ASSUMED** are estimates (`ptc.assumed_report()` lists them in section 1).
+* Section 3 redoes the identification step by step so each fit can be seen. It ends with the same car as `fp.calibrate.build_car` (the car every other notebook, the website and the multibody model use): the table at the end of section 3 checks that.
+* Needs the AiM logs in `data/logs` (not in git): sections 2 and 3 identify the car from them. Without the logs, use `fp.calibrate.build_car(ROOT)`, which falls back to the stored values, as the other notebooks do.
+"""))
 code(r"""
 # --- 0. setup ------------------------------------------------------------------
 import sys, pathlib, warnings
@@ -37,10 +36,13 @@ from fsae_vd.units import parse_quantity as Q, G0
 pd.set_option("display.width", 220, "display.max_columns", 40, "display.precision", 3)
 
 LOG_DIR = ROOT / "data" / "logs"
-SKIDPAD_RESULT = 5.092          # s, grip calibration target: best CT-17 Michigan 2026 run (R 5.057 / L 5.126)
+
+# ============================ SETTINGS: everything meant to be changed is in this cell ====================
 TRACK_CALIBRATE = True          # True: scale the dyno engine by the torque the car delivered on track (logs)
                                 # False: the engine exactly as on the motor dyno (design / "what the engine can do")
-""" + NC.run_setup("powertrain"))
+REFIT_COOLING = False           # False: the stored cooling fit (both 2026 endurance stints, GPS dropouts repaired)
+                                # True: refit heat to coolant and core UA on the endurance logs here and use that
+""" + NC.MB_SETTINGS + NC.run_setup("powertrain"))
 NC.tracks_section(md, code)
 
 md("## 1. Configuration — suspension car + powertrain\nChange parts here. Units may be strings.")
@@ -76,15 +78,21 @@ summary = pd.DataFrame({k: {"duration_s": d["t"].iloc[-1] - d["t"].iloc[0], "max
 display(summary)
 """)
 
-md("## 3. Identification from the logs and the binder\n### 3a Gearing — which logged gear is which, and the final drive\nThe binder gives the sprockets (**11T / MJ Corse 32T**, p.55; the p.45 force table uses 30T). Only *final drive / rolling radius* is observable from rpm and GPS speed, so the logs then fix the effective rolling radius. The table lists every pair that would match the logs.")
+md("## 3. Identification from the logs and the binder\n### 3a Gearing — which logged gear is which, and the final drive\nThe binder gives the sprockets (**11T / MJ Corse 32T**, p.55; the p.45 force table uses 30T). Only *final drive / rolling radius* is observable from rpm and GPS speed, so the logs then fix the effective rolling radius. The table lists every pair that would match the logs. The median of speed / rpm still holds the tires' drive slip (it reads as a smaller wheel), so the radius is then read at zero tire force (`idf.rolling_radius_factor`: 0.993 on the 2026 logs).")
 code(r"""
 gid = idf.identify_gearing(logs, ptc, cfg.tires.tire_radius)
 print(f"logged gear = real gear + {gid['gear_channel_offset']}   (ratio-step fit error {gid['ratio_fit_rms_%']:.2f} %)")
 display(gid["table"]); display(gid["candidates"].head(6))
 idf.apply_gearing(ptc, gid, front=ptc.final_drive.front_sprocket, rear=ptc.final_drive.rear_sprocket,
                   tire_radius=cfg.tires.tire_radius)                 # binder sprockets; radius from the logs
+if cfg.tires.mu0 is None:
+    cfg.tires.mu0, cfg.tires.mu_fz = vd.identification.tire_from_two_points(Q("50 lbf"), 550, Q("250 lbf"), 2600)
+_v = fp.PTVehicle(cfg, ptc)
+rr = idf.rolling_radius_factor(logs, ptc, cfg.tires.tire_radius, _v.m, _v.resist)   # at zero tire force: the median above
+if rr:                                                                               # still holds the drive slip
+    ptc.wheels.rolling_radius_factor = rr["factor"]
 print("using", ptc.final_drive.front_sprocket, "/", ptc.final_drive.rear_sprocket,
-      f"rolling radius factor {ptc.wheels.rolling_radius_factor:.3f}")
+      f"rolling radius factor {ptc.wheels.rolling_radius_factor:.3f} (at zero tire force)")
 
 fig, ax = plt.subplots(1, 2, figsize=(14, 4))
 for name, d in logs.items():
@@ -127,18 +135,16 @@ ax[2].set(title="Upshift solenoid / cut duration", xlabel="ms", ylabel="count");
 
 md("### 3c Engine and driveline — motor dyno, hub dyno, logs\n* **Driveline**: every stage loss is scaled so crank → hub efficiency equals the hub dyno (73.2 hp) / motor dyno (79.2 hp), binder p.61/63.\n* **Engine**: VE, indicated efficiency and friction are fitted to the **motor dyno** torque (at the dyno's correction ambient), the **logged MAP** and the **logged fuel flow + lambda** (at the Michigan ambient, 95.9 kPa). The model then predicts the Michigan output from physics.\n* **Track factor**: crank torque at every clean WOT sample, $T = (m_{eq}a + F_{drag} + F_{roll})\\,r$ back through the driveline, divided by the model — what the car actually delivered on track.")
 code(r"""
-cfg.tires.mu0, cfg.tires.mu_fz = vd.identification.tire_from_two_points(Q("50 lbf"), 550, Q("250 lbf"), 2600) \
-    if cfg.tires.mu0 is None else (cfg.tires.mu0, cfg.tires.mu_fz)
-cfg.tires.lambda_mu = 0.6
+cfg_fit = cfg.copy(); cfg_fit.tires.lambda_mu = 0.6       # the engine fit's own vehicle (as build_car); cfg keeps the stored grip
 ptc, hub = idf.calibrate_driveline_to_hub(ptc, cfg.tires.tire_radius)
 print("hub dyno calibration:", {k: round(v, 4) if isinstance(v, float) else v for k, v in hub.items()})
-veh0 = fp.PTVehicle(cfg, ptc)
+veh0 = fp.PTVehicle(cfg_fit, ptc)
 for w in veh0.assumed: print("note:", w)
 pts = idf.wot_points(logs, veh0, ptc)
 prior = (list(ptc.engine.ve_rpm), list(ptc.engine.ve))
 dyno = idf.load_dyno(ptc.engine.dyno_file)
 ptc, eng_rep, _, map_bins = idf.fit_engine(ptc, pts, dyno=dyno)
-veh0 = fp.PTVehicle(cfg, ptc)
+veh0 = fp.PTVehicle(cfg_fit, ptc)
 pts = idf.wot_points(logs, veh0, ptc)                   # logged crank torque with the calibrated driveline
 tq_bins = idf.bin_points(pts, "T_crank")
 tf = idf.track_torque_factor(pts, veh0)
@@ -163,10 +169,24 @@ fc = {k: idf.fuel_check(d, veh0, ptc) for k, d in logs.items()}
 display(pd.DataFrame(fc).T)
 """)
 
-md("## 4. Coupled car: suspension model + powertrain\n`PTVehicle` is the `fsae_vd.Vehicle` (CT17 hardpoint kinematics, load transfer, tire model, aero) with the diff split, the diff yaw moment and the engine/gearbox tractive force. Grip is scaled so the simulated skidpad equals the Michigan result.")
+md("### 3d The same car as `build_car`\nEvery other notebook, the website and the multibody model start from `fp.calibrate.build_car`, which runs the steps above in one call. The two must agree.")
 code(r"""
-cfg, lam = fp.calibrate.grip_to_skidpad(cfg, ptc, SKIDPAD_RESULT)
-print(f"tire grip scale lambda_mu = {lam:.3f}")
+import contextlib, io
+with contextlib.redirect_stdout(io.StringIO()):
+    cfg_ref, ptc_ref, _, _ = fp.calibrate.build_car(ROOT, verbose=False, track_calibrate=TRACK_CALIBRATE, **TS.build_car_kwargs())
+_row = lambda c, p: {"rolling radius factor": p.wheels.rolling_radius_factor, "upshift time [s]": p.gearbox.upshift_time,
+                     "launch rpm": p.engine.launch_rpm, "engine torque scale": p.engine.torque_scale,
+                     "indicated efficiency": p.engine.eta_indicated, "fuel scale": p.engine.fuel_scale,
+                     "peak crank power [kW]": float(fp.Engine(p).wot(np.arange(6000, 13001, 100.0))["power"].max()) / 1e3,
+                     "tire grip scale lambda_mu": c.tires.lambda_mu}
+same = pd.DataFrame({"this notebook": _row(cfg, ptc), "build_car": _row(cfg_ref, ptc_ref)})
+same["difference %"] = 100 * (same["this notebook"] / same["build_car"] - 1)
+display(save_table(same.round(4), "same_car_as_build_car"))
+""")
+
+md("## 4. Coupled car: suspension model + powertrain\n`PTVehicle` is the `fsae_vd.Vehicle` (CT17 hardpoint kinematics, load transfer, tire model, aero) with the diff split, the diff yaw moment and the engine/gearbox tractive force.\n\n**Grip** is the stored `tires.lambda_mu` (0.6385): the corner multibody model's steady limit on the driven skidpad circle = the best logged run, 5.092 s. Each lap model has its own ratio on top (`tires.lambda_mu_model_ratio`), fitted to the same run; the quasi-steady envelope below uses its own (0.927). To recalibrate to a new skidpad: `fp.calibrate.build_car(ROOT, skidpad_time=...)`.")
+code(r"""
+print(f"tire grip scale lambda_mu = {cfg.tires.lambda_mu:.4f} (stored), per-model ratios {cfg.tires.lambda_mu_model_ratio}")
 veh = fp.PTVehicle(cfg, ptc)
 for w in veh.warnings: print("note:", w)
 tggv = veh.traction_ggv()                 # tires + diff + suspension
@@ -186,7 +206,7 @@ pd.DataFrame([fp.PTVehicle(cfg, ptc.copy().set("final_drive.rear_sprocket", z)).
               for z in ptc.final_drive.rear_sprocket_options])
 """)
 
-md("## 6. Events, gear by gear\nTmin for points: set them (Michigan 2026 values used in the vehicle-dynamics notebook are below).")
+md("## 6. Events, gear by gear (quasi-steady)\nThe archived quasi-steady solver with the full powertrain: gear by gear, shift by shift. It is what the studies of section 9 run hundreds of times; the same events on the multibody model are in section 10. Tmin for points: set them (Michigan 2026 values used in the vehicle-dynamics notebook are below).")
 code(r"""
 cfg.events.tmin_accel = cfg.events.tmin_accel or 4.176
 cfg.events.tmin_skidpad = cfg.events.tmin_skidpad or vd.scoring.infer_tmin("skidpad", 70, 5.159)
@@ -278,15 +298,29 @@ print(f"peak halfshaft torque: {tr_tc.ch['T_hs_L'].max():.0f} N m with TC, {tr_n
       f"shear stress {veh.dt.halfshaft_stress(tr_tc.ch['T_hs_L'].max()) / 1e6:.0f} MPa")
 """)
 
-md("## 8. Endurance — cooling, fuel, electrical, efficiency\nCooling parameters are fitted to the logged coolant temperature of an endurance stint (driven by the logged speed, rpm and fuel flow), then 22 km is simulated lap by lap with the temperature carried over and the engine derated when hot.")
+md("## 8. Endurance — cooling, fuel, electrical, efficiency\n* **Cooling**: heat to coolant and core UA are stored in the powertrain file, fitted on both 2026 endurance stints together (`idf.fit_thermal_stints`). Those logs lose GPS for most of the driving, so the speed is filled from engine speed and gear first (`idf.engine_speed_repair`); the thermal mass is held (free, it trades against the other two). The cell shows the stored model against a logged stint and what a refit here gives (`REFIT_COOLING = True` uses it).\n* **Fuel**: at part load the flow is linear in torque from `fuel_zero_torque` (0.47 of the full-throttle flow at zero torque, from the logs) and the ECU's logged overrun flow replaces the assumed fuel cut. The 2026 endurance ran the **normal map** (`fuel.endurance_tune_used: false`).\n* Then 22 km is simulated lap by lap (quasi-steady) with the temperature carried over and the engine derated when hot. The multibody endurance (section 10 with `\"endurance\"` in `MB_EVENTS`) does the same on the transient lap.")
 code(r"""
 end_logs = [k for k in logs if "endurance" in k.lower()]
 th_fit = None
 if end_logs:
-    d = logs[end_logs[0]]
-    ptc, th_rep, th_fit = idf.fit_thermal(d, ptc)
-    display(pd.Series(th_rep))
-    save(pp.thermal_fit(th_fit), "thermal_fit")
+    from fsae_pt.thermal import Thermal
+    from fsae_pt.fuel import props
+    COOL = ("heat_to_coolant", "ua_ref")                                   # thermal_mass_coolant held, as in the stored fit
+    refit, th_rep = idf.fit_thermal_stints({k: logs[k] for k in end_logs}, ptc, params=COOL)
+    display(pd.DataFrame({"stored (ct17_powertrain.yaml)": {p: getattr(ptc.cooling, p) for p in COOL},
+                          "refit on the logs here": {p: th_rep[p] for p in COOL}}))
+    print("coolant rms error of the refit, per stint [C]:", {k: round(v, 2) for k, v in th_rep["rms_C"].items()})
+    if REFIT_COOLING:
+        ptc = refit
+    d = logs[end_logs[0]].iloc[::10].reset_index(drop=True)                # the cooling model in use against one logged stint
+    _f = props(ptc.fuel.type)
+    fuel_W = d["fuel_rate_lps"].clip(lower=0).to_numpy() * 1e-3 * _f.rho * _f.lhv
+    v_fix = idf.engine_speed_repair(d, ptc)
+    out = Thermal(ptc).simulate(d["t"].to_numpy(), v_fix, d["rpm"].to_numpy(), fuel_W, Tc0=float(d["ect"].iloc[0]))
+    th_fit = pd.DataFrame({"t": d["t"], "ect_log": d["ect"], "ect_model": out["Tc"], "fan": out["fan"], "v": v_fix,
+                           "rpm": d["rpm"], "fuel_kW": fuel_W / 1e3, "Q_rad_kW": out["Q_rad"] / 1e3})
+    print(f"{end_logs[0]}: coolant rms error {np.sqrt(np.mean((th_fit.ect_model - th_fit.ect_log) ** 2)):.1f} C")
+    save(pp.thermal_fit(th_fit, title=f"Coolant model vs logged endurance stint ({end_logs[0]})"), "thermal_fit")
 save(pp.radiator_map(ptc), "radiator_map")
 veh = fp.PTVehicle(cfg, ptc)
 end_df, end_laps = fp.endurance(veh, tggv, tracks["endurance"], cfg.events.endurance_distance)
@@ -300,10 +334,10 @@ if end_logs:
           f"-> sim {end_df['fuel_L'].sum():.2f} L for {cfg.events.endurance_distance / 1e3:.0f} km")
 if "out_of_fuel_lap" in end_df.attrs: print("OUT OF FUEL on lap", end_df.attrs["out_of_fuel_lap"])
 """)
-md("### Normal vs endurance tune (binder p.64: 79.5 → 77.3 hp, 5.006 → 4.654 L)")
+md("### Normal vs endurance tune (binder p.64: 79.5 → 77.3 hp, 5.006 → 4.654 L)\nWhat the endurance tune would be worth. The 2026 endurance itself was driven on the normal map (the logs: the map selector never changes, and the full-throttle fuel flow, ignition and lambda are the autocross ones).")
 code(r"""
 pe = ptc.copy()
-pe.engine.torque_scale = ptc.engine.torque_scale * 77.35 / 79.48
+pe.engine.torque_scale = ptc.engine.torque_scale * ptc.fuel.endurance_tune_torque_scale     # PT64: 77.35 / 79.48 hp
 pe.engine.fuel_scale = ptc.engine.fuel_scale * ptc.fuel.endurance_tune_fuel_scale
 veh_e = fp.PTVehicle(cfg, pe)
 end_e, end_laps_e = fp.endurance(veh_e, tggv, tracks["endurance"], cfg.events.endurance_distance)
@@ -318,7 +352,7 @@ for a, (lab, row) in zip(ax, tune.iloc[:, :2].iterrows()):
     lo, hi = row.values.astype(float).min(), row.values.astype(float).max(); a.set_ylim(lo * 0.97, hi * 1.02)
 ax[1].axhline(ptc.fuel.endurance_fuel_normal * 1e3, color=pp.CAT[0], ls="--", lw=1.2, label="binder normal")
 ax[1].axhline(ptc.fuel.endurance_fuel_endurance_tune * 1e3, color=pp.CAT[1], ls="--", lw=1.2, label="binder endurance")
-ax[1].axhline(ptc.fuel.tank_volume * 1e3, color=pp.LIMIT_COLORS["braking"], lw=1.4, label="tank 5.2 L")
+ax[1].axhline(ptc.fuel.tank_volume * 1e3, color=fp.LIMIT_COLORS["braking"], lw=1.4, label="tank 5.2 L")
 ax[1].set_ylim(4.0, 5.5); ax[1].legend(fontsize=7.5)
 fig.suptitle("Endurance: normal vs endurance tune"); fig.tight_layout(); save(fig, "endurance_tune")
 """)
@@ -440,7 +474,8 @@ for k in space: best_pt.set(k[3:], None if pd.isna(b[k]) else b[k])
 fp.save_pt_config(best_pt, RUN.file("recommended_powertrain_setup.yaml"))
 print("recommended:", {k: b[k] for k in space})
 """)
-md("## 10. Save")
+NC.predictive_section(md, code, cfg="cfg", ptc="ptc", qss="res", number="10. ")
+md("## 11. Save")
 code(r"""
 for e in ("acceleration", "skidpad", "autocross", "endurance"):
     if e in res.laps: save_table(res.laps[e].frame(), f"sim_{e}_full_vehicle", sub="laps", index=False)

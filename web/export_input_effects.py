@@ -52,7 +52,6 @@ WHY = [
      "Suspension geometry comes from the hard points; edit them on the Suspension page instead."),
     (("vehicle:steering.",), "The lap model has no steering system; only Ackermann is used."),
     (("vehicle:tire_dynamics.",), "Tire temperature and carcass dynamics are not in the lap model."),
-    (("vehicle:aero.ambient_temperature_C", "vehicle:aero.ambient_pressure"), "The aero model uses the air density (aero.rho) directly."),
 ]
 
 
