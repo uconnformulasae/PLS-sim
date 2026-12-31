@@ -5,6 +5,8 @@
                         front sprocket and effective rolling radius
 * ``shift_events``      upshift / downshift torque-interruption times
 * ``launch_info``       launch-control rpm and clutch lock-up speed
+* ``launch_runs``       the logged standing starts (speed, rpm, throttle from the launch)
+* ``fit_launch``        friction of the spinning tire against sliding speed, from those
 * ``wot_points``        crank torque and MAP vs rpm from full-throttle running
                         (F = m_eq a + drag + rolling, back through the driveline)
 * ``fit_engine``        VE table + indicated efficiency fitted to torque AND MAP
@@ -369,6 +371,68 @@ def launch_info(df, pt, tire_radius):
 
 
 # --------------------------------------------------------------------------- torque from WOT
+GPS_LAG = 0.09      # s the logger's GPS speed runs behind its accelerometer (2026 acceleration logs: 0.05-0.10 s)
+
+
+def launch_runs(logs: dict, span=2.6, tps_full=95.0):
+    """The standing starts in the acceleration logs: one row per run with its traces from the launch
+    (``t`` [s, GPS lag taken out], ``v`` [m/s, the unsmoothed GPS speed], ``rpm``, ``tps``), the 0-20 m and
+    0-75 m times, and ``full_throttle`` (the pedal flat from 0.3 s to the first upshift)."""
+    from fsae_vd.validate_mb import log_accel_runs
+    rows = []
+    for name, df in logs.items():
+        if "accel" not in name.lower() or not {"v", "v_s", "s", "rpm"} <= set(df):
+            continue
+        t, s = df["t"].to_numpy(), df["s"].to_numpy()
+        for n, (k, e) in enumerate(log_accel_runs(df)):
+            m = slice(max(k - 10, 0), int(np.searchsorted(t, t[k] + span + GPS_LAG)) + 1)
+            tr = t[m] - t[k] - GPS_LAG
+            tps = df["tps"].to_numpy()[m] if "tps" in df else np.full(tr.size, np.nan)
+            w = (tr > 0.3) & (tr < 1.8)
+            rows.append({"log": name, "run": n, "t": tr, "v": df["v"].to_numpy()[m], "rpm": df["rpm"].to_numpy()[m], "tps": tps,
+                         "t_20m": float(np.interp(s[k] + 20.0, s, t) - t[k]), "t_75m": float(t[e] - t[k]),
+                         "full_throttle": bool(np.nanmin(tps[w]) >= tps_full) if w.any() else False})
+    return rows
+
+
+def fit_launch(logs: dict, veh, shift=0.05, window=(0.1, 2.0), full_throttle_only=True):
+    """``launch.sliding_speed_decay`` and ``launch.clutch_release_time`` from the logged standing starts: the
+    as-driven launch of ``fsae_pt.dynamics.DrivelineModel`` against the logged speed over ``window`` seconds, each
+    run free to slide up to ``shift`` s in time (the launch instant is known to a few samples). The decay sets
+    the acceleration while the tires spin, the release time how softly the launch begins (the tires break loose
+    at about a fifth of the clutch's capacity). Only the launches at full throttle count unless told otherwise
+    (the model drives at full throttle). Returns a dict: the fitted values, the rms speed error, the model's and
+    each run's 0-20 m and 0-75 m times. Does not change ``veh``."""
+    from scipy.optimize import minimize
+
+    from .dynamics import DrivelineModel
+    runs = launch_runs(logs)
+    use = [r for r in runs if r["full_throttle"] or not full_throttle_only]
+    if not use:
+        return None
+    la = veh.ptc.launch
+    keep = (la.sliding_speed_decay, la.clutch_release_time)
+    tt = np.arange(window[0], window[1] + 1e-9, 0.05)
+    offs = np.linspace(-shift, shift, 11)
+
+    def err(p):
+        la.sliding_speed_decay, la.clutch_release_time = float(np.clip(abs(p[0]), 5.0, 500.0)), float(np.clip(abs(p[1]), 0.02, 4.0))
+        r = DrivelineModel(veh).launch_and_shifts(window[1] + shift + 0.05, traction_control=False)
+        e = [min(np.sqrt(np.mean((np.interp(tt + o, r.t, r.ch["v"]) - np.interp(tt, q["t"], q["v"])) ** 2)) for o in offs) for q in use]
+        return float(np.sqrt(np.mean(np.square(e))))
+    try:
+        res = minimize(err, [keep[0] or 40.0, max(keep[1], 0.5)], method="Nelder-Mead",
+                       options={"xatol": 0.02, "fatol": 0.002, "maxfev": 60})
+        err(res.x)
+        fit = {"sliding_speed_decay": la.sliding_speed_decay, "clutch_release_time": la.clutch_release_time}
+        times, _ = DrivelineModel(veh).launch_times()
+    finally:
+        la.sliding_speed_decay, la.clutch_release_time = keep
+    return {**fit, "rms_speed": float(res.fun), "runs_used": [(q["log"], q["run"]) for q in use],
+            "model": {"t_20m": times[20.0], "t_75m": times[75.0]},
+            "logged": [{k: q[k] for k in ("log", "run", "t_20m", "t_75m", "full_throttle")} for q in runs]}
+
+
 def wot_points(logs: dict, veh, pt: PTConfig, tps_min=95.0, min_gear=2, slip_tol=0.04, drive_slip=0.12, ay_max=0.4):
     """Crank torque (and MAP) at every clean full-throttle sample of the logs with a confirmed speed
     (``speed_checked_logs``). The engine may run up to ``drive_slip`` above the free-rolling rpm (the driven tires'

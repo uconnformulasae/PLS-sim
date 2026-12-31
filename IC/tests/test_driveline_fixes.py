@@ -51,7 +51,7 @@ def test_losses_take_from_drive_and_add_to_engine_braking(veh, sign):
     ig, cap = m.dt.gears[1], 50.0
     wa = 60.0
     we = (wa * m.dt.fd * ig + sign * 100.0) * m.ip                       # clutch slipping hard: T_clutch = +- cap
-    d = m.rhs(0.0, np.array([we, wa, 0, 0, wa, wa, wa * m.r]), 2, 1.0, False, cap, 0.0)
+    d = m.rhs(0.0, np.array([we, wa, 0, 0, wa, wa, wa * m.r, 0, 0, 0]), 2, 1.0, False, cap)
     ratio = d[1] * m.J_a / (sign * cap * ig * m.dt.fd)
     assert ratio == pytest.approx(m.eta if sign > 0 else 1 / m.eta, rel=1e-6)
 

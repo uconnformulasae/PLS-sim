@@ -23,7 +23,8 @@ Results go to `results/<notebook>/<date_time>/` (`latest` is the newest run).
   *standard* (corner model), *predictive* (full multibody car with the split rear axle; an autocross takes hours).
   The two `multibody/` notebooks load the car exactly as the config files store it (`fsae_susp.stored_car`), the same
   car as the website, so their times agree with the site. The other notebooks refit the engine to the logs when they
-  load (`fsae_susp.baseline_car`), so their *Predictive check* times differ (acceleration 4.36 s against 4.20 s).
+  load (`fsae_susp.baseline_car`). Since 2026-12-28 the stored engine is that same log fit, so the two agree closely
+  (predictive acceleration 4.360 s stored against 4.362 s refit on loading).
 * **Archived quasi-steady** (`legacy/qss`): seconds per lap. The design-study notebooks use it to rank many variants
   against each other. Its times are not the ones to quote.
 

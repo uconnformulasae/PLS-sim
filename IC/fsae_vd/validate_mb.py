@@ -136,7 +136,7 @@ def lqr_gains(model, track, res, weights=None, rest=0.01, rho=1.0, ds_sub=0.1, f
 
 def replay(model, track, res, dt=0.01, feedback=True, k_n=0.2, k_xi=1.0, k_v=None, t_max=None, k_slip=3000.0,
            start_speed=None, k_r=0.0, driver="predictive", lqr=None, steer_max_deg=25.0, dt_ctrl=0.05,
-           predictive=None):
+           predictive=None, start_s=None, stop_s=None):
     """Forward time simulation of ``res`` (an OCPResult of ``model`` on ``track``): the drivability check.
 
     ``driver="predictive"`` (the standard): ``predictive_driver.PredictiveDriver`` re-plans a 20 m look-ahead
@@ -162,7 +162,10 @@ def replay(model, track, res, dt=0.01, feedback=True, k_n=0.2, k_xi=1.0, k_v=Non
 
     ``start_speed`` [m/s]: begin at the first mesh point at or above this speed (credited with the
     optimal time to reach it). Default: 5 m/s on an open track for the lumped-axle model, whose
-    fixed-relaxation slip states are too stiff to integrate from a 1 m/s launch; 0 otherwise."""
+    fixed-relaxation slip states are too stiff to integrate from a 1 m/s launch; 0 otherwise.
+
+    ``start_s`` / ``stop_s`` [m]: replay only that stretch, from the optimal state at ``start_s`` (to study one
+    corner in minutes; the result is not a lap: ``completed`` is False)."""
     names = list(model.u_names)
     i_d = names.index("delta")
     torque = "T_drive" in names
@@ -189,6 +192,8 @@ def replay(model, track, res, dt=0.01, feedback=True, k_n=0.2, k_xi=1.0, k_v=Non
     if start_speed is None:              # (the predictive driver: its 2 m look-ahead model is too coarse for the
         start_speed = 5.0 if (not closed and (not torque or driver == "predictive")) else 0.0   # 1 m/s launch)
     k0 = int(np.argmax(X[i_u] >= start_speed)) if np.any(X[i_u] >= start_speed) else 0
+    if start_s is not None:              # diagnosis: one stretch of the lap, started on the optimal state at start_s
+        k0 = int(np.argmax(S >= start_s))
     x = X[:, k0].copy()
     s = float(S[k0])
     from .ocp import road_at
@@ -310,6 +315,9 @@ def replay(model, track, res, dt=0.01, feedback=True, k_n=0.2, k_xi=1.0, k_v=Non
         t += dt
         rows.append({"t": t, "s": s, **{nm: x[j] for j, nm in enumerate(xn)},
                      **{nm: u[j] for j, nm in enumerate(names)}, "n_ref": n_ref, "u_ref": u_ref})
+        if stop_s is not None and s >= stop_s:
+            err = f"stopped at stop_s = {stop_s:g} m (a stretch, not a lap)"
+            break
         if abs(x[i_n]) > 10.0 or x[i_u] < 0.5:
             err = f"left the track or stopped at t = {t:.3f} s, s = {s:.1f} m"
             break
@@ -351,11 +359,11 @@ def chassis_check(veh, track, res, driver_level=1.0, dynamic_tires=False):
 
 
 # =========================================================================== logs
-def log_accel_time(df, length=75.0, v_launch=1.0, v_run=15.0, v_stop=0.15):
-    """75 m times of the acceleration runs in a log. A run is a stretch where the speed passes
+def log_accel_runs(df, length=75.0, v_launch=1.0, v_run=15.0, v_stop=0.15):
+    """(launch index, finish index) of the acceleration runs in a log. A run is a stretch where the speed passes
     ``v_run``; it starts at the launch: the last stationary sample (speed <= ``v_stop``) in the
     2 s before the car passed ``v_launch`` (after rolling up to the line) and ends ``length`` meters of the log's distance
-    channel ``s`` later. Speed channel ``v_s``. Returns a list, one time per run."""
+    channel ``s`` later. Speed channel ``v_s``."""
     t, v, s = df["t"].to_numpy(), df["v_s"].to_numpy(), df["s"].to_numpy()
     out = []
     i = 0
@@ -375,12 +383,18 @@ def log_accel_time(df, length=75.0, v_launch=1.0, v_run=15.0, v_stop=0.15):
             k = w0 + int(still[-1]) if still.size else k - int(np.argmin(v[w0:k + 1][::-1]))
             e = np.searchsorted(s, s[k] + length)
             if e < n:
-                out.append(float(t[e] - t[k]))
+                out.append((int(k), int(e)))
         nxt = np.flatnonzero(v[j:] < v_launch)
         if not nxt.size:
             break
         i = j + nxt[0]
     return out
+
+
+def log_accel_time(df, length=75.0, **kw):
+    """75 m times of the acceleration runs in a log (``log_accel_runs``): a list, one time per run."""
+    t = df["t"].to_numpy()
+    return [float(t[e] - t[k]) for k, e in log_accel_runs(df, length, **kw)]
 
 
 def log_run_times(df, v_move=3.0, min_len_s=20.0):

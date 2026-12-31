@@ -101,6 +101,21 @@ clutch:
   torque_capacity: 140            # ASSUMED  N m at the crank, wet multi-plate slipper clutch
   inertia: 0.012                  # ASSUMED  kg m^2 clutch basket + plates + input shaft (at clutch speed)
 
+launch:                           # the standing start as driven (fsae_pt/dynamics.py); fit: fsae_pt.identify.fit_launch
+  clutch_release_time: 0.10       # LOG      s. The logged engine speed dips 2000-2500 rpm within 0.1 s of the launch and is back on the
+                                  #          limiter by 0.3 s: the clutch is let go at once. The speed traces do not pin it (0.1-0.5 s fit alike)
+  limiter_band: 100               # ASSUMED  rpm over which the launch limiter takes the torque away (logged: 12 150-12 300 rpm held)
+  slip_data_max: 0.20             # TTC      largest slip ratio in the drive / brake runs: past it the friction is held at its value there
+  sliding_speed_ref: 2.2          # TTC      m/s of sliding at that slip (25 mph runs)
+  sliding_speed_decay: 38         # LOG fit  m/s: friction of a spinning tire x 1 / (1 + (v_slide - ref) / decay). Fitted 2026-12-31 to the two
+                                  #          full-throttle 2026 acceleration launches (speed within 0.3-0.4 m/s rms over the first 2 s; 36-42
+                                  #          fit alike, fit_launch gives 41 with a 0.5 s release). As driven: 0-20 m 2.47 s, 75 m 4.90 s; logged
+                                  #          2.51-2.56 s and 4.90-4.96 s by the accelerometer (2.59-2.60 s and 5.00 s by the smoothed GPS speed);
+                                  #          the two part-throttle launches 2.58-2.73 s and 5.00-5.20 s
+  slip_max: 10                    #          largest slip ratio the curve is read at (a spinning tire at rest)
+  first_shift_slip: 0.08          # LOG      rear slip at which 2nd is taken: logged at 15-16 m/s, 2.1-2.3 s (the limiter road speed is 16.5 m/s)
+  weight_transfer_tau: 0.10       # ASSUMED  s lag of the load transfer through the springs (the EV launch simulation uses 0.2, tagged uncertain)
+
 gearbox:
   primary_ratio: 2.073            # R6  85/41
   gear_ratios: [2.583, 2.000, 1.667, 1.444, 1.286, 1.150]   # R6  31/12 32/16 30/18 26/18 27/21 23/20

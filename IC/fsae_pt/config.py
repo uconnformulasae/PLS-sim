@@ -111,6 +111,22 @@ class Clutch:
 
 
 @dc.dataclass
+@dc.dataclass
+class Launch:
+    """The standing start as the drivers do it (``fsae_pt.dynamics.DrivelineModel``): the clutch is let go with the
+    engine on the launch limiter and the rear tires spin until the car has caught up with them."""
+    clutch_release_time: float = F(0.10, "time over which the clutch is let go (0 to full capacity)", "LOG fit", "s")
+    limiter_band: float = F(100.0, "engine speed band over which the launch limiter takes the torque away", "ASSUMED", "rpm")
+    slip_data_max: Optional[float] = F(0.20, "largest slip ratio the tire data covers: beyond it the friction is held at its value there "
+                                       "(the fitted curve's own tail is an extrapolation); None = the curve as fitted", "TTC", "-")
+    sliding_speed_ref: float = F(2.2, "sliding speed up to which the tire data holds (slip 0.2 at the 25 mph of the TTC drive / brake runs)", "TTC", "m/s")
+    sliding_speed_decay: Optional[float] = F(None, "sliding speed over which the friction of a spinning tire halves beyond sliding_speed_ref: "
+                                             "force x 1 / (1 + (v_slide - ref) / decay); None = no fall", "LOG fit", "m/s")
+    slip_max: float = F(10.0, "largest slip ratio the tire curve is read at (a spinning tire at rest)", "", "-")
+    first_shift_slip: float = F(0.08, "rear slip ratio at which the driver takes 2nd (the engine sits on the limiter until then)", "LOG", "-")
+    weight_transfer_tau: float = F(0.10, "lag of the load transfer carried by the springs (pitch); the anti-squat share is immediate", "ASSUMED", "s")
+
+
 class Gearbox:
     primary_ratio: float = F(2.073, "", "R6", "-")
     gear_ratios: list = FL(lambda: [2.583, 2.0, 1.667, 1.444, 1.286, 1.15], "", "R6", "-")
@@ -255,6 +271,7 @@ class PTConfig:
     fuel: Fuel = dc.field(default_factory=Fuel)
     clutch: Clutch = dc.field(default_factory=Clutch)
     gearbox: Gearbox = dc.field(default_factory=Gearbox)
+    launch: Launch = dc.field(default_factory=Launch)
     driver: Driver = dc.field(default_factory=Driver)
     final_drive: FinalDrive = dc.field(default_factory=FinalDrive)
     differential: Differential = dc.field(default_factory=Differential)

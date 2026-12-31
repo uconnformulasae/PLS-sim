@@ -1,6 +1,6 @@
 {
   "ocp_corner_autocross": {
-    "time": 36.30536359643412,
+    "time": 36.41605694827372,
     "kind": "ocp",
     "grade": "A"
   },
@@ -10,20 +10,20 @@
     "grade": "A"
   },
   "ocp_mbd_autocross": {
-    "time": 37.990192994235656,
+    "time": 38.11242203316893,
     "kind": "ocp",
     "grade": "A"
   },
   "qss_acceleration": {
-    "time": 4.450716897724919,
+    "time": 4.5971612305558045,
     "kind": "qss"
   },
   "qss_autocross": {
-    "time": 40.34548761379311,
+    "time": 40.67543324538451,
     "kind": "qss"
   },
   "qss_endurance": {
-    "time": 132.04089687093486,
+    "time": 132.7668594958153,
     "kind": "qss"
   },
   "qss_skidpad": {

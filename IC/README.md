@@ -302,7 +302,9 @@ fsae_pt/
   vehicle_pt.py   PTVehicle (coupling to fsae_vd), traction GGV
   lapsim_pt.py    old name of legacy/qss/lapsim_pt.py, the archived gear-by-gear solver: shift dead time, launch clutch slip, rev limiter, limit flags;
                   per-point powertrain channels; events; lap-by-lap endurance (thermal, fuel, battery)
-  dynamics.py     transient driveline (launch control, traction control, shift shock, halfshaft wind-up);
+  dynamics.py     launch simulator: the standing start as driven (clutch dump, wheelspin on the limiter) and with the slip controlled,
+                  on the car's MF 6.1 tire; shift shock, halfshaft wind-up;
+  vdkernel.py     the EV team's launch simulation (a vdkernel checkout beside this repository, read only) as an independent check;
                   rhs()/wheel_torques() are the hooks for a future multibody chassis
   identify.py     from the AiM/Syvecs logs: gear offset, final drive, rolling radius, shift times, launch rpm,
                   WOT torque + MAP -> engine fit, barometric pressure, cooling fit, fuel check

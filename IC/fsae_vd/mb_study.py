@@ -99,6 +99,12 @@ class MBSettings:
     steer_rate: float = 2.0          # rad/s at the road wheels
     steer_max_deg: float = 25.0
     v0: float = 1.0                  # m/s at the start of an open track
+    launch: str = "rolling"          # acceleration event, IC car: "rolling" = the lap starts at ``v0`` with the tires
+                                     # gripping (the car's potential); "driven" = a standing start by the launch
+                                     # simulator (fsae_pt.dynamics) as the drivers launch (clutch let go on the launch
+                                     # limiter, rear tires spinning) until the tires have hooked up in 2nd gear, the
+                                     # multibody car from there; "controlled" = the same with the slip held at the
+                                     # tire's peak
     tire_temp_C: float | None = None # corner model tire temperature (None = optimum: warm tires)
     driveline: str = "rigid"         # "mbd" / "corner": "halfshafts" = split rear axle (carrier, side gears, two
                                      # torsional shafts, the Drexler between them); "rigid" = one axle speed
@@ -126,7 +132,7 @@ class MBSettings:
 
     def key(self):
         return (self.model, self.ds, self.half_width, self.center_line, self.margin, self.steer_rate,
-                self.steer_max_deg, self.v0, self.driveline, self.skidpad_steady)
+                self.steer_max_deg, self.v0, self.driveline, self.skidpad_steady, self.launch)
 
 
 @dc.dataclass
@@ -146,10 +152,13 @@ class MBResult:
     elapsed: float = 0.0
     name: str = ""
     mass: float = float("nan")      # vehicle mass [kg] (for accelerations from forces)
+    launch: dict | None = None      # standing start ahead of the lap (MBSettings.launch): {"mode", "time" [s], "s" [m],
+                                    # "v" [m/s] at the hand-over, "t_20m", "trace": DataFrame t, s, v, ax, rpm, gear, slip}
 
     @property
     def time(self):
-        return self.ocp.time
+        """The event's time: the standing start, if one was run, and the optimal lap from its hand-over."""
+        return self.ocp.time + (self.launch["time"] if self.launch else 0.0)
 
     @property
     def df(self):
@@ -158,7 +167,7 @@ class MBResult:
     def summary(self) -> pd.Series:
         o, rp = self.ocp, self.replay
         d = {"event": self.event, "model": self.settings.model, "grade": self.grade,
-             "lap time [s]": o.time, "quasi-steady [s]": float(self.qss.time) if self.qss is not None else np.nan,
+             "lap time [s]": self.time, "quasi-steady [s]": float(self.qss.time) if self.qss is not None else np.nan,
              "logged [s]": (self.log or {}).get("time", np.nan),
              "consistent": o.success, "optimal": getattr(o, "optimal", False),
              "constraint violation": getattr(o, "constr_viol", np.nan), "IPOPT iterations": o.iterations,
@@ -221,7 +230,7 @@ def assess(r: MBResult) -> MBResult:
         ch.append(("ok" if e <= 0.005 else "warn",
                    f"mesh {r.settings.ds / 2:g} m gives {r.mesh_time:.3f} s ({100 * e:.2f} % change)"))
     if r.qss is not None and np.isfinite(o.time):
-        ratio = o.time / float(r.qss.time)
+        ratio = r.time / float(r.qss.time)
         if ratio < 0.85:
             own = getattr(r.track, "has_boundaries", False)
             ch.append(("warn", f"{100 * (1 - ratio):.0f} % faster than the quasi-steady lap: mostly the racing line"
@@ -270,6 +279,7 @@ class Study:
         self._last = {}               # (event, settings.key()) -> last OCPResult (warm start)
         self._qss = {}
         self._tracks = {}
+        self._launch = {}
         self.history: list = []       # every MBResult of this study
 
     # ------------------------------------------------------------------ setup
@@ -442,13 +452,42 @@ class Study:
                           steer_max_deg=settings.steer_max_deg, v0=None if tr.closed else settings.v0,
                           max_iter=settings.max_iter, use_track_bounds=not settings.center_line)
 
-    def optimizer(self, event, settings: MBSettings, ds=None):
+    def optimizer(self, event, settings: MBSettings, ds=None, track=None):
+        """``track``: another track than the event's own (the acceleration run after a standing start)."""
         from .ocp import LapOCP
         m = self.model(settings)
-        k = (id(m), event, settings.key(), ds)
+        k = (id(m), event, settings.key(), ds, None if track is None else round(float(track.length), 6))
         if k not in self._ocps:
-            self._ocps[k] = LapOCP(m, self.track(event), self.ocp_options(event, settings, ds))
+            self._ocps[k] = LapOCP(m, track if track is not None else self.track(event), self.ocp_options(event, settings, ds))
         return self._ocps[k]
+
+    def launch(self, mode="driven"):
+        """The standing start of the acceleration event on the launch simulator (``fsae_pt.dynamics.DrivelineModel``:
+        engine, clutch, halfshafts, the car's own tire far past its peak), up to the hand-over to the lap: the car
+        in 2nd gear with the clutch closed and the rear tires gripping again. ``mode``: "driven" (as the drivers
+        launch) or "controlled" (slip held at the tire's peak). None for a car without that driveline (the EV)."""
+        veh = self.vehicle()
+        if hasattr(veh, "tables0") or not hasattr(veh, "ptc"):
+            return None
+        if mode not in ("driven", "controlled"):
+            raise ValueError("launch must be 'rolling', 'driven' or 'controlled'")
+        k = (mode, self._setup_key())
+        if k not in self._launch:
+            from fsae_pt.dynamics import DrivelineModel
+            dm = DrivelineModel(veh)
+            r = dm.launch_and_shifts(8.0, traction_control=(mode == "controlled"), distance=float(self.cfg0.events.accel_length))
+            c = r.ch
+            up = np.flatnonzero(c["gear"] > 1)
+            if not up.size:
+                raise RuntimeError("the launch simulator did not reach 2nd gear on the acceleration course")
+            # hooked up: 2nd gear in, the torque back after the shift, the slip at a gripping tire's
+            ok = np.flatnonzero((r.t >= r.t[up[0]] + dm.pt.gearbox.upshift_time + 0.10) & (np.abs(c["slip_L"]) < 0.08))
+            i = int(ok[0]) if ok.size else len(r.t) - 1
+            self._launch[k] = {"mode": mode, "time": float(r.t[i]), "s": float(c["s"][i]), "v": float(c["v"][i]),
+                               "t_20m": float(np.interp(20.0, c["s"], r.t)), "shift_time": float(r.t[up[0]]),
+                               "trace": pd.DataFrame({"t": r.t, "s": c["s"], "v": c["v"], "ax": c["ax"], "rpm": c["rpm"],
+                                                      "gear": c["gear"], "slip": c["slip_L"]}).iloc[:i + 1]}
+        return self._launch[k]
 
     def estimate_seconds(self, event, settings: MBSettings):
         """Rough wall time of a run on this machine (from the 2026 autocross / skidpad timings)."""
@@ -523,6 +562,19 @@ class Study:
 
         say("vehicle and track")
         tr = self.track(event)
+        launch = other = None
+        if event == "acceleration" and settings.launch != "rolling":
+            say(f"standing start ({settings.launch}) on the launch simulator")
+            launch = self.launch(settings.launch)
+            if launch is not None and launch["s"] < tr.length - 5.0:
+                from .track import straight
+                asked = settings
+                other = tr = straight(tr.length - launch["s"], 0.5, name="acceleration").with_width(ACCEL_HALF_WIDTH)
+                settings = dc.replace(settings, v0=launch["v"])
+                say(f"hand-over at {launch['time']:.2f} s, {launch['s']:.1f} m, {launch['v']:.1f} m/s: the lap is the "
+                    f"remaining {tr.length:.1f} m")
+            else:
+                launch = None
         qss = None
         if settings.qss_check or settings.warm_start == "trim":
             say("quasi-steady lap (legacy/qss, comparison)")
@@ -530,7 +582,7 @@ class Study:
         say(f"chassis model ({settings.model})")
         self.model(settings)
         say(f"building the optimizer ({int(round(tr.length / settings.ds))} intervals)")
-        ocp = self.optimizer(event, settings)
+        ocp = self.optimizer(event, settings, track=other)
         key = (event, settings.key(), settings.tire_temp_C)
         same = self._last.get(key + (self._setup_key(),))
         if same is not None:
@@ -559,13 +611,14 @@ class Study:
                 profile = plan_profile(ocp.model, tr, v0=None if ocp.closed else settings.v0,
                                        say=lambda t: say("speed plan: " + t))
                 say(f"steady-state trims along the model's speed plan ({profile.time:.2f} s), then solving")
-            res = ocp.solve(qss=qss, guess=guess, progress=prog, profile=profile)
+            res = ocp.solve(qss=None if launch else qss, guess=guess, progress=prog, profile=profile)
             if stop["v"]:
                 raise StopRequested(f"stopped at iteration {res.iterations}")
             if res.success:
                 self._last[key] = res
                 self._last[key + (self._setup_key(),)] = res
-        r = MBResult(event, settings, dict(self.overrides), tr, res, qss, name=name or event, mass=float(self.vehicle().m))
+        r = MBResult(event, asked if launch else settings, dict(self.overrides), tr, res, qss, name=name or event,
+                     mass=float(self.vehicle().m), launch=launch)
         if os.environ.get("LAPSIM_SAVE") and res.success:          # keep the solved lap: hours of work, reusable
             res.save(Path(os.environ["LAPSIM_SAVE"]) / f"{type(self.vehicle()).__name__}_{settings.model}_{event}.npz")
         if res.success and settings.replay:
@@ -576,7 +629,7 @@ class Study:
                 r.checks.append(("warn", f"replay error: {e}"))
         if res.success and settings.mesh_check:
             say(f"mesh check ({settings.ds / 2:g} m)")
-            fine = self.optimizer(event, settings, ds=settings.ds / 2)
+            fine = self.optimizer(event, settings, ds=settings.ds / 2, track=other)
             rf = (fine.solve_steady() if event == "skidpad" and settings.skidpad_steady
                   else fine.solve(guess=res, progress=prog))
             if stop["v"]:

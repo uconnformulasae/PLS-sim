@@ -32,26 +32,46 @@ import numpy as np
 TRACK_WEIGHTS = {"n": 10.0, "xi": 5.0, "u": 2.0, "v": 1.0, "r": 1.0, "omega": 0.1}
 INPUT_WEIGHT = 0.1        # deviation from the optimal input (scaled)
 RATE_WEIGHT = 0.05        # input change per interval (scaled), the first against the input being held
-PEDAL_OVERLAP = 0.05      # drive x brake (scaled; the lap optimizer's w_both_pedals): one pedal at a time
+PEDAL_OVERLAP = 5.0       # drive x brake (scaled): one pedal at a time. 0.05 (the lap optimizer's w_both_pedals) until
+#   2026-12-30: plans then held full drive against 450 N m of brake in the hairpins (2.25 s of the 2026 autocross
+#   replay with both pedals over 100 N m). Replays of that lap (stored log-fit engine, multibody, 400 iterations):
+#     0.05: 1.6 %, 0.16 m, 2.25 s overlap | 0.5: 1.6 %, 0.21 m, 0.30 s | 2: 1.2 %, 0.36 m, 0.45 s
+#     5: 1.4 %, 0.19 m, none | 10: 0.7 %, 0.28 m, none | 20: 2.4 %, 0.24 m, none
+#   The scatter is run-to-run sensitivity at the two hairpins, larger than the weight's own effect; from 5 up the
+#   overlap is gone and no plan fails. ``pedal_overlap`` overrides it.
 TERMINAL = 10.0           # end-of-horizon state weight, times TRACK_WEIGHTS
 
 
 class PredictiveDriver:
     """Receding-horizon tracking of an optimal lap (``res``: ``ocp.OCPResult`` of ``model`` on ``track``).
 
-    ``horizon`` [m] look-ahead, split into intervals of the lap's own mesh spacing; ``degree`` Radau points per
+    ``horizon`` [m] look-ahead, split into intervals of the lap's mesh spacing over ``refine``; ``degree`` Radau points per
     interval; ``steer_max_deg`` / ``steer_rate`` [rad/s] as the lap optimizer; ``weights`` override
-    ``TRACK_WEIGHTS``; ``max_iter`` IPOPT iterations per update (warm-started from the last plan)."""
+    ``TRACK_WEIGHTS``; ``refine`` plan intervals per lap interval (2: 1 m on a 2 m lap; at 1 the plan's inputs cannot
+    follow a steering reversal the lap makes inside one interval, and the car over-slows the hairpins);
+    ``second_look``: when a warm-started plan took more IPOPT iterations than this, or its cost jumped, plan again from
+    the lap itself and keep the cheaper (None: never; without it a poor local plan braked late at 208 m of the 2026
+    autocross, 0.54 m wide); ``pedal_overlap`` overrides ``PEDAL_OVERLAP``; ``max_iter`` IPOPT iterations per update (warm-started from the last plan). 400 since
+    2026-12-30: at 150, two plans ran out at the 360 m hairpin entry of the 2026 autocross (stored log-fit engine,
+    multibody), the restarted plans over-braked and the replay came out 2.8 % and 0.84 m off; at 400, 1.6 % and
+    0.16 m, in the same wall time. With ``refine`` 2 and ``second_look`` 30 (2026-12-30, IC, log-fit engine): autocross
+    38.185 s against 38.112 s (0.2 %, 0.04 m), endurance lap 124.126 s against 123.934 s (0.2 %, 0.08 m), no failed plan.
+    Tried and removed (2026-12-30): plan intervals placed on the lap's own mesh instead of starting at the car. With
+    2 m intervals it took the loss at the 360 m hairpin from 0.34 s to 0.02 s but ran 0.32 m wide at 230 m (1.8 %);
+    with ``refine`` 2 it made the autocross replay worse, 3.6 % and 0.89 m at 231 m against 0.2 % and 0.04 m."""
 
     def __init__(self, model, track, res, horizon=20.0, degree=3, steer_max_deg=25.0, steer_rate=2.0,
-                 weights=None, max_iter=150, v_min=1.0):
+                 weights=None, max_iter=400, v_min=1.0, pedal_overlap=None,
+                 refine=2, second_look=30):
         from .ocp import _scale
         t0 = time.time()
         self.model, self.track = model, track
         self.S, self.X, self.U = (np.asarray(a, float) for a in (res.s_mesh, res.x_mesh, res.u_mesh))
         self.L = float(self.S[-1])
         self.closed = bool(getattr(res, "closed", track.closed))
-        h = float(np.mean(np.diff(self.S)))
+        self.refine, self.second_look = int(refine), second_look
+        self.h_lap = float(np.mean(np.diff(self.S)))
+        h = self.h_lap / self.refine                   # one plan interval
         N = max(2, int(round(horizon / h)))
         self.N, self.h, self.d = N, h, degree
         nx, nu, nz = model.nx, model.nu, model.nz
@@ -131,7 +151,8 @@ class PredictiveDriver:
         i_dr = un.index("T_drive") if "T_drive" in un else un.index("F_drive")
         i_br = un.index("T_brake") if "T_brake" in un else un.index("F_brake")
         Ud = Uv[i_dr, :]
-        J += PEDAL_OVERLAP * ca.sum2(0.5 * (Ud + ca.sqrt(Ud * Ud + 1e-4)) * Uv[i_br, :])
+        w_ov = PEDAL_OVERLAP if pedal_overlap is None else float(pedal_overlap)
+        J += w_ov * ca.sum2(0.5 * (Ud + ca.sqrt(Ud * Ud + 1e-4)) * Uv[i_br, :])
         wv = ca.vertcat(ca.vec(Xk), ca.vec(Xc), ca.vec(Zc), ca.vec(Uv))
         pv = ca.vertcat(P_x0, ca.vec(P_xr), ca.vec(P_ur), ca.vec(P_k), ca.vec(P_rd), P_up, ca.vec(P_dt))
         self.lbg, self.ubg = np.concatenate(lbg), np.concatenate(ubg)
@@ -165,6 +186,7 @@ class PredictiveDriver:
         self._lam = None
         self._plan = None                              # last converged plan: (s at its start, inputs nu x N)
         self.solves, self.failures, self.seconds = 0, 0, 0.0
+        self.second_looks, self.replaced, self._f_last = 0, 0, np.inf   # re-plans from the lap, and how many were better
         self.build_seconds = time.time() - t0
 
     # ------------------------------------------------------------------ references
@@ -173,12 +195,15 @@ class PredictiveDriver:
         return np.mod(s, self.L) if self.closed else np.clip(s, 0.0, self.L)
 
     def _ref(self, s0):
-        sk = self._wrap(s0 + self.h * np.arange(self.N + 1))
+        """References along the horizon from ``s0``: N intervals of the plan spacing starting at the car."""
+        N, h = self.N, self.h
         per = self.L if self.closed else None
+        raw = s0 + h * np.arange(N + 1)
+        ki = np.minimum((self._wrap(raw[:-1] + 0.5 * h) / self.h_lap).astype(int), self.U.shape[1] - 1)   # the lap's input at mid-interval
+        sk = self._wrap(raw)
         xr = np.array([np.interp(sk, self.S, self.X[i], period=per) for i in range(self.X.shape[0])])
-        ki = np.minimum((sk[:-1] / self.h).astype(int), self.U.shape[1] - 1)
         ur = self.U[:, ki]
-        s_col = self._wrap((s0 + self.h * np.arange(self.N))[:, None] + self.h * self.tau[None, 1:]).ravel()
+        s_col = self._wrap(raw[:-1, None] + h * self.tau[None, 1:]).ravel()
         kc = np.interp(s_col, self.track.s, self.track.kappa, period=per)
         if self.road:
             from .ocp import road_at
@@ -186,7 +211,7 @@ class PredictiveDriver:
         else:
             rd = np.tile(np.array([[0.0], [0.0], [1.0]]), (1, s_col.size))
         i_u = self.xn.index("u")
-        dt = self.h / np.maximum(0.5 * (xr[i_u, :-1] + xr[i_u, 1:]), 1.0)
+        dt = h / np.maximum(0.5 * (xr[i_u, :-1] + xr[i_u, 1:]), 1.0)
         return xr, ur, kc, rd, dt, s_col
 
     def _guess(self, x0, xr, ur, kc, rd):
@@ -239,6 +264,16 @@ class PredictiveDriver:
             w0 = self._shift(self._w, s - self._s_last)
             w0[:self.model.nx] = x / self.sx
             sol = self._solve(w0, p, self._lam)
+            if sol is not None and self.second_look is not None:
+                f = float(sol["f"])
+                if self.solver.stats()["iter_count"] > self.second_look or f > 2.0 * self._f_last + 0.1:
+                    # a struggling warm start can settle on a poor local plan and every later one inherits it:
+                    # plan again from the lap itself and drive the cheaper of the two
+                    alt = self._solve(self._guess(x, xr, ur, kc, rd), p, None)
+                    self.second_looks += 1
+                    if alt is not None and float(alt["f"]) < f:
+                        sol = alt
+                        self.replaced += 1
         if sol is None:                                # cold start: the optimal lap from the car's state
             sol = self._solve(self._guess(x, xr, ur, kc, rd), p, None)
         self.seconds += time.time() - t0
@@ -256,6 +291,7 @@ class PredictiveDriver:
                 if 0 <= k < self.N:
                     return self._plan[1][:, k].copy()
             return np.clip(ur[:, 0], self.ulo, self.uhi)
+        self._f_last = float(sol["f"])
         w = np.asarray(sol["x"]).ravel()
         self._w, self._s_last = w, s
         self._lam = (np.asarray(sol["lam_x"]).ravel(), np.asarray(sol["lam_g"]).ravel())
