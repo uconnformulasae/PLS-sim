@@ -228,8 +228,9 @@ def preflight(states, resolution="quick", config=CFD_CONFIG, cache=CACHE, car_le
 
 
 def run_states(states, resolution="quick", config=CFD_CONFIG, cache=CACHE, car_lengths=10.0, average_from=4.0,
-               log=print, rerun=False, only_cached=False) -> dict:
-    """Run (or load from the cache) every state. Returns {name: CarResult}."""
+               log=print, rerun=False, only_cached=False, case_log=None) -> dict:
+    """Run (or load from the cache) every state. Returns {name: CarResult}. ``case_log`` gets what each run says
+    while it builds and solves (nothing by default)."""
     C = cfd()
     cache = Path(cache)
     out = {}
@@ -246,7 +247,7 @@ def run_states(states, resolution="quick", config=CFD_CONFIG, cache=CACHE, car_l
         log(f"[{k + 1}/{len(states)}] running  {s.describe()}")
         t0 = time.perf_counter()
         motion = copy.deepcopy(s.motion)
-        res = C.CarCase(str(config), motion, resolution=resolution, log=lambda m: None).run(car_lengths, average_from)
+        res = C.CarCase(str(config), motion, resolution=resolution, log=case_log or (lambda m: None)).run(car_lengths, average_from)
         res.save(folder)
         (folder / "state.json").write_text(json.dumps({"name": s.name, "role": s.role, "turn": s.turn, "lap": s.lap,
                                                        "motion": dc.asdict(s.motion)}, indent=1, default=float))

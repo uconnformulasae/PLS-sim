@@ -19,6 +19,7 @@ from typing import Any, Optional
 import yaml
 
 from .units import parse_quantity
+from .yamlfile import load_yaml
 
 
 class MissingDataError(RuntimeError):
@@ -400,6 +401,8 @@ class SimSettings:
     v_grid_max: float = F(40.0, "max speed of GGV grid", "", "m/s")
     n_v: int = F(30, "GGV speed points", "", "")
     n_ay: int = F(25, "GGV lateral points", "", "")
+    limit_tol: float = F(0.0, "GGV limit search: stop halving once the bracket is narrower than this (0: all 40 "
+                         "halvings, the reference). Set by a run's fidelity, see web/bridge FIDELITY", "", "m/s^2")
     load_transfer_iterations: int = F(6, "fixed-point iterations for load transfer", "", "")
     cornering_drag: bool = F(True, "tire cornering drag (Fy sin(slip angle)) in the resistance; needs "
                              "tires.cornering_stiffness_per_load or an MF 6.1 tire", "", "")
@@ -534,8 +537,7 @@ def load_config(path: str | Path) -> CarConfig:
     values listed here replace it (e.g. configs/ct18_baseline.yaml on top of ct17_baseline.yaml).
     `confirmed: [dotted.keys]` marks overlay values that are real measurements; the rest are
     placeholders. cfg.overlay records {'base', 'listed', 'confirmed', 'source'} (None if no base)."""
-    with open(path) as fh:
-        data = yaml.safe_load(fh) or {}
+    data = load_yaml(path) or {}
     name = data.pop("name", Path(path).stem)
     base_file = data.pop("base", None)
     confirmed = list(data.pop("confirmed", None) or [])

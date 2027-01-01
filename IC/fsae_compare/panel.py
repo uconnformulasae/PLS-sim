@@ -378,6 +378,10 @@ class ComparePanel:
             d = cmp.delta()
             if self.obj.value in d.index and best in d:
                 msg += f" ({d.loc[self.obj.value, best]:+.4g} against the car as built)"
+        gaps = [n for n, r in cmp.results.items() if "none" in getattr(r.res, "source", {}).values()]
+        if gaps:
+            msg += (f". <span style='color:#b3261e'>No total for {', '.join(gaps)}: an event has to be solved first "
+                    "(see checks; study.solve(panel.comparison, name))</span>")
         if empty:
             msg += f". Not run (no change from the car as built): {', '.join(empty)}"
         if cmp.failed:

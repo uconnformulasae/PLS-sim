@@ -20,6 +20,7 @@ from ._paths import EV_ROOT, LAPSIM_ROOT  # noqa: F401  (sets the import path)
 import fsae_vd as vd
 from fsae_vd.units import parse_quantity
 from fsae_pt.config import Differential as DifferentialCfg, Wheels as WheelsCfg
+from fsae_vd.yamlfile import load_yaml
 
 _TEXT = {"name", "type", "model", "config_file", "sag_branches", "torque_curve_file", "layout"}
 LAYOUTS = ("single", "rear_hub", "awd_hub")     # drivetrain.layout -> (front motors, rear motors)
@@ -300,7 +301,7 @@ def _dotted_keys(d, prefix=""):
 
 def load_ev_config(path=POWERTRAIN_FILE) -> EVConfig:
     path = Path(path)
-    data = yaml.safe_load(path.read_text()) or {}
+    data = load_yaml(path) or {}
     name = data.pop("name", path.stem)
     confirmed = list(data.pop("confirmed", None) or [])
     base = data.pop("base", None)
@@ -340,7 +341,7 @@ def load_ev_vehicle(path=VEHICLE_FILE):
     """The EV's vehicle-dynamics config: the IC car's file (`base`) with this file's values on top.
     Returns (CarConfig, overlay) where overlay = {'listed': [...], 'confirmed': [...], 'base': path}."""
     path = Path(path)
-    data = yaml.safe_load(path.read_text()) or {}
+    data = load_yaml(path) or {}
     name = data.pop("name", path.stem)
     confirmed = list(data.pop("confirmed", None) or [])
     base = data.pop("base", None)

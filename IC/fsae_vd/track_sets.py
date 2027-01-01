@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import pandas as pd
-import yaml
+from .yamlfile import load_yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 SET_DIR = ROOT / "configs" / "tracks"
@@ -119,7 +119,7 @@ def list_track_sets(root: Path | None = None) -> pd.DataFrame:
     d = Path(root or ROOT) / "configs" / "tracks"
     rows = []
     for p in sorted(d.glob("*.yaml")):
-        y = yaml.safe_load(p.read_text()) or {}
+        y = load_yaml(p) or {}
         rows.append({"track_set": p.stem, "folder": y.get("folder", ""), "description": y.get("description", "")})
     return pd.DataFrame(rows)
 
@@ -156,7 +156,7 @@ def load_track_set(track_set=None, override: dict | None = None, extra=None, roo
     if src.is_dir():
         ts = _from_folder(src.resolve(), src.name)
     else:
-        y = yaml.safe_load(src.read_text()) or {}
+        y = load_yaml(src) or {}
         folder = _resolve(y.get("folder", "."), root, root)
         ts = TrackSet(
             name=y.get("name", src.stem),

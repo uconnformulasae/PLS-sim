@@ -17,6 +17,10 @@ kg for ``susp.*`` keys. Every variant starts from the same car: grip (tires.lamb
 on the car as built and held, so a difference between variants is the change's doing.
 
 Each run is cached by its changes, so re-running a comparison after editing one variant only runs that one.
+
+The laps are the full multibody car's (``fsae_compare.multibody``): the car as built is solved, every variant is priced from
+that lap in seconds, and ``study.solve(cmp, name)`` gives a variant its own solved laps. ``Study.baseline(...,
+model="quasi-steady")`` runs the archived quasi-steady simulation instead, for history and verification.
 """
 from __future__ import annotations
 
@@ -35,6 +39,7 @@ from fsae_vd.units import G0, INCH
 
 ROOT = Path(__file__).resolve().parents[1]
 EVENTS = ("acceleration", "skidpad", "autocross", "endurance")
+MODELS = ("multibody", "quasi-steady")
 SAVED = ROOT / "designs" / "compare"
 
 # what "best" means: column of the summary, and whether larger is better
@@ -316,22 +321,61 @@ class Study:
     baseline_name: str = "as built"
     cache: dict = dc.field(default_factory=dict)
     design: object = None                        # suspension design the variants start from (None = as built)
+    model: str = "quasi-steady"                  # "multibody" needs a track set: use ``baseline``
+    track_set: object = None
+    root: object = ROOT
+    solve_missing: object = None                 # True: solve (and store) a course lap the car as built does not have yet
+    settings: dict = dc.field(default_factory=dict)   # {event: mb_study.MBSettings}, default the predictive setup
+    laps_folder: object = None                   # where the base laps are kept (default data/mb/laps)
 
     @classmethod
-    def baseline(cls, root=ROOT, track_set=None, events=EVENTS, **kw):
-        """Build the calibrated car as built (about 10 s): the same car every notebook uses."""
+    def baseline(cls, root=ROOT, track_set=None, events=EVENTS, model="multibody", solve_missing=None, settings=None,
+                 laps_folder=None, **kw):
+        """The calibrated car as built. ``model``: "multibody" (the predictive laps) or "quasi-steady" (archived,
+        verification). The multibody car is calibrated without the logs, so that it is the car of the stored, golden and
+        website laps on every computer (the logs move its constants in the fourth digit)."""
         import fsae_susp as SU
-        return cls(SU.baseline_car(root, track_set, **kw), tuple(events))
+        if model not in MODELS:
+            raise ValueError(f"model is one of {MODELS}, not {model!r}")
+        if model == "multibody":
+            kw.setdefault("use_logs", False)
+            if track_set is None:
+                from fsae_vd.track_sets import load_track_set
+                track_set = load_track_set("ic_2026", root=root)
+        return cls(SU.baseline_car(root, track_set, **kw), tuple(events), model=model, track_set=track_set, root=root,
+                   solve_missing=solve_missing, settings=dict(settings or {}), laps_folder=laps_folder)
 
-    def run(self, variant: Variant, events=None):
+    @property
+    def multibody(self):
+        """The runner that holds the base laps (built on first use)."""
+        if getattr(self, "_mb", None) is None or self._mb.design is not self.design or self._mb.car is not self.car:
+            from .multibody import Runner
+            self._mb = Runner(self.car, self.track_set, self.root, self.design, self.settings, self.laps_folder, self.solve_missing)
+        return self._mb
+
+    def run(self, variant: Variant, events=None, how="auto"):
+        """``how`` (multibody): "auto" prices what can be priced, "solve" gives the variant its own solved laps."""
         events = tuple(events or self.events)
         key = variant.key(events)
-        if key not in self.cache:
-            r = run_variant(self.car, variant, events, self.design)
-            self.cache[key] = r
+        if self.model != "multibody":
+            if key not in self.cache:
+                self.cache[key] = run_variant(self.car, variant, events, self.design)
+        elif key not in self.cache or (how == "solve" and {"priced", "rough", "none"} & set(self.cache[key].res.source.values())):
+            self.cache[key] = self.multibody.run(variant, events, how)
         r = self.cache[key]
         r.name = variant.name
         return r
+
+    def solve(self, cmp, *names):
+        """Give variants of a comparison (default: its best) their own solved laps and put them in it. A course takes many
+        minutes from the base lap. Returns the comparison."""
+        if self.model != "multibody":
+            raise ValueError("only the multibody comparison prices laps")
+        for n in names or [cmp.best()]:
+            if n is None:
+                raise ValueError("no variant has a total to be best by: name the one to solve")
+            cmp.results[n] = self.run(cmp.variants[n], cmp.events, how="solve")
+        return cmp
 
     def compare(self, variants, events=None, baseline=True, progress=None, reference=None):
         """Run every variant (plus the car as built, first) and return a Comparison. A variant that cannot be built
@@ -449,7 +493,8 @@ SUMMARY_ROWS = ["acceleration [s]", "skidpad [s]", "autocross [s]", "endurance [
                 "skidpad lateral acceleration [g]", "cornering limit at 10 m/s [g]", "cornering limit at 20 m/s [g]",
                 "limit balance at 10 m/s", "limit balance at 20 m/s", "understeer gradient 0.3-0.8 g [deg/g]",
                 "roll gradient [deg/g]", "front share of lateral load transfer at 1 g [%]", "car mass with driver [kg]",
-                "CG height [mm]", "front weight [%]"]
+                "CG height [mm]", "front weight [%]",
+                "acceleration lap", "skidpad lap", "autocross lap", "endurance lap"]
 
 
 class Comparison:

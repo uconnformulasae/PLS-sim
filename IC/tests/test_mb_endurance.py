@@ -53,7 +53,7 @@ def test_ic_torque_follows_the_coolant(ic):
 
 def test_ic_march(ic, monkeypatch):
     monkeypatch.setattr(ic.ptc.fuel, "start_fill", 8e-3)   # m^3: this made-up lap stays in 1st gear and burns more than the car's tank holds
-    pt, lap = fake_lap(ic, share=0.1)
+    pt, lap = fake_lap(ic, share=0.2)
     ocp = fake_ocp(monkeypatch, pt, 2000.0, 1e-3)
     r = E.march(ocp, lap, ic, standing=1.5, dT_dm=0.02)
     d = r.laps

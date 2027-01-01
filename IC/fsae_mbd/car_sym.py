@@ -280,7 +280,7 @@ class MBChassisModel:
         else:
             T_hi, T_lo, I_dl, T_ax = 1e5, -1e5, 0.0, Td_in
             P_src = T_ax * w_axle
-        from fsae_vd.chassis_corner_sym import drexler_torques
+        from fsae_vd.chassis_corner_sym import drexler_torques, sliding_tire
         if self.split:
             # as the corner model: carrier speed wa, half side-gear difference wd; the Drexler (or an open diff)
             # splits the carrier torque between the side gears, each drives its wheel through its halfshaft
@@ -360,8 +360,8 @@ class MBChassisModel:
             cam = cm.cam0[i // 2] + km.camber(t)
             lean = c["side"] * cam - phi * (180.0 / math.pi)
             lean_r = lean * ca.tanh((vxw / V_CAMBER) ** 2)                    # camber thrust needs rolling
-            fx, fy, Dx, Dy, _, _ = cm.tire.forces_lean(kap, alp, Fz[i], lean_r, c["side"], cm.p[i],
-                                                       cm.mu_T * grip * self.friction)
+            kap_f, mu_i = sliding_tire(cm.slide, kap, om[i] * Re - vxw, cm.mu_T * grip * self.friction, sm)
+            fx, fy, Dx, Dy, _, _ = cm.tire.forces_lean(kap_f, alp, Fz[i], lean_r, c["side"], cm.p[i], mu_i)
             add_point_force(V_cp, fx * xg + fy * yg + Fz[i] * EZ)
             wdir = ca.tanh(om[i] / sm.wheel_speed)
             Q[10 + i] = Q[10 + i] + Td[i] - (Tb[i] + cm.crr * Fz[i] * Rl) * wdir

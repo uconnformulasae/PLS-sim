@@ -59,6 +59,7 @@ class EnginePowertrain:
 
 
 class PTVehicle(Vehicle):
+    _fp_skip = ("_diff_ok", "_mz")      # scratch of the last margins() call, written before it is read: not part of the car
     def __init__(self, cfg: CarConfig, pt: PTConfig):
         cfg = cfg.copy()
         # resistances: the vd config wins; ASSUMED powertrain defaults only fill gaps

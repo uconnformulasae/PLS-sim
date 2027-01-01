@@ -218,8 +218,12 @@ def sweep(cmp, cols=("autocross [s]", "skidpad [s]", "acceleration [s]", "endura
         ax.plot(xx, df[c].to_numpy(float), "o-", color=PALETTE[0], ms=4)
         if ref is not None and c in ref:
             ax.axhline(ref[c], ls="--", color=REF_COLOR, lw=1)
-        best = np.nanargmax(df[c].to_numpy(float)) if "pts" in c else np.nanargmin(df[c].to_numpy(float))
-        ax.plot(xx[best], df[c].iloc[best], "*", color="#eb6834", ms=12)
+        y = df[c].to_numpy(float)
+        if np.isfinite(y).any():
+            best = np.nanargmax(y) if "pts" in c else np.nanargmin(y)
+            ax.plot(xx[best], y[best], "*", color="#eb6834", ms=12)
+        else:                                              # multibody: a change that has to be solved (see the checks)
+            ax.text(0.5, 0.5, "not solved yet", transform=ax.transAxes, ha="center", va="center", fontsize=8)
         if not numeric_x:
             ax.set_xticks(xx)
             ax.set_xticklabels(df.index, rotation=30, fontsize=7, ha="right")
@@ -246,9 +250,10 @@ def grid(cmp, metric="dynamic events total [pts]"):
         for j in range(a.shape[1]):
             if np.isfinite(a[i, j]):
                 ax.text(j, i, f"{a[i, j]:.4g}", ha="center", va="center", fontsize=7, color="w")
-    k = np.nanargmax(a) if hi else np.nanargmin(a)
-    i, j = np.unravel_index(k, a.shape)
-    ax.add_patch(plt.Rectangle((j - 0.5, i - 0.5), 1, 1, fill=False, ec="#eb6834", lw=2.5))
+    if np.isfinite(a).any():
+        k = np.nanargmax(a) if hi else np.nanargmin(a)
+        i, j = np.unravel_index(k, a.shape)
+        ax.add_patch(plt.Rectangle((j - 0.5, i - 0.5), 1, 1, fill=False, ec="#eb6834", lw=2.5))
     fig.colorbar(im, ax=ax, label=metric)
     return fig
 

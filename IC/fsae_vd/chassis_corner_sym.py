@@ -81,6 +81,9 @@ K_LOCK = 200.0   # N m/(rad/s): stands in for the plate pack's stiction. Against
                  # slowly (300), to a slower lap (400) or not at all (600)
 
 
+SPOOL_LIMIT = 1.0e4   # N m: a torque difference no tire pair of this car can reach (they give under 1000 N m)
+
+
 def drexler_torques(diff, T_ax, w_l, w_r, sqrt, tanh, k_couple=K_LOCK):
     """Rear wheel torques [0, 0, left, right] through a Drexler ramp-and-plate LSD, smooth so that CasADi can
     differentiate it (``sqrt``/``tanh`` from math or casadi). diff = (preload, L_drive, L_coast): the plate pack moves
@@ -280,6 +283,19 @@ class _MFTire:
         return self.t.m.stiffness(fz)
 
 
+def sliding_tire(slide, kap, v_slide, mu, sm):
+    """(slip ratio to read the tire at, grip factor) of a tire that may be sliding far past its data: ``slide`` =
+    (slip_data_max, sliding_speed_ref, sliding_speed_decay), see ``CornerChassisModel``. None: unchanged."""
+    if slide is None:
+        return kap, mu
+    kd, v_ref, v_dec = slide
+    if kd:
+        kap = _sclip(kap, -kd, kd, sm.slip)
+    if v_dec:
+        mu = mu / (1.0 + _smax(_sabs(v_slide, sm.speed) - v_ref, 0.0, 0.05) / v_dec)
+    return kap, mu
+
+
 # =========================================================================== model
 class CornerChassisModel:
     """Corner-level CasADi chassis (see module docstring).
@@ -300,7 +316,8 @@ class CornerChassisModel:
     x_names, u_names, z_names = X_NAMES, U_NAMES, Z_NAMES
 
     def __init__(self, veh, smoothing: CornerSmoothing | None = None, tire_temp_C=None, tire_damping=150.0,
-                 chassis=None, aero_fit=None, powertrain="auto", saturate_drive=True, driveline="rigid"):
+                 chassis=None, aero_fit=None, powertrain="auto", saturate_drive=True, driveline="rigid",
+                 sliding_friction=None):
         """``tire_temp_C``: tire temperature for the (fixed) grip factor and hot pressure; default
         the optimum temperature (warm tires). ``tire_damping`` [N s/m] is ASSUMED.
 
@@ -315,7 +332,14 @@ class CornerChassisModel:
         and side gears are states, each side gear drives its wheel through its own halfshaft, a torsional spring
         and damper; the engine / gearbox inertia sits on the carrier, so it resists the axle speed but not the
         speed difference between the wheels). Values from the powertrain config (``fsae_pt``: halfshaft,
-        differential, final drive, wheels), else its defaults. Adds ``X_DRIVELINE`` to the states."""
+        differential, final drive, wheels), else its defaults. Adds ``X_DRIVELINE`` to the states.
+
+        ``sliding_friction``: (slip_data_max, sliding_speed_ref [m/s], sliding_speed_decay [m/s]) for a tire run far
+        past its data, a standing start with the tires spinning (``mb_launch``; the numbers are ``launch`` of the
+        powertrain config, as ``fsae_pt.dynamics``): the force is read at no more slip than slip_data_max (past it
+        the fitted curve is an extrapolation) and falls with the sliding speed of the contact,
+        x 1 / (1 + (v_slide - ref) / decay). None (the laps): the tire as fitted."""
+        self.slide = tuple(sliding_friction) if sliding_friction is not None else None
         from .multibody import Chassis
         from .tire_dynamic import TireStructure, TireThermal
         self.veh = veh
@@ -363,8 +387,16 @@ class CornerChassisModel:
         self.diff_load = c.powertrain.diff == "load_proportional"
         # the car's own limited-slip diff (fsae_pt: Drexler, preload + ramp locking) for the wheel-spin models
         d = getattr(veh, "diff", None)
-        self.diff = (float(d.c.preload), float(d.locking_coef(False)), float(d.locking_coef(True))) \
-            if d is not None and d.type == "drexler" else None
+        # A spool (differential.type "spool") is the same plate pack with a limit it never reaches: the side gears are
+        # held together by the stiff coupling of drexler_torques alone (K_LOCK), so only the tires limit the torque
+        # that crosses the axle. Until 2026-12-30 a spool was read as an open differential here.
+        self.diff_type = d.type if d is not None else None
+        if d is not None and d.type == "drexler":
+            self.diff = (float(d.c.preload), float(d.locking_coef(False)), float(d.locking_coef(True)))
+        elif d is not None and d.type == "spool":
+            self.diff = (SPOOL_LIMIT, 0.0, 0.0)
+        else:
+            self.diff = None
         # hub motors (fsae_ev layouts rear_hub / awd_hub): a motor at each driven wheel, no differential. The drive
         # torque is placed by hub_torques; each driven wheel carries its own motor's reflected inertia; the motor
         # reacts on the upright, so the rear drive force acts along the outboard (brake) force line, not the
@@ -489,8 +521,9 @@ class CornerChassisModel:
             f"{'EV drivetrain' if ev else f'{self.J_carrier:.3f} kg m^2 + driveline'}, rear wheels {J_wr:.3f} kg m^2"
             + (" (halfshafts: the IC car's ASSUMED values)" if ev else
                "" if ptc is not None else " (fsae_pt defaults: no powertrain config)")
-            + ("; Drexler LSD between the side gears" if self.diff is not None else
-               "; open diff (no Drexler data): the side gears share the torque equally"))
+            + ("; spool: the side gears held together" if self.diff_type == "spool" else
+               "; Drexler LSD between the side gears" if self.diff is not None else
+               "; open diff: the side gears share the torque equally"))
 
     # ------------------------------------------------------------------ helpers
     def static_state(self, u0, kappa=0.0):
@@ -642,7 +675,8 @@ class CornerChassisModel:
             alp = ca.atan(uy[i] / sy_)
             # camber thrust needs rolling: faded on the true speed u (vxw is built on the floored speed us)
             lean_r = lean * ca.tanh(((u - r * yi) / V_CAMBER) ** 2)
-            fx, fy, Dx, Dy, _, _ = self.tire.forces_lean(kap, alp, Fz[i], lean_r, side, self.p[i], self.mu_T * grip)
+            kap_f, mu_i = sliding_tire(self.slide, kap, om[i] * Re - vxw, self.mu_T * grip, sm)
+            fx, fy, Dx, Dy, _, _ = self.tire.forces_lean(kap_f, alp, Fz[i], lean_r, side, self.p[i], mu_i)
             wdir = ca.tanh(om[i] / sm.wheel_speed)
             d_om.append((Td[i] - fx * Rl - (Tb[i] + self.crr * Fz[i] * Rl) * wdir) / inertia[i])
             d_ux.append(dux)

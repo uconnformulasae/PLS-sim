@@ -395,15 +395,19 @@ def launch_runs(logs: dict, span=2.6, tps_full=95.0):
     return rows
 
 
-def fit_launch(logs: dict, veh, shift=0.05, window=(0.1, 2.0), full_throttle_only=True):
+def fit_launch(logs: dict, veh, shift=0.05, window=(0.1, 2.0), full_throttle_only=True, model=None):
     """``launch.sliding_speed_decay`` and ``launch.clutch_release_time`` from the logged standing starts: the
     as-driven launch of ``fsae_pt.dynamics.DrivelineModel`` against the logged speed over ``window`` seconds, each
     run free to slide up to ``shift`` s in time (the launch instant is known to a few samples). The decay sets
     the acceleration while the tires spin, the release time how softly the launch begins (the tires break loose
     at about a fifth of the clutch's capacity). Only the launches at full throttle count unless told otherwise
     (the model drives at full throttle). Returns a dict: the fitted values, the rms speed error, the model's and
-    each run's 0-20 m and 0-75 m times. Does not change ``veh``."""
-    from scipy.optimize import minimize
+    each run's 0-20 m and 0-75 m times. Does not change ``veh``.
+
+    ``model``: "mbd" or "corner" fits the decay alone through the launch on that multibody chassis model
+    (``fsae_vd.mb_launch``: the car's suspension moves the load), which is what the stored value is fitted through;
+    the release time is kept (the speed traces do not pin it). About a minute per trial, some ten trials."""
+    from scipy.optimize import minimize, minimize_scalar
 
     from .dynamics import DrivelineModel
     runs = launch_runs(logs)
@@ -415,11 +419,41 @@ def fit_launch(logs: dict, veh, shift=0.05, window=(0.1, 2.0), full_throttle_onl
     tt = np.arange(window[0], window[1] + 1e-9, 0.05)
     offs = np.linspace(-shift, shift, 11)
 
+    def rms(t, v):
+        e = [min(np.sqrt(np.mean((np.interp(tt + o, t, v) - np.interp(tt, q["t"], q["v"])) ** 2)) for o in offs) for q in use]
+        return float(np.sqrt(np.mean(np.square(e))))
+
     def err(p):
         la.sliding_speed_decay, la.clutch_release_time = float(np.clip(abs(p[0]), 5.0, 500.0)), float(np.clip(abs(p[1]), 0.02, 4.0))
         r = DrivelineModel(veh).launch_and_shifts(window[1] + shift + 0.05, traction_control=False)
-        e = [min(np.sqrt(np.mean((np.interp(tt + o, r.t, r.ch["v"]) - np.interp(tt, q["t"], q["v"])) ** 2)) for o in offs) for q in use]
-        return float(np.sqrt(np.mean(np.square(e))))
+        return rms(r.t, r.ch["v"])
+
+    if model is not None:
+        from fsae_vd import mb_launch as ML
+        from fsae_vd.vehicle import for_model
+        if model == "mbd":
+            from fsae_vd.ocp import mbd_ratio_key
+            vm = for_model(veh, mbd_ratio_key(veh))
+        else:
+            vm = for_model(veh, model)
+
+        def mb(decay, **kw):
+            la.sliding_speed_decay = float(decay)
+            return ML.MBLaunch(ML.chassis(vm, model), DrivelineModel(veh), model).run(**kw)
+
+        def err_mb(decay):
+            d = mb(decay, t_end=window[1] + shift + 0.1).trace
+            return rms(d["t"].to_numpy(), d["v"].to_numpy())
+        try:
+            res = minimize_scalar(err_mb, bounds=(10.0, 80.0), method="bounded", options={"xatol": 0.5, "maxiter": 12})
+            run = mb(res.x, t_end=8.0, distance=75.0)
+            fit = {"sliding_speed_decay": float(res.x), "clutch_release_time": la.clutch_release_time}
+            times = {20.0: run.time_to(20.0), 75.0: run.time_to(74.99)}
+        finally:
+            la.sliding_speed_decay, la.clutch_release_time = keep
+        return {**fit, "rms_speed": float(res.fun), "runs_used": [(q["log"], q["run"]) for q in use], "through": model,
+                "model": {"t_20m": times[20.0], "t_75m": times[75.0]},
+                "logged": [{k: q[k] for k in ("log", "run", "t_20m", "t_75m", "full_throttle")} for q in runs]}
     try:
         res = minimize(err, [keep[0] or 40.0, max(keep[1], 0.5)], method="Nelder-Mead",
                        options={"xatol": 0.02, "fatol": 0.002, "maxfev": 60})

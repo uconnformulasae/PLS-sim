@@ -26,7 +26,11 @@ import dataclasses as dc
 import numpy as np
 import pandas as pd
 
-from .mb_study import SETUP
+def _setup():
+    """``mb_study.SETUP``, read when it is needed: ``predict`` does not need it, and the website's browser bundle has no
+    ``mb_study`` (the optimizer does not run there)."""
+    from .mb_study import SETUP
+    return SETUP
 
 REACH = 2.0              # steps of the setup table either way a slope may be used for
 
@@ -59,7 +63,7 @@ def slope(study, settings, lap, event, path, dp):
 def table(study, settings, lap, event, paths=None, say=None) -> pd.DataFrame:
     """One row per setup value of ``mb_study.SETUP`` (or ``paths``): the value, the slope in s per step, its range."""
     rows = []
-    for lab, path, unit, step in SETUP:
+    for lab, path, unit, step in _setup():
         if (paths is not None and path not in paths) or (path.startswith("pt:") and study.ptc0 is None):
             continue
         try:
@@ -113,7 +117,7 @@ def adjustable(study) -> dict:
     (Toe, ride height and pressure are left out until their ranges and steps are recorded: see MISSING_DATA.md.)"""
     from .adjust import build_space
     feats, _ = build_space(study.vehicle().cfg)
-    known = {p for _l, p, _u, _s in SETUP}
+    known = {p for _l, p, _u, _s in _setup()}
     return {f.path: [float(v) for v in f.values] for f in feats if f.path in known and len(f.values) > 1}
 
 
@@ -138,7 +142,7 @@ def improve(study, settings, event, space=None, rounds=4, reach=REACH, min_gain=
     space = dict(adjustable(study) if space is None else space)
     if not space:
         raise ValueError("nothing to adjust: no recorded ranges in the car's adjustability, and no space given")
-    unknown = [p for p in space if p not in {q for _l, q, _u, _s in SETUP}]
+    unknown = [p for p in space if p not in {q for _l, q, _u, _s in _setup()}]
     if unknown:
         raise ValueError(f"no setup step known for {unknown}: add them to mb_study.SETUP")
     quick = dc.replace(settings, replay=False, mesh_check=False, compare_logs=False, qss_check=False,

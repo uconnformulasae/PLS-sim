@@ -30,6 +30,7 @@ EV/                 the electric car (reuses IC/fsae_vd and IC/fsae_pt; EV/READM
   fsae_ev/            motor, inverter, accumulator, regen, EV lap sim
   fsae_ev_bms/        accumulator state estimation / run analysis
 web/                the website bridge and exporters (web/README.md)
+  engine/             optional local engine: the site on native Python (python web/engine/server.py; web/README.md)
 docs/               planning documents (multibody roadmap)
 requirements.txt    Python dependencies for everything above
 ```

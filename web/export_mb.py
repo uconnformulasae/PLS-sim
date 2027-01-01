@@ -2,6 +2,7 @@
 """Export the multibody minimum-lap-time runs for the website's Multibody page.
 
     python web/export_mb.py                                   # CT-17 IC, full multibody: acceleration, skidpad, autocross
+    python web/export_mb.py --launch-only                     # the launch simulator's standing start into the acceleration event
     python web/export_mb.py --car ev                          # the electric car on the same model
     python web/export_mb.py --model axle                      # the lumped-axle model on a racing line (minutes, not hours)
     python web/export_mb.py --car ic --events skidpad         # one car, one event
@@ -28,6 +29,7 @@ Wall time on a laptop, full multibody: acceleration and skidpad minutes, autocro
 acceleration and skidpad about 10 s each, autocross about 3 min, an endurance lap about 45 min.
 """
 import argparse
+import dataclasses as dc
 import datetime as dt
 import json
 import math
@@ -160,6 +162,70 @@ def endurance_json(e):
             "laps": {c: [bool(x) for x in d[c]] if d[c].dtype == bool else _a(d[c]) for c in d.columns}}
 
 
+def launch_json(objs, S=None, model="mbd", say=None):
+    """The standing start of the launch simulator (fsae_pt.dynamics.DrivelineModel) for the acceleration event: as the
+    drivers launch (clutch let go on the launch limiter, rear tires spinning) and with the slip held at the tire's peak.
+    The lap optimum starts rolling with the tires gripping, so it is the car's potential and not a launch.
+    With the study ``S``: also the event from the as-driven standing start on the chassis ``model`` (MBSettings.launch:
+    the standing start on that chassis model itself, fsae_vd.mb_launch, with its own tires spinning, to the hand-over,
+    2nd gear with the tires gripping, and the optimal lap of the rest; the lumped-axle model starts on the launch
+    simulator). ``run_time``: the standing start run on to the finish line in the time domain."""
+    import fsae_pt as fp
+    from fsae_pt.dynamics import DrivelineModel
+    dm = DrivelineModel(fp.PTVehicle(objs["vehicle"], objs["pt"]))
+    out = {"what": "launch simulator: clutch let go at full throttle on the launch limiter, rear tires spinning until the car "
+                   "catches up (how the logged runs were launched); controlled: rear slip held at the tire's peak"}
+    for key, tc in (("driven", False), ("controlled", True)):
+        t, r = dm.launch_times(traction_control=tc)
+        s, v = r.ch["s"], r.ch["v"]
+        j = np.searchsorted(s, np.linspace(0.0, 75.0, 151))
+        j = j[j < len(s)]
+        gear = np.flatnonzero(r.ch["gear"] > 1)
+        out[key] = {"time": _f(t[75.0], 5), "t_20m": _f(t[20.0], 4), "v_75m": _f(np.interp(75.0, s, v), 4),
+                    "shift_time": _f(r.t[gear[0]], 3) if gear.size else None,
+                    "s": _a(s[j], 4), "v": _a(v[j], 4)}
+    if S is not None:
+        st = dc.replace(settings_for("acceleration", model, False, False, "ic"), launch="driven", qss_check=False)
+        r = S.run("acceleration", st, stage=say)
+        L, df, rp = r.launch, r.ocp.df, r.replay
+        from fsae_vd import scoring
+        tmin = getattr(objs["vehicle"].events, "tmin_accel", None)
+        tr = L["trace"].iloc[::max(1, len(L["trace"]) // 120)]
+        out["driven"]["multibody"] = {
+            "model": model, "time": _f(r.time, 5), "grade": r.grade, "source": L.get("source"), "run_time": _f(L.get("run_time"), 5),
+            "points": _f(scoring.points("acceleration", float(r.time), tmin), 4) if tmin and r.grade != "F" else None, "handover_time": _f(L["time"], 4),
+            "handover_s": _f(L["s"], 4), "handover_v": _f(L["v"], 4), "lap_time": _f(r.ocp.time, 5),
+            "replay_time": _f(L["time"] + rp.time, 5) if rp is not None and rp.completed else None,
+            "s": _a(np.r_[tr["s"].to_numpy(), L["s"] + df["s"].to_numpy()], 4),
+            "v": _a(np.r_[tr["v"].to_numpy(), df["u"].to_numpy()], 4)}
+    return out
+
+
+def headline(ev):
+    """The time, points, grade and replay an event is known by: the as-driven standing start for the acceleration event
+    when it has one, else the optimal lap. ``ev``: an event as solve_event returns it."""
+    m = ((ev.get("launch") or {}).get("driven") or {}).get("multibody")
+    if m and m.get("points") is not None:
+        return {"time": m["time"], "points": m["points"], "grade": m["grade"], "replay_time": m.get("replay_time")}
+    return {k: ev.get(k) for k in ("time", "points", "grade", "replay_time")}
+
+
+def add_launch(car="ic"):
+    """Put the standing start into the acceleration event already exported (the full lap is not solved again)."""
+    objs, S, _ = study(car)
+    path = OUT / f"{car}.json"
+    data = json.loads(path.read_text())
+    ev = data["events"]["acceleration"]
+    ev["launch"] = launch_json(objs, S, ev.get("model") or data.get("model") or "mbd", say=lambda t: print("   ", t, flush=True))
+    path.write_text(json.dumps(data, separators=(",", ":"), allow_nan=False))
+    L = data["events"]["acceleration"]["launch"]
+    mb = L["driven"].get("multibody")
+    if mb:
+        print(f"    standing start as driven, then the {mb['model']} lap: {mb['time']:.3f} s, grade {mb['grade']}")
+    print(f"{car} acceleration: as driven {L['driven']['time']:.3f} s, slip controlled {L['controlled']['time']:.3f} s "
+          f"-> {os.path.relpath(path, WEB)}")
+
+
 def save_sensitivity(car, study, solved):
     """IC/data/mb/<car>_sensitivity.json: the solved laps' setup slopes, merged with the events already there."""
     from fsae_vd import mb_sensitivity as MS
@@ -171,17 +237,49 @@ def save_sensitivity(car, study, solved):
     p.write_text(json.dumps(data, indent=1, allow_nan=False))
 
 
-def export(car, events, model="mbd", mesh_check=False, logs=True, sensitivity=False):
+def study(car, overrides=None):
+    """(config objects, the multibody study, what limits the drive) for a car, with the site's overrides applied."""
     import lapsim_web as w
-    from fsae_vd import mb_events, mb_study as MB
-    objs = w._load(car)
+    from fsae_vd import mb_study as MB
+    objs = w._load(car, overrides)
     if car == "ev":
         from fsae_ev import study_ev
-        S = study_ev(objs["vehicle"], objs["ev"], objs["pack"])
-        power = "fsae_ev motor, inverter and accumulator (start-of-event limits; endurance lap at mid-run charge)"
+        return objs, study_ev(objs["vehicle"], objs["ev"], objs["pack"]), \
+            "fsae_ev motor, inverter and accumulator (start-of-event limits; endurance lap at mid-run charge)"
+    return objs, MB.Study(objs["vehicle"], objs["pt"], None, root=ROOT / "IC"), "fsae_pt engine and gearbox (drive-force limit)"
+
+
+def settings_for(e, model="mbd", mesh_check=False, logs=True, car="ic"):
+    """The settings one event is solved with (the same for the exported file and for a live run on the local engine)."""
+    from fsae_vd import mb_events, mb_study as MB
+    make = (lambda **kw: mb_events.predictive_settings(e, **kw)) if model == "mbd" else MB.MBSettings
+    return make(model=model, ds=DS.get(e, 2.0), replay=True, mesh_check=mesh_check, qss_check=True,
+                independent_check=(e == "skidpad"), compare_logs=logs and car == "ic")
+
+
+def solve_event(S, objs, e, st, say=None):
+    """Solve one event and return (its JSON for the site, the study's result). Raises what the solver raises."""
+    from fsae_vd import mb_events
+    full = None
+    if e == "endurance" and st.model != "axle":
+        from fsae_vd import mb_endurance
+        full = mb_endurance.run(S, st, stage=say)
+        r = full.flying
+        r.endurance = full
     else:
-        S = MB.Study(objs["vehicle"], objs["pt"], None, root=ROOT / "IC")
-        power = "fsae_pt engine and gearbox (drive-force limit)"
+        r = S.run(e, st, stage=say)
+    r.tire_radius = float(objs["vehicle"].tires.tire_radius)
+    out = event_json(r, st)
+    out["points"] = _f(mb_events.score(objs["vehicle"].events, {e: r}).points.get(e), 4)
+    if e == "acceleration" and "pt" in objs:          # the standing start as driven: the event's headline time and points
+        out["launch"] = launch_json(objs, S, st.model, say=say)
+    if full is not None:
+        out["endurance"] = endurance_json(full)
+    return out, r
+
+
+def export(car, events, model="mbd", mesh_check=False, logs=True, sensitivity=False):
+    objs, S, power = study(car)
     path = OUT / f"{car}.json"
     data = json.loads(path.read_text()) if path.exists() else {}
     for x in data.setdefault("events", {}).values():      # events kept from an earlier export: say which model solved them
@@ -198,31 +296,16 @@ def export(car, events, model="mbd", mesh_check=False, logs=True, sensitivity=Fa
         path.write_text(json.dumps(data, separators=(",", ":"), allow_nan=False))
 
     for e in events:
-        make = (lambda **kw: mb_events.predictive_settings(e, **kw)) if model == "mbd" else MB.MBSettings
-        st = make(model=model, ds=DS.get(e, 2.0), replay=True, mesh_check=mesh_check, qss_check=True,
-                           independent_check=(e == "skidpad"), compare_logs=logs and car == "ic")
+        st = settings_for(e, model, mesh_check, logs, car)
         t0 = time.time()
         print(f"{car} {e}: {model} model, {st.ds:g} m mesh, about {S.estimate_seconds(e, st):.0f} s", flush=True)
         try:
-            say = lambda t: print("   ", t, flush=True)
-            full = None
-            if e == "endurance" and model != "axle":
-                from fsae_vd import mb_endurance
-                full = mb_endurance.run(S, st, stage=say)
-                r = full.flying
-                r.endurance = full
-            else:
-                r = S.run(e, st, stage=say)
+            data["events"][e], r = solve_event(S, objs, e, st, say=lambda t: print("   ", t, flush=True))
         except Exception as err:  # noqa: BLE001
             print(f"    failed: {type(err).__name__}: {err}", flush=True)
             data["events"][e] = {"error": f"{type(err).__name__}: {err}"}
             save()
             continue
-        r.tire_radius = float(objs["vehicle"].tires.tire_radius)
-        data["events"][e] = event_json(r, st)
-        data["events"][e]["points"] = _f(mb_events.score(objs["vehicle"].events, {e: r}).points.get(e), 4)
-        if full is not None:
-            data["events"][e]["endurance"] = endurance_json(full)
         save()
         if sensitivity and r.ocp.success and e != "endurance":          # (endurance: its laps already move with the state)
             save_sensitivity(car, S, {e: (st, r)})
@@ -238,7 +321,12 @@ def main():
     ap.add_argument("--mesh-check", action="store_true")
     ap.add_argument("--sensitivity", action="store_true", help="also the setup slopes at each lap (IC/data/mb)")
     ap.add_argument("--no-logs", action="store_true", help="skip the logged-run comparison (reads data/logs/*.xrk)")
+    ap.add_argument("--launch-only", action="store_true", help="only add the standing start to the IC acceleration event already "
+                    "exported: the launch simulator, and the lap from its hand-over (the full lap is not solved again)")
     a = ap.parse_args()
+    if a.launch_only:
+        os.chdir(ROOT / "IC")
+        return add_launch("ic")
     try:
         import casadi as ca
         x = ca.SX.sym("x")

@@ -16,7 +16,9 @@ driving/braking acceleration available at each lateral acceleration.
 """
 from __future__ import annotations
 
+import collections
 import dataclasses as dc
+import os
 import warnings
 
 import numpy as np
@@ -491,13 +493,19 @@ class Vehicle:
         return mf, mr, mp, st
 
     # ---------------------------------------------------------------- limits
+    BISECT_TOL = 0.0          # m/s^2: stop halving once every bracket is narrower than this (0 = all n halvings).
+    #                           A car's own setting is cfg.sim.limit_tol (a run's fidelity sets it); this one is for all cars.
+
     def _bisect(self, feasible, lo, hi, n=40):
         lo, hi = np.array(lo, float), np.array(hi, float)
+        tol = self.BISECT_TOL or float(getattr(self.cfg.sim, "limit_tol", 0.0) or 0.0)
         for _ in range(n):
             mid = 0.5 * (lo + hi)
             ok = feasible(mid)
             lo = np.where(ok, mid, lo)
             hi = np.where(ok, hi, mid)
+            if tol and float(np.max(hi - lo, initial=0.0)) < tol:
+                break
         return lo
 
     def ay_max(self, v, ax=0.0):
@@ -575,13 +583,27 @@ class Vehicle:
             return q.ggv(v_max=v_max, n_v=n_v, n_ay=n_ay)
         s = self.cfg.sim
         v_max = v_max or s.v_grid_max
-        vg = np.linspace(1.0, v_max, n_v or s.n_v)
+        n_v, n_ay = n_v or s.n_v, n_ay or s.n_ay
+        key = _ggv_key(self, (float(v_max), int(n_v), int(n_ay), float(self.BISECT_TOL)))
+        if key is not None and key not in _GGV_KEPT:
+            _ggv_from_folder(key)
+        if key in _GGV_KEPT:
+            _GGV_KEPT.move_to_end(key)
+            GGV_STATS["reused"] += 1
+            return GGV(*(a.copy() for a in _GGV_KEPT[key]))
+        vg = np.linspace(1.0, v_max, n_v)
         aym = self.ay_max(vg)
-        fr = np.linspace(0, 1, n_ay or s.n_ay)
+        fr = np.linspace(0, 1, n_ay)
         V, Fr = np.meshgrid(vg, fr, indexing="ij")
         AY = Fr * aym[:, None] * 0.999
         acc = self.ax_accel_max(V.ravel(), AY.ravel()).reshape(V.shape)
         brk = self.ax_brake_max(V.ravel(), AY.ravel()).reshape(V.shape)
+        GGV_STATS["built"] += 1
+        if key is not None:
+            _GGV_KEPT[key] = tuple(np.array(a, float) for a in (vg, fr, aym, acc, brk))
+            _ggv_to_folder(key)
+            while len(_GGV_KEPT) > GGV_KEEP:
+                _GGV_KEPT.popitem(last=False)
         return GGV(vg, fr, aym, acc, brk)
 
     def traction_ggv(self, **kw):
@@ -591,6 +613,64 @@ class Vehicle:
             return self.ggv(**kw)
         finally:
             self.pt.unlimited = False
+
+
+# ---------------------------------------------------------------- envelopes already built
+# Building an envelope is most of a run (hundreds of full-car states on the speed x cornering grid). The envelope
+# depends only on the vehicle, so one built for a vehicle is kept and handed back for any vehicle holding exactly the
+# same numbers (fingerprint.py reads the vehicle as it is when asked, so a later change to it is seen): a repeat run,
+# another list of events, the preview and the other analyses of the same car reuse it. Any changed input builds a new
+# one, also an input the envelope does not depend on (the whole config counts). In memory only, for this process.
+#   LAPSIM_GGV_CACHE=0 turns it off; GGV_STATS counts what happened; ggv_forget() empties it.
+GGV_KEEP = 24
+GGV_STATS = {"built": 0, "reused": 0, "unreadable": 0}
+_GGV_KEPT: "collections.OrderedDict[str, tuple]" = collections.OrderedDict()
+
+
+def _ggv_key(veh, args):
+    if os.environ.get("LAPSIM_GGV_CACHE", "1") in ("0", "off", "false"):
+        return None
+    from .fingerprint import Unreadable, fingerprint
+    try:
+        return fingerprint(veh, args)
+    except (Unreadable, RecursionError):
+        GGV_STATS["unreadable"] += 1
+        return None
+
+
+def ggv_forget():
+    _GGV_KEPT.clear()
+
+
+# LAPSIM_GGV_DIR=<folder>: envelopes are also written there and read from there, so several Python processes (the
+# local engine's workers) share them. The fingerprint covers the vehicle's numbers, not the model's code, so whoever
+# sets the folder must use a new one when the code changes (the engine names it after the code's stamp).
+_GGV_NAMES = ("v", "frac", "ay_max", "ax_acc", "ax_brk")
+
+
+def _ggv_from_folder(key):
+    d = os.environ.get("LAPSIM_GGV_DIR")
+    if not d:
+        return
+    try:
+        with np.load(os.path.join(d, key + ".npz")) as z:
+            _GGV_KEPT[key] = tuple(np.array(z[n], float) for n in _GGV_NAMES)
+        GGV_STATS["from_folder"] = GGV_STATS.get("from_folder", 0) + 1
+    except (OSError, KeyError, ValueError, EOFError):
+        return                                        # not there, or half written by another process: build it
+
+
+def _ggv_to_folder(key):
+    d = os.environ.get("LAPSIM_GGV_DIR")
+    if not d:
+        return
+    try:
+        os.makedirs(d, exist_ok=True)
+        tmp = os.path.join(d, f".{key}.{os.getpid()}.npz")
+        np.savez(tmp, **dict(zip(_GGV_NAMES, _GGV_KEPT[key])))
+        os.replace(tmp, os.path.join(d, key + ".npz"))        # appears whole or not at all
+    except OSError:
+        pass
 
 
 @dc.dataclass

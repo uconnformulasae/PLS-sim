@@ -107,9 +107,12 @@ launch:                           # the standing start as driven (fsae_pt/dynami
   limiter_band: 100               # ASSUMED  rpm over which the launch limiter takes the torque away (logged: 12 150-12 300 rpm held)
   slip_data_max: 0.20             # TTC      largest slip ratio in the drive / brake runs: past it the friction is held at its value there
   sliding_speed_ref: 2.2          # TTC      m/s of sliding at that slip (25 mph runs)
-  sliding_speed_decay: 38         # LOG fit  m/s: friction of a spinning tire x 1 / (1 + (v_slide - ref) / decay). Fitted 2026-12-31 to the two
-                                  #          full-throttle 2026 acceleration launches (speed within 0.3-0.4 m/s rms over the first 2 s; 36-42
-                                  #          fit alike, fit_launch gives 41 with a 0.5 s release). As driven: 0-20 m 2.47 s, 75 m 4.90 s; logged
+  sliding_speed_decay: 31         # LOG fit  m/s: friction of a spinning tire x 1 / (1 + (v_slide - ref) / decay). Fitted 2026-12-31 to the two
+                                  #          full-throttle 2026 acceleration launches through the launch on the full multibody car
+                                  #          (fsae_vd.mb_launch; fit_launch(model="mbd")): speed within 0.51 m/s rms over the first 2 s, 29-32
+                                  #          fit alike. Through the launch simulator alone it was 38 (36-42 alike): that model has no
+                                  #          suspension and reads a little less rear load. As driven, multibody: 0-20 m 2.48 s,
+                                  #          75 m 4.89 s (launch simulator 2.54 s and 4.97 s); logged
                                   #          2.51-2.56 s and 4.90-4.96 s by the accelerometer (2.59-2.60 s and 5.00 s by the smoothed GPS speed);
                                   #          the two part-throttle launches 2.58-2.73 s and 5.00-5.20 s
   slip_max: 10                    #          largest slip ratio the curve is read at (a spinning tire at rest)
@@ -136,11 +139,11 @@ driver:                           # how the endurance is driven: heat and fuel o
   upshift_rpm: [11000, 10800, 11440, 11500, 11500]    # LOG  medians of the 2026 endurance stints (96 upshifts; 5-6 assumed)
   downshift_rpm: [5900, 7370, 7830, 7800, 7800]       # LOG  medians (91 downshifts); 2-1: lower quartile of only 4
   # The three below: logged fuel flow against the torque the logged motion needs (inertia, drag, rolling, cornering drag), 2026
-  # endurance and autocross of both drivers, 415 s. A log left out of the fit: +3 %, -11 %, -1 %, +1 % of its fuel; with 0.47
-  # everywhere and 0.54 -12 to -20 %
+  # endurance and autocross of both drivers, 415 s, on the engine stored here: they go with its ve, eta and fuel_scale, refit them
+  # together (0.64 / 0.70 with the engine before 2026-12-28). A log left out of the fit: +4 %, -12 %, -1 %, +1 % of its fuel
   trail_throttle: 0.48            # LOG      share of the time without drive that the throttle is still open (0.41-0.55 by log)
-  trail_fuel: 0.70                # LOG      fuel then / full throttle, same rpm (0.66-0.80 by log)
-  light_load_fuel: 0.64           # LOG      fuel at the lightest drive / full throttle, same rpm (0.59-0.67 by log). More than the
+  trail_fuel: 0.74                # LOG      fuel then / full throttle, same rpm (0.69-0.84 by log)
+  light_load_fuel: 0.57           # LOG      fuel at the lightest drive / full throttle, same rpm (0.49-0.65 by log). More than the
                                   #          engine's steady 0.47 (fuel_zero_torque, held gear); why is not known: a throttle that
                                   #          is never still, enrichment, more resistance than modeled
 
@@ -241,5 +244,6 @@ scoring:
   # FSAE efficiency: EF = (Tmin/T) * (CO2min/CO2), per lap. Check against the rules year.
   co2_min_per_lap: 0.5893         # IC FSAE Michigan 2026 Official (Efficiency Results: min kg CO2 per lap)
   t_min_lap: null                 # s; null -> endurance tmin / laps if set (= 142.085 s, as on the sheet)
-  ef_min: 0.308                   # IC FSAE Michigan 2026 Official: EF of the worst scoring team
+  ef_min: 0.308                   # IC FSAE Michigan 2026 Official: the sheet's floor, EF at the maximum lap time and the maximum
+                                  #          CO2 per lap (142.085 / 206.024 x 0.5893 / 1.3214). The lowest EF that scored was 0.333
   ef_max: 0.839                   # IC FSAE Michigan 2026 Official: best EF at the event

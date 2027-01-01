@@ -374,6 +374,34 @@ def _ggv(g, n=6):
 
 
 # --------------------------------------------------------------------------- subsystems
+# --------------------------------------------------------------------------- blocks that depend only on the vehicle
+_KEPT_BLOCKS: dict = {}
+_KEEP_BLOCKS = 60
+
+
+def _of_vehicle(fn):
+    """Keep a block that is computed from the vehicle alone, and hand it back for any vehicle holding exactly the
+    same numbers (fsae_vd.fingerprint reads the vehicle as it is when asked; the hard-point files it names count
+    by size and time of last change). Same rule and same switch as the kept grip envelopes in fsae_vd.vehicle."""
+    import copy
+    import functools
+
+    @functools.wraps(fn)
+    def kept(veh):
+        from fsae_vd.vehicle import _ggv_key
+        key = _ggv_key(veh, ("block", fn.__name__))
+        if key is None:
+            return fn(veh)
+        if key not in _KEPT_BLOCKS:
+            out = fn(veh)
+            while len(_KEPT_BLOCKS) >= _KEEP_BLOCKS:
+                _KEPT_BLOCKS.pop(next(iter(_KEPT_BLOCKS)))
+            _KEPT_BLOCKS[key] = out
+        return copy.deepcopy(_KEPT_BLOCKS[key])
+    return kept
+
+
+@_of_vehicle
 def _aero(veh):
     v = np.linspace(0, 35, 36)
     lf, lr, d = veh.aero(v)
@@ -384,6 +412,7 @@ def _aero(veh):
             "components": _table(veh.aero_model.table().round(4)) if hasattr(veh, "aero_model") else None}
 
 
+@_of_vehicle
 def _suspension(veh):
     from fsae_vd import hardpoints, reports
     veh.pt.unlimited = True          # tire-limited, as traction_ggv does: same numbers, without the engine look-ups
@@ -409,6 +438,7 @@ def _suspension(veh):
     return out
 
 
+@_of_vehicle
 def _brakes(veh):
     from fsae_vd import brakes
     g = np.round(np.arange(0.2, 2.01, 0.2), 2)
@@ -447,13 +477,54 @@ def _ev_powertrain(veh, T):
 
 
 # --------------------------------------------------------------------------- run
-def run(car, overrides=None, events=None, detail=True):
-    """Run the events of one car. ``overrides`` = {'<object>:<path>': value}."""
+# How finely a run resolves the grip envelope (most of a run's time). "full" is the car's own settings and the
+# reference: what Run simulation, the sweeps and every stored result use. "preview" is for lap times that follow the
+# inputs while they are being changed; its settings are the fastest that pass the accuracy gate
+# (web/tests/test_fidelity.py, measured by web/engine/fidelity_gate.py: every event time of every car in the gate's
+# sample within FIDELITY_GATE of the full run). A result always says which one made it (out["fidelity"]).
+# Measured 2026-12-29 (web/engine/fidelity_gate.py --candidates), acceleration + skidpad + autocross, envelopes built
+# cold; time is of the full run; worst difference of any event of any car, on the 16 cars the choice was made on and
+# on 15 hold-out cars:
+#                                time     chosen cars           hold-out cars
+#   limit_tol 0.001              0.51 x   0.003 %, 0.02 points  0.004 %, 0.01 points
+#   limit_tol 0.01               0.42 x   0.023 %, 0.08         0.022 %, 0.08          <- preview
+#   30 x 15, limit_tol 0.01      0.37 x   0.087 %, 0.22         0.076 %, 0.28          (inside the gate, with no margin)
+#   20 x 25, limit_tol 0.01      0.30 x   0.070 %, 0.25         0.224 %, 0.74          (fails: found by the hold-out cars)
+#   20 x 15, limit_tol 0.01      0.24 x   0.122 %, 0.43         0.224 %, 0.74
+#   12 x 9,  limit_tol 0.02      0.18 x   0.278 %, 1.01         0.268 %, 0.98
+# So the preview keeps the car's own grid and only stops the limit search early (14 halvings in place of 40): a
+# coarser speed grid is what breaks on cars it was not tuned on, and it buys little more.
+FIDELITY = {"full": {}, "preview": {"limit_tol": 0.01}}
+FIDELITY_GATE = {"time_rel": 1.0e-3, "points": 0.3}       # |t_preview / t_full - 1|, |points_preview - points_full| per event
+
+
+def _fidelity(cfg, fidelity):
+    """Apply a fidelity ("full", "preview", or for the gate's measurements a dict of sim settings) to a car's config.
+    -> what the result reports."""
+    name = fidelity if isinstance(fidelity, str) else ("custom" if fidelity else "full")
+    if isinstance(fidelity, str) and fidelity not in FIDELITY:
+        raise ValueError(f"fidelity must be one of {', '.join(FIDELITY)}, not {fidelity!r}")
+    for k, v in (FIDELITY[fidelity] if isinstance(fidelity, str) else dict(fidelity or {})).items():
+        if k not in ("n_v", "n_ay", "limit_tol", "ds"):
+            raise ValueError(f"a fidelity sets n_v, n_ay, limit_tol or ds, not {k!r}")
+        setattr(cfg.sim, k, type(getattr(cfg.sim, k))(v))
+    s = cfg.sim
+    out = {"name": name, "n_v": int(s.n_v), "n_ay": int(s.n_ay), "limit_tol": float(s.limit_tol), "ds": float(s.ds)}
+    if name == "preview":
+        out["gate"] = dict(FIDELITY_GATE)
+    return out
+
+
+def run(car, overrides=None, events=None, detail=True, traces=True, fidelity="full"):
+    """Run the events of one car. ``overrides`` = {'<object>:<path>': value}. ``detail=False`` leaves out the
+    subsystem blocks; ``traces=False`` also leaves out the lap traces and the multibody estimate, for a caller that
+    only reads the times and points (the sweeps: one run per value). ``fidelity``: see FIDELITY."""
     t_start = time.time()
     car = car.lower()
     events = tuple(events or EVENTS)
     objs = _load(car, overrides)
     cfg = objs["vehicle"]
+    fid = _fidelity(cfg, fidelity or "full")
     if car == "ic":
         import fsae_pt as pt
         res = pt.run_events_pt(cfg, objs["pt"], events=events)
@@ -469,18 +540,19 @@ def run(car, overrides=None, events=None, detail=True):
            "notes": [str(n) for n in res.notes] + [f"input {k} is not in this version of the model - ignored"
                                                     for k in objs.get("_skipped", [])],
            "limits": limits, "limit_colors": colors,
-           "mass_kg": _num(veh.m), "overrides": _j(overrides or {})}
+           "mass_kg": _num(veh.m), "overrides": _j(overrides or {}), "fidelity": fid}
     laps = {}
     for e in EVENTS:
         if e in res.laps:
-            _safe(laps, e, lambda e=e: _lap(res.laps[e]))
+            _safe(laps, e, (lambda e=e: _lap(res.laps[e])) if traces else (lambda e=e: {"time": _num(res.laps[e].time)}))
     out["laps"] = laps
     if res.endurance is not None:
         out["endurance"] = _table(res.endurance)
         out["endurance_flags"] = _j(dict(res.endurance.attrs))
         cols = (["v", "coolant_C", "oil_C", "rpm", "fuel_power_kW", "P_engine_kW", "fan"] if car == "ic" else
                 ["v", "soc", "V_pack", "I_pack", "cell_temp_C", "motor_temp_C", "P_acc_kW", "E_acc_kWh", "V_cell"])
-        _safe(out, "endurance_trace", lambda: _endurance_trace(res.laps["endurance_all"], cols))
+        if traces:
+            _safe(out, "endurance_trace", lambda: _endurance_trace(res.laps["endurance_all"], cols))
     if detail:
         sub = {}
         _safe(sub, "ggv", lambda: _ggv(res.tggv))
@@ -503,7 +575,7 @@ def run(car, overrides=None, events=None, detail=True):
             sub["status_counts"] = _j(ev.status_counts(st))
             sub["limit_help"] = _j(ev.LIMIT_HELP)
         out["subsystems"] = sub
-    if _mb_library(car) is not None:           # the same inputs on the full multibody model (stored laps + their slopes)
+    if traces and _mb_library(car) is not None:           # the same inputs on the full multibody model (stored laps + their slopes)
         _safe(out, "multibody", lambda: mb_predict(car, overrides))
     out["solve_s"] = _num(time.time() - t_start, 3)
     return out
@@ -516,7 +588,7 @@ def sweep(car, key, values, events=("acceleration", "skidpad", "autocross"), ove
         ov = dict(overrides or {})
         ov[key] = v
         try:
-            r = run(car, ov, events=events, detail=False)
+            r = run(car, ov, events=events, detail=False, traces=False)
             row = {"value": _j(v)}
             for e, d in r["events"].items():
                 row[f"{e}_s"] = d["time_s"]
@@ -1817,8 +1889,17 @@ def log_sensitivity(car, text, keys, overrides=None, calibrate=True):
 
 
 # --------------------------------------------------------------------------- optimization (fsae_vd.optimize / adjust)
+PROGRESS = None          # a host other than the browser sets this to a function(text) (the local engine does)
+
+
 def _progress(text):
-    """Tell the page what a long job is doing (in the browser's worker; a no-op elsewhere)."""
+    """Tell the page what a long job is doing: through the browser's worker, or the host's PROGRESS function."""
+    if PROGRESS is not None:
+        try:
+            PROGRESS(str(text))
+        except Exception:  # noqa: BLE001
+            pass
+        return
     try:
         import json as _json
         import js
@@ -1836,20 +1917,28 @@ class _full_car_events:
 
     def __enter__(self):
         from fsae_vd import adjust, optimize
-        self.mods, self.old = (optimize, adjust), (optimize.run_events, adjust.run_events)
+        self.mods, self.old = (optimize, adjust), (optimize.lapsim, adjust.lapsim)     # both call lapsim.run_events
 
         def run_events(cfg, tracks=None, ggv=None, events=EVENTS, **kw):
             self.n += 1
             if self.label and self.n % 4 == 0:
                 _progress(f"{self.label}: {self.n} simulations so far…")
             return self.runner(cfg, events)
-        for m in self.mods:
-            m.run_events = run_events
+
+        class _Lapsim:                       # the lap module as those two see it: this runner, everything else as it is
+            def __init__(self, real):
+                self._real = real
+
+            def __getattr__(self, name):
+                return getattr(self._real, name)
+        _Lapsim.run_events = staticmethod(run_events)
+        for m, old in zip(self.mods, self.old):
+            m.lapsim = _Lapsim(old)
         return self
 
     def __exit__(self, *a):
         for m, old in zip(self.mods, self.old):
-            m.run_events = old
+            m.lapsim = old
 
 
 def _params(cfg, keys, span=0.2):
@@ -2966,7 +3055,7 @@ def susp_sweep(car="ic", settings=None, overrides=None, key="spring_f", values=N
     rows = []
     for k, val in enumerate(values or []):
         _progress(f"Suspension: {key} = {val} ({k + 1} of {len(values)})…")
-        r = run(car, _susp_overrides(dict(settings or {}, **{key: val}), overrides), events=tuple(events), detail=False)
+        r = run(car, _susp_overrides(dict(settings or {}, **{key: val}), overrides), events=tuple(events), detail=False, traces=False)
         ev_ = r.get("events", {})
         rows.append({"value": _num(val), **{e: (ev_.get(e) or {}).get("time_s") for e in events},
                      "points": _num(sum(float((ev_.get(e) or {}).get("points") or 0.0) for e in events), 6)})

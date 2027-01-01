@@ -26,7 +26,10 @@ measured value instead of following the fitted curve's tail, which is an extrapo
 speed as rubber does: x 1 / (1 + (v_slide - ref) / decay) beyond ``launch.sliding_speed_ref``.
 ``launch.sliding_speed_decay`` is fitted to the logged launches (``identify.fit_launch``); None: no fall.
 
-Clutch (wet slipper clutch) and dog engagement share a smooth Coulomb law T = T_cap * tanh(dw / w_s).
+Clutch (wet slipper clutch) and dog engagement share a Coulomb law: slipping, it passes its whole capacity in the
+direction of the slip; stuck, crank and gearbox turn as one while the torque to hold is within the capacity. The
+instant the slip ends is located inside the step (``_clutch_step``). A smoothed law (tanh over 2 rad/s, until
+2026-12-31) damped the halfshafts' swing after a shift or a dumped clutch: a fifth of the peak torque was missing.
 Two launches (``launch_and_shifts``):
     as driven   (``traction_control=False``) what the 2026 drivers did: full throttle on the launch limiter,
                 the clutch let go in ``launch.clutch_release_time``, the tires spinning until the car has caught
@@ -89,7 +92,6 @@ class DrivelineModel:
         self.eta = float(np.prod([1 - pt.gearbox.loss_scale * (1 - e) for e in (       # every stage, as Drivetrain.transmit
             pt.gearbox.primary_efficiency, pt.gearbox.mesh_efficiency, dt.eta_chain(), pt.differential.efficiency, dt.eta_cv())]))
         self.T_cap = pt.clutch.torque_capacity * self.ip         # at the clutch shaft
-        self.w_s = 2.0                                           # rad/s smoothing of the Coulomb law
         w = np.arange(500, pt.engine.rev_limit + 600, 100.0)
         self._w = w * np.pi / 30
         self._T = veh.dt.crank_torque_wot(w)
@@ -202,14 +204,17 @@ class DrivelineModel:
         N = self.ip * self.dt.gears[gear - 1] * self.dt.fd
         Te = float(self.engine_torque(x[0], throttle, cut, limit))
         T_hs = sum(self.wheel_torques(x))
-        eta = self.eta if Te >= 0 else 1 / self.eta
-        dwa = (eta * N * Te - T_hs) / (self.J_a + eta * N * N * self.J_e)
-        return self.ip * (Te - self.J_e * N * dwa)
+        return self.ip * (Te - self.J_e * N * self._stuck_accel(Te, T_hs, N))
 
-    def rhs(self, t, x, gear, throttle, cut, clutch_cap, limit=None, stuck=False):
-        """``stuck``: the clutch is not slipping - crank and gearbox turn as one (the Coulomb law near zero slip is
-        too stiff for the explicit steps: the launch loop switches to this when the slip is gone and the torque
-        to hold is within the capacity, and back when it is not)."""
+    def _stuck_accel(self, Te, T_hs, N):
+        """Axle acceleration [rad/s^2] with the clutch stuck, ``N`` = crank / axle speed. The losses go by the torque the
+        gears carry, not the engine's: in an ignition cut a crank that is being slowed down still drives the axle."""
+        eta = self.eta if Te * self.J_a + self.J_e * N * T_hs >= 0 else 1 / self.eta      # the sign of the clutch torque
+        return (eta * N * Te - T_hs) / (self.J_a + eta * N * N * self.J_e)
+
+    def rhs(self, t, x, gear, throttle, cut, clutch_cap, limit=None, stuck=False, way=None):
+        """``stuck``: the clutch is not slipping - crank and gearbox turn as one. ``way`` (+1 / -1): the direction of
+        the slip over this step, +1 with the engine side faster (None: read from the speeds)."""
         w_e, w_a, thL, thR, wL, wR, v, uL, uR, z = x
         ig = self.dt.gears[gear - 1]
         w_in = w_a * self.dt.fd * ig                             # gearbox input shaft = clutch inner hub
@@ -220,12 +225,10 @@ class DrivelineModel:
         bd = self.pt.wheels.bearing_drag
         if stuck:
             N = self.ip * ig * self.dt.fd
-            eta = self.eta if Te >= 0 else 1 / self.eta
-            dwa = (eta * N * Te - TL - TR) / (self.J_a + eta * N * N * self.J_e)
+            dwa = self._stuck_accel(Te, TL + TR, N)
             dwe = N * dwa
         else:
-            dw = w_e / self.ip - w_in
-            Tcl = clutch_cap * math.tanh(dw / self.w_s)
+            Tcl = clutch_cap * (float(np.sign(w_e / self.ip - w_in)) if way is None else way)
             dwe = (Te - Tcl / self.ip) / self.J_e
             eta = self.eta if Tcl >= 0 else 1 / self.eta         # losses take from the drive and add to engine braking
             dwa = (eta * Tcl * ig * self.dt.fd - TL - TR) / self.J_a
@@ -253,6 +256,40 @@ class DrivelineModel:
             x = x + hs / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
             self._a = float(k4[6])
         return x
+
+    def _clutch_step(self, t, x, h, n, gear, throttle, cut, cap, limit, stuck):
+        """``_step`` with the clutch free to stick and slip: ``n`` steps over ``h``, one that ends the slip cut at that
+        instant. Returns the state and whether the clutch is stuck."""
+        N = self.dt.gears[gear - 1] * self.dt.fd
+        slip = lambda y: y[0] / self.ip - y[1] * N
+        for _ in range(n):
+            left = h / n
+            while left > 1e-9:
+                dw = slip(x)
+                if stuck or abs(dw) < 1e-6:                      # no slip: it holds, or starts to slip the way it is pushed
+                    hold = self.clutch_hold_torque(x, gear, throttle, cut, limit)
+                    stuck, dw = abs(hold) <= cap, 0.0
+                    if stuck:
+                        x = self._step(t, x, left, 1, gear, throttle, cut, cap, limit, True)
+                        break
+                    way = math.copysign(1.0, hold)
+                else:
+                    way = math.copysign(1.0, dw)
+                y = self._step(t, x, left, 1, gear, throttle, cut, cap, limit, False, way)
+                if dw * slip(y) >= 0.0:                          # still slipping the same way (or just broken loose)
+                    x = y
+                    break
+                part = left * dw / (dw - slip(y))                # the slip ends inside the step
+                x = self._step(t, x, part, 1, gear, throttle, cut, cap, limit, False, way)
+                x[0] = x[1] * N * self.ip
+                left -= part
+        return x, stuck
+
+    def clutch_torque(self, x, gear, throttle, cut, cap, limit, stuck):
+        """Torque [N m, at the clutch shaft] through the clutch at state ``x``."""
+        if stuck:
+            return self.clutch_hold_torque(x, gear, throttle, cut, limit)
+        return cap * float(np.sign(x[0] / self.ip - x[1] * self.dt.fd * self.dt.gears[gear - 1]))
 
     # ------------------------------------------------------------ maneuvers
     def launch_and_shifts(self, t_end=5.0, shift_rpm=None, launch_rpm=None, dt_out=0.002,
@@ -282,7 +319,7 @@ class DrivelineModel:
                                                    "ax", "cut", "clutch_slip_rpm", "throttle", "Fz_L", "Fz_R")}
         thr, cap, stuck = 1.0, 0.0, False
         h = dt_out
-        n_sub = max(1, int(math.ceil(h / 5e-4)))                 # the clutch's Coulomb law is the stiffest part (stable to ~1 ms)
+        n_sub = max(1, int(math.ceil(h / 5e-4)))                 # peak shaft torque within 2 % of ten times finer steps
         s = 0.0
         while t < t_end and (distance is None or s < distance):
             cut = t < cut_until
@@ -317,14 +354,7 @@ class DrivelineModel:
                 cap = self.T_cap * min(t / max(la.clutch_release_time, 1e-3), 1.0)
                 limit = lr if gear == 1 else None
                 locked = locked or (abs(dw) < 2.0 and t > la.clutch_release_time)
-            # stick / slip of the clutch: stuck when the slip is gone and it can hold the torque
-            hold = self.clutch_hold_torque(x, gear, thr, cut, limit)
-            if stuck:
-                stuck = abs(hold) <= cap
-            elif abs(dw) < 2 * self.w_s and abs(hold) <= cap:
-                stuck = True
-                x[0] = x[1] * self.dt.fd * ig * self.ip
-            x = self._step(t, x, h, n_sub, gear, thr, cut, cap, limit, stuck)
+            x, stuck = self._clutch_step(t, x, h, n_sub, gear, thr, cut, cap, limit, stuck)
             s += x[6] * h
             t += h
             a, FL, FR, kL, kR, fzL, fzR = self.solve_accel(x)
@@ -338,7 +368,7 @@ class DrivelineModel:
             ig = self.dt.gears[gear - 1]
             dw = x[0] / self.ip - x[1] * self.dt.fd * ig
             T_out.append(t); X.append(x.copy())
-            CH["gear"].append(gear); CH["clutch_T"].append(hold if stuck else cap * math.tanh(dw / self.w_s))
+            CH["gear"].append(gear); CH["clutch_T"].append(self.clutch_torque(x, gear, thr, cut, cap, limit, stuck))
             CH["engine_T"].append(float(self.engine_torque(x[0], thr, cut, limit))); CH["Fx_L"].append(FL); CH["Fx_R"].append(FR)
             CH["throttle"].append(thr)
             CH["slip_L"].append(kL); CH["slip_R"].append(kR); CH["ax"].append(a); CH["cut"].append(cut)

@@ -8,6 +8,10 @@ Search: exhaustive when the discrete space is small, otherwise coordinate
 descent (try every value of one adjustment with the others fixed, cycle until
 nothing improves) with random restarts, which suits a space of a few discrete
 knobs and never returns a setup worse than the baseline.
+
+``optimize_all_events_mb`` / ``optimize_event_mb`` do it on the multibody car (``mb_price``: every setting priced from one
+solved lap, the pick confirmed by its own lap): use these. ``optimize_all_events`` / ``optimize_event`` drive the archived
+quasi-steady lap; they stay for the website, where the multibody optimizer cannot run in the browser, and for checks.
 """
 from __future__ import annotations
 
@@ -151,6 +155,162 @@ def _shim_totals(thicknesses, lo, hi, n_max=8):
         if lo - 1e-9 <= t <= hi + 1e-9:
             tot.add(round(t, 7))
     return sorted(tot)
+
+
+# ------------------------------------------------------------------ on the multibody car
+def _spread(values, n=6):
+    """At most ``n`` of the values, evenly over the list with both ends."""
+    if len(values) <= n:
+        return list(values)
+    return [values[i] for i in sorted({int(round(q)) for q in np.linspace(0, len(values) - 1, n)})]
+
+
+def optimize_event_mb(study, event, feats=None, confirm=None, base=None, min_gain=1e-3, min_clearance=0.005, say=None):
+    """Best reachable setup for one event on ``study``'s multibody car (``mb_study.Study``).
+
+    Each setting is tried at up to six values over its range, then at the neighbors of the best, the others held, until nothing
+    improves. The skidpad is solved every time; the other events are priced from the car's own lap (first order).
+    ``confirm``: solve the chosen setup and keep it only if that lap is quicker, else go half way back (default: on for
+    the acceleration, off for the courses, where a lap takes long: their result then says "priced"). A setting that gains less
+    than ``min_gain`` [s] stays as it is. A solved lap that comes closer to the ground than ``min_clearance`` [m] is refused; a
+    priced one has no motion of its own to check, and the notes say so. The car as it is set now is the baseline, also where its value is not in the list."""
+    import copy
+    from . import mb_price as MP
+    say = say or (lambda _t: None)
+    if feats is None:
+        feats, _ = build_space(study.vehicle().cfg)
+    if not feats:
+        raise MissingDataError("no adjustable features with recorded ranges")
+    confirm = event in MP.SOLVED if confirm is None else confirm
+    b = base or MP.base(study, event)
+    now = {f.path: study.value(f.path) for f in feats}
+    # a number left empty in the config is its zero (no shim change); anything else keeps None = as built
+    key = lambda v: tuple(sorted((p, q) for p, q in v.items() if q != now[p]))
+    cache, laps = {(): float(b.time)}, {}
+
+    def car(values):
+        S = copy.copy(study)
+        S.overrides = {**study.overrides, **{p: q for p, q in values.items() if q != now[p]}}
+        S._veh, S._models, S._ocps, S._last, S._qss, S.history = {}, {}, {}, {}, {}, []
+        return S
+
+    def clears(S, r):
+        low = [q for q in MP.clearance(S, r) if np.isfinite(q)]
+        return not low or min(low) >= min_clearance
+
+    def time_of(values):
+        k = key(values)
+        if k not in cache:
+            try:
+                if b.lap is None:
+                    S = car(values)
+                    r = MP.solve(b, S)
+                    cache[k] = float(r.time) if clears(S, r) else np.inf
+                else:
+                    p = MP.price(b, car(values))
+                    cache[k] = b.time + p.change if p.reliable else np.inf
+            except MissingDataError:
+                raise
+            except Exception as e:  # noqa: BLE001                    # a setup the car cannot hold is not a candidate
+                say(f"{event}: {k}: {type(e).__name__}: {e}")
+                cache[k] = np.inf
+        return cache[k]
+
+    best = dict(now)
+    for _ in range(3):
+        before = time_of(best)
+        for f in feats:
+            vals = list(f.values)
+            t = {q: time_of({**best, f.path: q}) for q in _spread(vals)}
+            q = min(t, key=t.get)
+            i = vals.index(q)
+            near = vals if len(vals) <= 6 else vals[max(0, i - 2):i + 3]
+            t.update({q: time_of({**best, f.path: q}) for q in near})
+            q = min(t, key=t.get)
+            if t[q] < time_of(best) - 1e-9:
+                best[f.path] = q
+                say(f"{event}: {f.name} -> {f.show(q)} {f.unit} ({t[q] - b.time:+.3f} s)")
+        if before - time_of(best) < min_gain:
+            break
+    for f in feats:                                                   # keep what is on the car where a change gains nothing
+        trial = {**best, f.path: now[f.path]}
+        if time_of(trial) <= time_of(best) + min_gain:
+            best = trial
+    promised, how = time_of(best), "solved" if b.lap is None else "priced"
+    lap = None
+    if confirm and b.lap is not None and key(best):
+        for _ in range(4):
+            say(f"{event}: solving the chosen setup")
+            try:
+                S = car(best)
+                lap = MP.solve(b, S)
+                if not clears(S, lap):
+                    say(f"{event}: closer to the ground than {1e3 * min_clearance:.0f} mm")
+                    lap = None
+            except Exception as e:  # noqa: BLE001
+                say(f"{event}: {type(e).__name__}: {e}")
+                lap = None
+            if lap is not None and lap.time < b.time:
+                break
+            lap = None
+            back = {f.path: _half_way(f, now[f.path], best[f.path]) for f in feats}
+            if key(back) in ((), key(best)):
+                best = dict(now)
+                break
+            best = back
+        how = "solved"
+    t1 = float(lap.time) if lap is not None else time_of(best)
+    t0, ref, notes = b.time, b.time, []
+    if how == "priced" and key(best):
+        notes.append("priced from the car's own lap: several settings together and the ground clearance are only checked by "
+                     "confirm=True")
+        if MP.price(b, car(best)).rough:
+            notes.append("the gain is too large to trust as a price: solve it before using this setup")
+    if event == "endurance":
+        r0, r1 = MP.endurance(b, study, lap=b.lap), MP.endurance(b, car(best), lap_time=t1, lap=lap)
+        t0, t1, ref = r0.time, r1.time, r0.time
+        notes += [f"does not finish: {k} in lap {n}" for k, n in r1.flags.items()]
+    cfg = car(best).configs()[0]
+    table = pd.DataFrame([{"adjustment": f.name, "baseline": f.show(now[f.path]), "best": f.show(best[f.path]),
+                           "unit": f.unit, "changed": best[f.path] != now[f.path]} for f in feats])
+    return {"event": event, "baseline_time": t0, "best_time": t1, "how": how if key(best) else "as set",
+            "promised_lap": promised, "baseline_points": MP.points_at_pace(cfg.events, event, t0, ref),
+            "best_points": MP.points_at_pace(cfg.events, event, t1, ref), "settings": table, "best_cfg": cfg,
+            "values": {p: q for p, q in best.items() if q != now[p]}, "lap": lap, "notes": notes, "evaluations": len(cache) - 1}
+
+
+def _half_way(f, now, v):
+    """The listed value about half way back to what is on the car."""
+    if v == now or isinstance(v, str) or now is None:
+        return now
+    mid = 0.5 * (now + v)
+    q = min(f.values, key=lambda x: abs(x - mid))
+    return q if abs(q - now) < abs(v - now) else now
+
+
+def optimize_all_events_mb(study, events=EVENTS, confirm=None, say=None):
+    """``optimize_event_mb`` for every event, with the same result as ``optimize_all_events``. An event whose lap has not
+    been solved yet is reported with the reason."""
+    from . import mb_price as MP
+    feats, skipped = build_space(study.vehicle().cfg)
+    skipped = [s for s in skipped if s[0] != "dampers"] + [("dampers", "no recorded settings to choose from (they do move this lap)")]
+    out, rows = {}, []
+    for e in events:
+        try:
+            r = optimize_event_mb(study, e, feats, confirm=confirm, say=say)
+        except MP.NoStoredLap as err:
+            rows.append({"event": e, "status": str(err)})
+            continue
+        out[e] = r
+        rows.append({"event": e, "baseline_s": r["baseline_time"], "adapted_s": r["best_time"],
+                     "gain_s": r["baseline_time"] - r["best_time"], "baseline_pts": r["baseline_points"],
+                     "adapted_pts": r["best_points"], "lap": r["how"],
+                     "changes": "; ".join(f"{a}: {x} -> {c} {u}" for a, x, c, u, ch in
+                                          r["settings"].itertuples(index=False) if ch) or "keep baseline"})
+    settings = pd.concat({e: r["settings"].set_index("adjustment")["best"] for e, r in out.items()}, axis=1) \
+        if out else pd.DataFrame()
+    return {"summary": pd.DataFrame(rows).set_index("event"), "settings_by_event": settings, "per_event": out,
+            "features": feats, "not_optimized": pd.DataFrame(skipped, columns=["feature", "reason"])}
 
 
 def _apply(cfg, feats, idx):

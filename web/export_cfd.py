@@ -134,13 +134,29 @@ def part_table(res, parts):
 
 
 def export(run: Path, faces_ref):
+    """Write one run's file for the site. -> (its faces, its row for index.json or None when it was skipped)."""
+    F, out = case_json(run, faces_ref)
+    if out is None:
+        return faces_ref, None
+    state = out["state"]
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / f"{state}.json").write_text(json.dumps(out, separators=(",", ":"), allow_nan=False))
+    print(f"  {state}: {len(out['vertices']) // 3} vertices, {len(F)} faces, {len(out['lines'])} streamlines, "
+          f"drag {out['summary']['drag_N'][0]:.0f} N, downforce {out['summary']['downforce_N'][0]:.0f} N -> {(OUT / (state + '.json')).stat().st_size / 1e6:.2f} MB")
+    return F, {"state": state, "label": out["label"], "file": f"{state}.json"}
+
+
+def case_json(run: Path, faces_ref=None, always_faces=False):
+    """One saved run as the site's 3-D replay reads it. -> (faces, dict), or (faces_ref, None) when the run's parts
+    are no longer in the car config."""
     from fsae_cfd import CarResult, VehicleMotion, build_car
     from fsae_cfd import post
     res = CarResult.load(run)
     m = res.meta
     motion = VehicleMotion(**{k: (tuple(v) if isinstance(v, list) else v) for k, v in m["motion"].items()})
     res.geom = build_car(str(IC / "configs" / "ct17_cfd.yaml"), motion.attitude())
-    gone = sorted(set(m.get("labels", [])) - {p.name for p in res.geom.parts})
+    # the radiator core is a porous zone, not a solid part: it has a load label but no surface
+    gone = sorted(set(m.get("labels", [])) - {p.name for p in res.geom.parts} - {z["name"] for z in res.geom.porous})
     if gone:                                              # the car config has changed since this run was solved
         print(f"  SKIPPED {run.name}: it was solved with parts that are no longer in configs/ct17_cfd.yaml ({', '.join(gone[:4])}"
               f"{' ...' if len(gone) > 4 else ''}). Re-solve it:  python tools/cfd_lapsim.py --stage cfd --resolution {m['resolution']}")
@@ -171,13 +187,9 @@ def export(run: Path, faces_ref):
            "parts": part_table(res, plist),
            "lines": streamlines(res)}
     same_faces = faces_ref is not None and faces_ref.shape == F.shape and np.array_equal(faces_ref, F)
-    if faces_ref is not None and not same_faces:
+    if always_faces or (faces_ref is not None and not same_faces):
         out["faces"] = F.ravel().tolist()                 # this run's surface has its own triangles
-    OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / f"{state}.json").write_text(json.dumps(out, separators=(",", ":"), allow_nan=False))
-    print(f"  {state}: {len(V)} vertices, {len(F)} faces, {len(out['lines'])} streamlines, "
-          f"drag {out['summary']['drag_N'][0]:.0f} N, downforce {out['summary']['downforce_N'][0]:.0f} N -> {(OUT / (state + '.json')).stat().st_size / 1e6:.2f} MB")
-    return F, {"state": state, "label": out["label"], "file": f"{state}.json"}
+    return F, out
 
 
 def main():

@@ -38,8 +38,11 @@ fsae_mbd/            full-car multibody core (roadmap B4-B6): 6-DOF sprung body,
     powertrain_sym.py      drive / engine-braking / regen limits, driveline inertia, fuel / accumulator power
     ocp.py                 Radau collocation in s + IPOPT, steady-state-trim warm start, progress / stop hook
     validate_mb.py         time-domain replay, numpy transient check, logged accel / autocross helpers
+    mb_price.py            what any change of the car is worth on a solved multibody lap; the stored laps (data/mb/laps)
     predictive_driver.py   model-predictive replay driver (20 m look-ahead on the car's own model): the drivability check
     mb_study.py            runs with setup changes, caching, robustness checks and grades, sweeps
+    mb_launch.py           the standing start on the multibody car itself (time domain): engine and clutch on the chassis
+                           model's diff carrier, its own rear tires spinning (friction falling with sliding speed)
     mb_events.py           the four events on the multibody car with grades and FSAE points (IC and EV); the three
                            levels of detail (quick / standard / predictive)
     mb_panel.py            the multibody panel (ipywidgets + plotly)
@@ -220,7 +223,14 @@ shims (every pack of 0.02 / 0.03 in shims the upper bracket takes: `shims_instal
 0.030 in) are fitted at the -1.25° static camber and `shims_max` is 10, so the stack changes from -0.090 in, every
 shim out, to +0.210 in), toe (tie-rod length range and
 step), ride height (pull-rod range and step) and wing setting (needs ClA/CdA per setting).
-Anything without a recorded range is listed as not optimized. `adjust.optimize_all_events` searches
+Anything without a recorded range is listed as not optimized.
+
+`adjust.optimize_all_events_mb(study)` searches each event on the full multibody car (`mb_study.Study`, e.g.
+`golden.golden_study()`): the skidpad is solved for every setting tried (about 4 s each), the other events are priced from
+the car's own solved lap (`mb_price`, below). The acceleration pick is then solved; an autocross or endurance pick is marked
+"priced" until `confirm=True` solves it, which takes long. Points are at the driven pace.
+
+`adjust.optimize_all_events(cfg)` is the archived quasi-steady search (the website's browser runs still use it). It searches
 each event separately (exhaustive for small spaces, coordinate descent with restarts otherwise),
 rejects setups that bottom out, keeps any adjustment at baseline if changing it gains < 1 ms, and
 returns per event: baseline vs adapted time and points, the settings table, and the full results.
@@ -305,7 +315,7 @@ fsae_pt/
   dynamics.py     launch simulator: the standing start as driven (clutch dump, wheelspin on the limiter) and with the slip controlled,
                   on the car's MF 6.1 tire; shift shock, halfshaft wind-up;
   vdkernel.py     the EV team's launch simulation (a vdkernel checkout beside this repository, read only) as an independent check;
-                  rhs()/wheel_torques() are the hooks for a future multibody chassis
+                  the multibody car runs the same launch on its own chassis (fsae_vd/mb_launch.py)
   identify.py     from the AiM/Syvecs logs: gear offset, final drive, rolling radius, shift times, launch rpm,
                   WOT torque + MAP -> engine fit, barometric pressure, cooling fit, fuel check
   sweep.py        sprocket / shift / diff / any-two-settings studies, sensitivity tornado, setup optimizer
@@ -442,8 +452,22 @@ The skidpad is the steady grip limit on the driven circle (8.77 m), not a free l
 Endurance (`mb_endurance`) solves one flying lap and marches the 22 km around it. The lap's own multipliers say what each
 N m of drive torque is worth in seconds (`ocp.torque_price`), so every lap gets the time of its own coolant temperature and
 fuel mass (IC) or charge, cell and motor temperature (EV), plus the time lost by the two starts from rest. Tire wear is not in it.
-28 Dec 2026: IC 1225.4 s, 5.14 L, coolant up to 114.7 °C; EV 1219.1 s, 6.31 kWh (placeholder motor values). The fuel and
-cooling values are fitted to logs that include the 2026 endurance, so matching them is not a prediction.
+29 Dec 2026: IC 1243.9 s, 5.16 L of 5.2 L, coolant up to 114.8 °C (2159 m course, flying lap 123.934 s, grade A); 28 Dec: EV
+1219.1 s, 6.31 kWh (placeholder motor values). The fuel and cooling values are fitted to logs that include the 2026
+endurance, so matching them is not a prediction.
+
+`mb_price` prices ANY change of the car from one solved lap (a spring, a suspension pickup, a wing, an engine map): one rebuild
+of the problem, a few seconds, no quasi-steady lap. `fsae_compare` and `adjust` run on it. Checked on the acceleration run
+against solving each variant: +5 kg +0.0265 s priced, +0.0269 s solved; torque +5 % -0.094 / -0.091 s; wings off -0.129 /
+-0.128 s. Gearing cannot be priced (a ratio moves the speed at which the clutch locks: -0.142 s priced, +0.074 s solved), so it is
+refused and has to be solved. On the autocross (seven variants solved in full): rear spring 250 to 300 lbf/in +0.0433 s priced,
++0.0430 s solved; front lower arm pickups down 10 mm +0.0420 / +0.0407 s; +5 kg +0.1163 / +0.1161 s; grip -5 % +0.675 /
++0.708 s; wings off +0.675 / +0.972 s; the four changes `adjust` picked together -0.224 / -0.084 s; sprocket 32 to 30 -0.036 / +0.096 s (refused). A price is a straight line, so one beyond
+0.35 % of the lap (0.13 s of autocross) is marked "rough": solve it before choosing by it. No endurance price has been checked
+against a solved lap. The solved laps it starts from are in `data/mb/laps` (about 10 MB) and are used only while they
+are still the best lap of the car as the code has it. Points in both tools are given at the pace the car was driven at, since
+the solved laps beat the events' best times and would all score the maximum. `Study.baseline(..., model="quasi-steady")`
+still runs the archived comparison.
 
 `mb_sensitivity` uses the same multipliers for setup sweeps: the slope of the lap time with any setup value, dampers and
 inertias included, for two rebuilds of the problem instead of two solves. Slopes are first order; solve again
@@ -458,7 +482,7 @@ takes about 1 h 40 min on a laptop; `MBSettings(model="axle")` takes minutes.
 The quasi-steady solver lives in `legacy/qss` (tag `qss-final`, branch `archive/qss`: the last commit with it in place).
 Nothing on the predictive path loads it (`tests/test_qss_free.py`). The old names (`fsae_vd.lapsim`,
 `fsae_pt.lapsim_pt`, `fsae_ev.lapsim_ev`) forward to it for what still needs it: the website's live runs (the optimizer
-cannot run in a browser), the setup optimizer, compare and aero studies.
+cannot run in a browser), the setup optimizer and aero studies, and the quasi-steady modes of compare and adjust.
 `MBSettings(qss_check=True)` adds it to a multibody run as a comparison.
 
 ## What the data gave (2026 Michigan logs + CT-17 IC Powertrain Design Binder)

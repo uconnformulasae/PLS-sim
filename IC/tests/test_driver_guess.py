@@ -158,14 +158,23 @@ def test_optimizer_from_the_speed_plan(veh):
 
 @pytest.mark.slow
 def test_optimizer_from_the_driven_lap(veh):
-    """Skidpad circle: the optimal lap from the driven start equals the one from the quasi-steady trims."""
+    """Skidpad circle: the driven start and the speed plan find the same lap, which pumps throttle and steer and beats the
+    steady circle by 3-4 %. The quasi-steady trims start on the steady circle, a local optimum, and stay there
+    (2027-01-01: driver 4.991 s, plan 4.992 s, trim 5.165 s, steady circle 5.178 s)."""
     from fsae_vd.ocp import min_time_lap
     tr = circle(float(veh.cfg.events.skidpad_radius), 0.25)
     opts = OCPOptions(ds=1.0, half_width=0.75)
     rd, _ = min_time_lap(veh, tr, "corner", opts, start="driver")
     rt, _ = min_time_lap(veh, tr, "corner", opts, start="trim")
     rp, _ = min_time_lap(veh, tr, "corner", opts, start="plan")
-    assert rd.success and rt.success and rp.success
-    assert rp.time == pytest.approx(rt.time, rel=0.002)
-    assert rd.qss_time is None                               # no quasi-steady solve on the driver path
-    assert rd.time == pytest.approx(rt.time, rel=0.005)
+    rs, _ = min_time_lap(veh, tr, "corner", opts, start="steady")
+    assert rd.success and rt.success and rp.success and rs.success
+    assert rd.qss_time is None and rp.qss_time is None       # no quasi-steady solve on these paths
+    assert rd.time == pytest.approx(rp.time, rel=0.002)      # the free lap does not depend on where it starts
+    # the trims: still a steady circle, on the inside of the lane, so a little quicker than the one on the center line
+    assert np.ptp(rt.df["T_drive"]) < 1.0
+    assert 0.99 * rs.time < rt.time <= rs.time
+    # pumping is worth a few percent: much more would be a fault in the model, none a start stuck on the steady circle
+    for r in (rd, rp):
+        assert np.ptp(r.df["T_drive"]) > 50.0
+        assert 0.94 * rt.time < r.time < 0.98 * rt.time

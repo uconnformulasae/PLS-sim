@@ -16,7 +16,7 @@ from fsae_vd.units import INCH, LBF               # noqa: E402
 @pytest.fixture(scope="module")
 def study():
     from fsae_vd import notebook_utils as nu
-    return FC.Study.baseline(ROOT, nu.load_track_set("ic_2026"), events=("skidpad", "autocross"))
+    return FC.Study.baseline(ROOT, nu.load_track_set("ic_2026"), events=("skidpad", "autocross"), model="quasi-steady")
 
 
 # ------------------------------------------------------------------ catalog

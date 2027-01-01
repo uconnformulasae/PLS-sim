@@ -73,13 +73,28 @@ class LapResult:
         return pd.DataFrame(d)
 
 
+def _crossing(vv, idx, fits, steps=24):
+    """The speed between ``vv[idx]`` (fits) and the next listed speed (does not) where the lateral demand meets the
+    envelope, by bisection; ``fits(v)`` is True per station. Without it the limit is rounded down to the listed speed,
+    up to one spacing (0.065 m/s at a 39 m/s top speed) low, and the list moves with the top speed: the skidpad lap
+    was 0.6 % slow and jumped by 0.5 % as drag or engine torque changed (binder, Verification 5)."""
+    lo = vv[idx]
+    hi = vv[np.minimum(idx + 1, vv.size - 1)]
+    lo_fits = fits(lo)                                 # False where no listed speed fits: that station keeps vv[0]
+    for _ in range(steps):
+        mid = 0.5 * (lo + hi)
+        up = fits(mid) & lo_fits
+        lo, hi = np.where(up, mid, lo), np.where(up, hi, mid)
+    return lo
+
+
 def _v_lateral_limit(kappa, ggv: GGV, v_top):
     vv = np.linspace(0.5, v_top, 600)
     A = ggv.ay_lim(vv)
     ak = np.abs(kappa)[:, None]
     ok = vv[None, :] ** 2 * ak <= A[None, :]
     idx = np.where(ok.any(1), ok.shape[1] - 1 - np.argmax(ok[:, ::-1], axis=1), 0)
-    return vv[idx]
+    return _crossing(vv, idx, lambda v: v ** 2 * ak[:, 0] <= ggv.ay_lim(v))
 
 
 # --------------------------------------------------------------------------- road
@@ -152,7 +167,11 @@ class RoadEnvelope:
         need = np.abs(vv[None, :] ** 2 * self.k[:, None] - self._gn[:, None])
         ok = need <= f * A[None, :]
         idx = np.where(ok.any(1), ok.shape[1] - 1 - np.argmax(ok[:, ::-1], axis=1), 0)
-        return vv[idx]
+
+        def fits(v):
+            fa = np.interp(v, self.vg, self.Fa)
+            return np.abs(v ** 2 * self.k - self._gn) <= self._grip * (W * self._c + fa) / (W + fa) * ggv.ay_lim(v)
+        return _crossing(vv, idx, fits)
 
     def tire_accelerations(self, v, ax):
         """(ax_tire, ay_tire) along a solved speed profile."""

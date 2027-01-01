@@ -136,7 +136,8 @@ class MF61:
         Ex = np.minimum((c["PEX1"] + c["PEX2"] * dfz + c["PEX3"] * dfz ** 2) * (1 - c["PEX4"] * np.sign(kx)) * c["LEX"], 1.0)
         Kxk = fz * (c["PKX1"] + c["PKX2"] * dfz) * np.exp(c["PKX3"] * dfz) * (1 + c["PPX1"] * dpi + c["PPX2"] * dpi ** 2) * c["LKX"]
         Bx = Kxk / (Cx * Dx + EPS)
-        F = Dx * np.sin(Cx * np.arctan(Bx * kx - Ex * (Bx * kx - np.arctan(Bx * kx)))) + SVx
+        x = Bx * kx
+        F = Dx * np.sin(Cx * np.arctan(x - Ex * (x - np.arctan(x)))) + SVx
         if _parts:
             return F, {"Kxk": Kxk, "Dx": Dx, "mux": mux}
         return F
@@ -158,7 +159,8 @@ class MF61:
         Dy = muy * fz
         Ey = np.minimum((c["PEY1"] + c["PEY2"] * dfz) * (1 + c["PEY5"] * g ** 2 - (c["PEY3"] + c["PEY4"] * g) * np.sign(ay)) * c["LEY"], 1.0)
         By = Kya / (Cy * Dy + EPS)
-        F = Dy * np.sin(Cy * np.arctan(By * ay - Ey * (By * ay - np.arctan(By * ay)))) + SVy
+        x = By * ay                                   # once: this is the full slip-angle x load array
+        F = Dy * np.sin(Cy * np.arctan(x - Ey * (x - np.arctan(x)))) + SVy
         if _parts:
             return F, {"Kya": Kya, "By": By, "Cy": Cy, "Dy": Dy, "muy": muy, "SHy": SHy, "SVy": SVy}
         return F
@@ -254,6 +256,7 @@ class MF61Tire:
     Peak lateral / longitudinal forces and the combined-slip envelope are pre-computed on a
     (load, camber) grid for each inflation pressure, so the lap simulation stays fast.
     ``lambda_mu`` (track/rig scaling, calibrated from logs) multiplies LMUX and LMUY."""
+    _fp_skip = ("_tables",)             # look-up tables built on first use from the coefficients: not part of the tire
     FZ = np.linspace(50, 3500, 36)
     GAM = np.radians(np.linspace(-6, 6, 25))
     ALPHA = np.radians(np.linspace(0, 20, 161))

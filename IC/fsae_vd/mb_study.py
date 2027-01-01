@@ -100,11 +100,16 @@ class MBSettings:
     steer_max_deg: float = 25.0
     v0: float = 1.0                  # m/s at the start of an open track
     launch: str = "rolling"          # acceleration event, IC car: "rolling" = the lap starts at ``v0`` with the tires
-                                     # gripping (the car's potential); "driven" = a standing start by the launch
-                                     # simulator (fsae_pt.dynamics) as the drivers launch (clutch let go on the launch
+                                     # gripping (the car's potential); "driven" = a standing start (see
+                                     # ``launch_model``) as the drivers launch (clutch let go on the launch
                                      # limiter, rear tires spinning) until the tires have hooked up in 2nd gear, the
                                      # multibody car from there; "controlled" = the same with the slip held at the
                                      # tire's peak
+    launch_model: str = "multibody"  # where a standing start runs: "multibody" = on this chassis model itself
+                                     # (mb_launch: engine and clutch on its diff carrier, its own tires spinning, its
+                                     # suspension moving the load; "mbd" and "corner"), "simulator" = on the launch
+                                     # simulator (fsae_pt.dynamics: one mass, load transfer by formula). The lumped-axle
+                                     # model has no wheel spin: always the simulator
     tire_temp_C: float | None = None # corner model tire temperature (None = optimum: warm tires)
     driveline: str = "rigid"         # "mbd" / "corner": "halfshafts" = split rear axle (carrier, side gears, two
                                      # torsional shafts, the Drexler between them); "rigid" = one axle speed
@@ -132,7 +137,7 @@ class MBSettings:
 
     def key(self):
         return (self.model, self.ds, self.half_width, self.center_line, self.margin, self.steer_rate,
-                self.steer_max_deg, self.v0, self.driveline, self.skidpad_steady, self.launch)
+                self.steer_max_deg, self.v0, self.driveline, self.skidpad_steady, self.launch, self.launch_model)
 
 
 @dc.dataclass
@@ -461,33 +466,80 @@ class Study:
             self._ocps[k] = LapOCP(m, track if track is not None else self.track(event), self.ocp_options(event, settings, ds))
         return self._ocps[k]
 
-    def launch(self, mode="driven"):
-        """The standing start of the acceleration event on the launch simulator (``fsae_pt.dynamics.DrivelineModel``:
-        engine, clutch, halfshafts, the car's own tire far past its peak), up to the hand-over to the lap: the car
-        in 2nd gear with the clutch closed and the rear tires gripping again. ``mode``: "driven" (as the drivers
-        launch) or "controlled" (slip held at the tire's peak). None for a car without that driveline (the EV)."""
+    def launch(self, mode="driven", settings: MBSettings | None = None, progress=None):
+        """The standing start of the acceleration event up to the hand-over to the lap: the car in 2nd gear with the
+        clutch closed and the rear tires gripping again. ``mode``: "driven" (as the drivers launch: clutch let go on
+        the launch limiter, rear tires spinning) or "controlled" (slip held at the tire's peak).
+
+        With ``settings`` for the "mbd" or "corner" model (and ``launch_model="multibody"``) it runs on that chassis
+        model itself (``mb_launch``); else on the launch simulator (``fsae_pt.dynamics.DrivelineModel``).
+        -> {"mode", "source", "time", "s", "v" (the hand-over), "t_20m", "shift_time", "run_time" (the same run on to
+        the finish line, time domain), "x" / "x_names" (the chassis state at the hand-over; None from the simulator) and
+        "trace"}; None for a car without that driveline (the EV)."""
         veh = self.vehicle()
         if hasattr(veh, "tables0") or not hasattr(veh, "ptc"):
             return None
         if mode not in ("driven", "controlled"):
             raise ValueError("launch must be 'rolling', 'driven' or 'controlled'")
-        k = (mode, self._setup_key())
+        kind = settings.model if settings is not None and settings.launch_model == "multibody" else None
+        if kind not in ("mbd", "corner"):
+            kind = None
+        if settings is not None and settings.launch_model not in ("multibody", "simulator"):
+            raise ValueError("launch_model must be 'multibody' or 'simulator'")
+        k = (mode, kind, settings.tire_temp_C if kind else None, self._setup_key())
         if k not in self._launch:
             from fsae_pt.dynamics import DrivelineModel
             dm = DrivelineModel(veh)
-            r = dm.launch_and_shifts(8.0, traction_control=(mode == "controlled"), distance=float(self.cfg0.events.accel_length))
-            c = r.ch
-            up = np.flatnonzero(c["gear"] > 1)
-            if not up.size:
-                raise RuntimeError("the launch simulator did not reach 2nd gear on the acceleration course")
-            # hooked up: 2nd gear in, the torque back after the shift, the slip at a gripping tire's
-            ok = np.flatnonzero((r.t >= r.t[up[0]] + dm.pt.gearbox.upshift_time + 0.10) & (np.abs(c["slip_L"]) < 0.08))
-            i = int(ok[0]) if ok.size else len(r.t) - 1
-            self._launch[k] = {"mode": mode, "time": float(r.t[i]), "s": float(c["s"][i]), "v": float(c["v"][i]),
-                               "t_20m": float(np.interp(20.0, c["s"], r.t)), "shift_time": float(r.t[up[0]]),
-                               "trace": pd.DataFrame({"t": r.t, "s": c["s"], "v": c["v"], "ax": c["ax"], "rpm": c["rpm"],
-                                                      "gear": c["gear"], "slip": c["slip_L"]}).iloc[:i + 1]}
+            length = float(self.cfg0.events.accel_length)
+            if kind:
+                from . import mb_launch as ML
+                from .vehicle import for_model
+                if kind == "mbd":
+                    from .ocp import mbd_ratio_key
+                    v = for_model(veh, mbd_ratio_key(veh))
+                else:
+                    v = for_model(veh, kind)
+                run = ML.MBLaunch(ML.chassis(v, kind, settings.tire_temp_C), dm, kind).run(
+                    8.0, distance=length, traction_control=(mode == "controlled"), progress=progress)
+                d = run.trace
+                i = ML.handover(run, dm.pt.gearbox.upshift_time)
+                x, names = run.x, list(run.x_names)
+            else:
+                r = dm.launch_and_shifts(8.0, traction_control=(mode == "controlled"), distance=length)
+                c = r.ch
+                d = pd.DataFrame({"t": r.t, "s": c["s"], "v": c["v"], "ax": c["ax"], "rpm": c["rpm"], "gear": c["gear"],
+                                  "slip": c["slip_L"]})
+                up = np.flatnonzero(c["gear"] > 1)
+                # hooked up: 2nd gear in, the torque back after the shift, the slip at a gripping tire's
+                ok = np.flatnonzero((r.t >= r.t[up[0]] + dm.pt.gearbox.upshift_time + 0.10) & (np.abs(c["slip_L"]) < 0.08)) \
+                    if up.size else up
+                i = int(ok[0]) if ok.size else (len(r.t) - 1 if up.size else None)
+                x = names = None
+            if i is None:
+                raise RuntimeError("the standing start did not reach 2nd gear on the acceleration course")
+            up = d.index[d["gear"] > 1]
+            self._launch[k] = {"mode": mode, "source": f"multibody ({kind})" if kind else "launch simulator",
+                               "time": float(d["t"].iloc[i]), "s": float(d["s"].iloc[i]), "v": float(d["v"].iloc[i]),
+                               "t_20m": float(np.interp(20.0, d["s"], d["t"])), "shift_time": float(d["t"].iloc[up[0]]),
+                               "run_time": float(np.interp(length, d["s"], d["t"])) if d["s"].iloc[-1] >= length else None,
+                               "x": None if x is None else x[i].copy(), "x_names": names, "run": d,
+                               "trace": d.iloc[:i + 1]}
         return self._launch[k]
+
+    @staticmethod
+    def handover_state(model, launch):
+        """The lap's first state from the launch's chassis state at the hand-over: the car as the standing start
+        leaves it (squat and pitch, each wheel's speed and carcass slip, the halfshaft twist), on the center line.
+        States are matched by name (the launch runs on the split rear axle, the lap usually on the rigid one); one
+        the launch does not have stays as in the steady state at that speed. None without a launch state."""
+        if launch is None or launch.get("x") is None or not hasattr(model, "static_state"):
+            return None
+        x = np.array(model.static_state(launch["v"]), float)
+        have = dict(zip(launch["x_names"], launch["x"]))
+        for j, nm in enumerate(model.x_names):
+            if nm in have:
+                x[j] = have[nm]
+        return x
 
     def estimate_seconds(self, event, settings: MBSettings):
         """Rough wall time of a run on this machine (from the 2026 autocross / skidpad timings)."""
@@ -564,8 +616,10 @@ class Study:
         tr = self.track(event)
         launch = other = None
         if event == "acceleration" and settings.launch != "rolling":
-            say(f"standing start ({settings.launch}) on the launch simulator")
-            launch = self.launch(settings.launch)
+            say(f"standing start ({settings.launch})")
+            launch = self.launch(settings.launch, settings)
+            if launch is not None:
+                say(f"standing start on the {launch['source']}")
             if launch is not None and launch["s"] < tr.length - 5.0:
                 from .track import straight
                 asked = settings
@@ -611,7 +665,10 @@ class Study:
                 profile = plan_profile(ocp.model, tr, v0=None if ocp.closed else settings.v0,
                                        say=lambda t: say("speed plan: " + t))
                 say(f"steady-state trims along the model's speed plan ({profile.time:.2f} s), then solving")
-            res = ocp.solve(qss=None if launch else qss, guess=guess, progress=prog, profile=profile)
+            x0 = self.handover_state(ocp.model, launch)          # the car as the standing start leaves it
+            if x0 is not None:
+                say("the lap starts from the launch's chassis state")
+            res = ocp.solve(qss=None if launch else qss, guess=guess, x0=x0, progress=prog, profile=profile)
             if stop["v"]:
                 raise StopRequested(f"stopped at iteration {res.iterations}")
             if res.success:

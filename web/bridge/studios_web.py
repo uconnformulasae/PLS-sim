@@ -60,7 +60,7 @@ def studio_sweep(car, overrides=None, key="", values=None, events=("acceleration
         W._progress(f"Setup sweep: {key.split(':')[-1]} = {val} ({k + 1} of {len(values)})…")
         ov = dict(overrides or {})
         ov[key] = val
-        r = W.run(car, ov, events=events, detail=endu)
+        r = W.run(car, ov, events=events, detail=endu, traces=False)
         ev_ = r.get("events", {})
         row = {"value": val if isinstance(val, str) else _num(val, 7), **{e: (ev_.get(e) or {}).get("time_s") for e in events},
                "points": _num(sum(float((ev_.get(e) or {}).get("points") or 0.0) for e in events + (("efficiency",) if endu else ())), 6)}

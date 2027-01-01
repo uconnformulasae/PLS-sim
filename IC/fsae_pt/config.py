@@ -15,6 +15,7 @@ from typing import Optional
 import yaml
 
 from fsae_vd.units import parse_quantity
+from fsae_vd.yamlfile import load_yaml
 
 _TEXT = {"type", "model", "cv_type", "shifter", "chain", "name", "injectors", "pump_type", "radiator", "dyno_file"}
 
@@ -111,7 +112,6 @@ class Clutch:
 
 
 @dc.dataclass
-@dc.dataclass
 class Launch:
     """The standing start as the drivers do it (``fsae_pt.dynamics.DrivelineModel``): the clutch is let go with the
     engine on the launch limiter and the rear tires spin until the car has caught up with them."""
@@ -127,6 +127,7 @@ class Launch:
     weight_transfer_tau: float = F(0.10, "lag of the load transfer carried by the springs (pitch); the anti-squat share is immediate", "ASSUMED", "s")
 
 
+@dc.dataclass
 class Gearbox:
     primary_ratio: float = F(2.073, "", "R6", "-")
     gear_ratios: list = FL(lambda: [2.583, 2.0, 1.667, 1.444, 1.286, 1.15], "", "R6", "-")
@@ -270,8 +271,8 @@ class PTConfig:
     intake: Intake = dc.field(default_factory=Intake)
     fuel: Fuel = dc.field(default_factory=Fuel)
     clutch: Clutch = dc.field(default_factory=Clutch)
-    gearbox: Gearbox = dc.field(default_factory=Gearbox)
     launch: Launch = dc.field(default_factory=Launch)
+    gearbox: Gearbox = dc.field(default_factory=Gearbox)
     driver: Driver = dc.field(default_factory=Driver)
     final_drive: FinalDrive = dc.field(default_factory=FinalDrive)
     differential: Differential = dc.field(default_factory=Differential)
@@ -343,8 +344,7 @@ def load_pt_config(path) -> PTConfig:
     """Load a powertrain config. `base: <other.yaml>` makes this file an OVERLAY: the base
     (relative to this file) is loaded first and only the values listed here replace it.
     `confirmed: [dotted.keys]` is accepted (status bookkeeping, as in the vehicle config)."""
-    with open(path) as fh:
-        data = yaml.safe_load(fh) or {}
+    data = load_yaml(path) or {}
     name = data.pop("name", Path(path).stem)
     base_file = data.pop("base", None)
     data.pop("confirmed", None)
