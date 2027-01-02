@@ -9,7 +9,7 @@
 #  The wings are the CAD assemblies in the `cad` block at the bottom (they replace the parametric
 #  `front_wing` / `rear_wing` blocks, which stay as the fallback when cad.enabled is false). The
 #  nose ("nood", 633-01-17IC) is CAD too: its tessellation is read straight from the .SLDPRT by
-#  tools/sw_read.py and saved next to the wing STLs.
+#  tools/cad/sw_read.py and saved next to the wing STLs.
 #  Every other ASSUMED shape is a placeholder for CAD.
 # =====================================================================
 name: CT17_IC
@@ -83,11 +83,11 @@ roll_hoop:                    # fallback only: with frame.enabled the hoops are 
   tube_diameter: 0.0254
 
 frame:                        # A13-17IC Spaceframe: every tube as a closed cylinder (round: OD, square: side)
-  enabled: true               #   tube list: python tools/frame.py tubes "data/cad/A13-17IC Spaceframe.SLDPRT"
+  enabled: true               #   tube list: python tools/cad/frame.py tubes "data/cad/A13-17IC Spaceframe.SLDPRT"
   tubes: ../data/frame/ct17_spaceframe_tubes.csv
   axes: ["-z", "-x", "+y"]    # CAD: x across, y up, z forward
   origin: [0.0, 0.0, 0.0]     # CAD origin = front axle center on the ground: the 18 chassis pickups of the suspension
-  group: frame                #   hard points (data/hardpoints) lie 6-49 mm from a tube with no shift (python tools/frame.py register)
+  group: frame                #   hard points (data/hardpoints) lie 6-49 mm from a tube with no shift (python tools/cad/frame.py register)
   replaces_roll_hoop: true
 
 front_wing:                   # THREE elements on the car: F1 + F2 + F3 (TEAM, 2026-11-15). F1 and F2 run out to the outer endplate,
@@ -178,7 +178,7 @@ cad:                          # SolidWorks assemblies saved as STL (one file per
         - {name: rw_stay, file: "623-07-17IC Mounting Tube.STEP-1", kind: tube}
     - group: body             # 633-01-17IC Nood: nose cone ahead of the front bulkhead + the cover back to the front hoop.
       prefix: ""              #   An open skin: closed across its open side at stations along the car (kind: shell).
-      scale: 0.001            #   STL written from the .SLDPRT: python tools/sw_read.py "data/cad/633-01-17IC Nood.SLDPRT" --stl "data/cad/Aerodynamic Elements"
+      scale: 0.001            #   STL written from the .SLDPRT: python tools/cad/sw_read.py "data/cad/633-01-17IC Nood.SLDPRT" --stl "data/cad/Aerodynamic Elements"
       axes: ["-z", "-x", "+y"]
       origin: [0.0, 0.0, 0.0]             # same CAD datum as the spaceframe (front axle center on the ground): tip at x = -0.997,
       parts:                              #   lower edge 99 mm above the ground, wrapping the front bulkhead at x = -0.583

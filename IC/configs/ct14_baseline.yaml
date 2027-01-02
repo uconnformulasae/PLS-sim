@@ -2,7 +2,7 @@
 #  UConn FSAE CT-14 IC (FSAE 2023, car 124) - as built, for comparison
 #  OVERLAY on the CT-17 (ct17_baseline.yaml): every value NOT listed here is inherited, so the car runs on the CT-17's
 #  CG and weight split, springs/dampers/ARBs, aero loads, brakes and tire grip until those are known.
-#  Source: "A0 CT14 Full Car Model.SLDDRW" (the drawing keeps the assembly's 1100 component placements, not their shapes), read with IC/tools/sw_read.py (2026-12-17).
+#  Source: "A0 CT14 Full Car Model.SLDDRW" (the drawing keeps the assembly's 1100 component placements, not their shapes), read with IC/tools/cad/sw_read.py (2026-12-17).
 #  Tags: CAD15 = measured from the CAD below    TECH = weighed at tech    COMP = that competition's results
 #        ASSUMED = inferred, CHECK it.  Values listed here without a tag in `confirmed` count as placeholders.
 #  Only positions could be read: wheels, uprights, sprockets. Same tire and wheel as the CT-17 (211-13-14 Hoosier 7.5,

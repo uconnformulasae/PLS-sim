@@ -15,7 +15,7 @@
     study.grid("pt.final_drive.front_sprocket", [10, 11, 12], "pt.final_drive.rear_sprocket", [30, 31, 32]).plot_grid()
 
 Parameters: FC.catalog.SUBSYSTEMS (curated per subsystem), FC.catalog.all_params() / FC.catalog.find("camber") (every value).
-Notebooks: notebooks/compare/ (written by tools/make_compare_notebooks.py).
+Notebooks: notebooks/compare/ (written by tools/notebooks/make_compare_notebooks.py).
 """
 from . import catalog
 from .catalog import Param, SUBSYSTEMS, subsystem, all_params, find

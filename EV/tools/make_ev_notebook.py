@@ -6,7 +6,7 @@ from pathlib import Path
 import nbformat as nbf
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT.parent / "IC" / "tools"))
+sys.path.insert(0, str(ROOT.parent / "IC" / "tools" / "notebooks"))
 import nb_common as NC  # noqa: E402
 
 C = []

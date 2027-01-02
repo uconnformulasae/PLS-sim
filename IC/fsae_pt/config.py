@@ -52,7 +52,7 @@ class Engine:
     track_shape_rpm: list = FL(list, "rpm points of the track torque shape (empty: none)", "fit", "rpm")
     track_shape: list = FL(list, "track torque shape: brake torque multiplier on top of torque_scale at track_shape_rpm, "
                                  "held flat beyond its ends, fitted from the pedals-mode log replays "
-                                 "(tools/fit_track_torque_shape.py)", "fit", "-")
+                                 "(tools/logs/fit_track_torque_shape.py)", "fit", "-")
     exhaust_event_duration: float = F(232.0, "ED in P = 850 ED / rpm - 3", "ASSUMED", "deg")
     rev_limit: float = F(13000.0, "", "LOG", "rpm")
     idle_rpm: float = F(3000.0, "", "ASSUMED", "rpm")

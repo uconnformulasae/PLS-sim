@@ -3,7 +3,7 @@
 #  OVERLAY on the CT-17 (ct17_baseline.yaml): every value NOT listed here is inherited, so the car runs on the CT-17's
 #  CG and weight split, springs/dampers/ARBs, aero loads, brakes and tire grip until those are known.
 #  Sources: "A0-CT16IC Full Car Model-CL05Laptop.SLDASM" (frame-design assembly: spaceframe, engine, suspension sketch part),
-#           read with IC/tools/sw_read.py (2026-12-17), and the CT-16 IC full-car drawing ("CT16IC Full Car Drawing (#4)",
+#           read with IC/tools/cad/sw_read.py (2026-12-17), and the CT-16 IC full-car drawing ("CT16IC Full Car Drawing (#4)",
 #           3 sheets, 3/20/2025, draft): length 115.49 in, height 49.25 in, wheelbase 61 in, tracks 47 / 46 in.
 #  Tags: CAD15 = measured from the CAD below    TECH = weighed at tech    COMP = that competition's results
 #        DRW16 = the CT-16 IC full-car drawing    CAD16 = the whole-car assembly (see below)

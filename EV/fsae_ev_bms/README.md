@@ -18,7 +18,7 @@ python -m pytest tests/
 ```
 
 **Notebook:** `notebooks/ev_bms.ipynb` runs the whole analysis step by step with every figure and table
-(set `LOG` to a logged run; no accumulator log exists yet, see `../../IC/MISSING_DATA.md`). Regenerate it with `python tools/make_notebook.py`.
+(set `LOG` to a logged run; no accumulator log exists yet, see `../../docs/MISSING_DATA.md`). Regenerate it with `python tools/make_notebook.py`.
 
 ```python
 import fsae_ev_bms as ev

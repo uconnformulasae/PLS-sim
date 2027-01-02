@@ -21,7 +21,7 @@ records which files were used.
 | Run one event on a different file | `TRACK_OVERRIDE = {"autocross": "data/tracks/ic_tracks2026/autocross_2024.csv"}` |
 | Run the full-site endurance instead | `TRACK_OVERRIDE = {"endurance": "data/tracks/ic_tracks2026/endurance_2026_full_site.csv"}` |
 | Run a test day quickly | Put its track .csv files in a folder, e.g. `data/tracks/testday_2026-04-12/`, and set `TRACK_SET = "data/tracks/testday_2026-04-12"`. Each event's file is found by its name: `acceleration*`/`accel*`, `skidpad*`, `autocross*`/`autox*`, `endurance*`/`enduro*`, `brake*`. If several files match, the newest year in the name wins. |
-| Build a test day's lapped course from its logs | `python tools/course_from_logs.py data/logs/<run1>.xrk data/logs/<run2>.xrk --plot` writes `data/tracks/testday_<date>/endurance_test_<date>.csv` (date from the log; `--event`, `--date`, `--width` to change). It prints the fit, the GPS holes (stretches drawn as straight chords) and, on CT-17 IC logs, the lap length from the ECU (rpm x gearing) as a check. Then `TRACK_SET = "data/tracks/testday_<date>"`. |
+| Build a test day's lapped course from its logs | `python tools/tracks/course_from_logs.py data/logs/<run1>.xrk data/logs/<run2>.xrk --plot` writes `data/tracks/testday_<date>/endurance_test_<date>.csv` (date from the log; `--event`, `--date`, `--width` to change). It prints the fit, the GPS holes (stretches drawn as straight chords) and, on CT-17 IC logs, the lap length from the ECU (rpm x gearing) as a check. Then `TRACK_SET = "data/tracks/testday_<date>"`. |
 | Use a logged run as a track | `TRACK_OVERRIDE = {"autocross": "data/logs/<run>.xrk"}` or `EXTRA_TRACKS = ["data/logs/<run>.xrk"]`. The course is rebuilt from GPS and IMU. |
 | Set up a new year or car to reuse | Copy `ic_2026.yaml` to e.g. `ic_2027.yaml` or `ev_2026.yaml`. Edit `folder` and the file names, then set `TRACK_SET = "ic_2027"`. |
 | Run the scripts outside the notebooks | `fp.calibrate.build_car(root, **load_track_set("ic_2027").build_car_kwargs())`, or `load_track_set("ic_2027").apply(cfg)` before `run_events`. |
@@ -68,7 +68,7 @@ Optional columns, one value per row (`fsae_vd/track.py`):
 |---|---|---|
 | acceleration | 4.9 m | FSAE rules, course at least 4.9 m between the edge cones (`mb_study.ACCEL_HALF_WIDTH`) |
 | skidpad | 3.0 m lane | FSAE rules, 15.25 m inner / 21.25 m outer circles (`mb_study.SKIDPAD_HALF_WIDTH`) |
-| autocross | 2.6 m (up to 4 m), per station | the logged Michigan runs (`tools/track_from_logs.py`): the driven line +- 0.5 m for the car's center, wider where the drivers' lines differed |
+| autocross | 2.6 m (up to 4 m), per station | the logged Michigan runs (`tools/tracks/track_from_logs.py`): the driven line +- 0.5 m for the car's center, wider where the drivers' lines differed |
 | endurance | 4.5 m | FSAE rules minimum track width (`w_left_m`, `w_right_m` = 2.25 m); the logged endurance GPS has too many dropouts to measure it |
 
 `autocross_2026.csv` is the course as set out, rebuilt from the logged runs: the center line is the fastest run
@@ -82,10 +82,10 @@ it (more where the lines differed), and is held to the line through the slalom (
 weaves are out of phase. The real cones were wider in places: a cone survey (`from_boundaries(left_cones,
 right_cones)`) would replace this with the true corridor.
 
-`endurance_2026_full_site.csv` is traced from the organizers' map by `tools/course_from_map.py`: scale from the map's 100 ft
+`endurance_2026_full_site.csv` is traced from the organizers' map by `tools/tracks/course_from_map.py`: scale from the map's 100 ft
 grid, the drawn line (2176 m) straightened by up to 0.25 m, a third of a map pixel, to 2162 m. The file before 2026-12-27 was
 2151 m: its smoothing had shaved the slaloms. The logged GPS fixes lie on the line all the way round. Where the logged gyro
-works (45 % of the course) `tools/course_from_gyro.py` then moves the line by up to 2.3 m so that it curves as the cars turned:
+works (45 % of the course) `tools/tracks/course_from_gyro.py` then moves the line by up to 2.3 m so that it curves as the cars turned:
 curvature of a lap left out of the fit is off by 0.008 1/m, 0.025 on the map alone. There the line is what the cars drove, not the
 middle of the cones. The other 55 % is as drawn. The correction is stored in `data/tracks/endurance26_gyro.csv`, so the
 course can be rebuilt from the map without the logs. The 0.25 m was

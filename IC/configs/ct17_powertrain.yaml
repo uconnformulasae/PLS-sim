@@ -34,7 +34,7 @@ engine:
                                   #          eta_indicated is fitted to it (fsae_pt.calibrate.fit_spec_power)
   hub_dyno_rpm: 11108             # PT63
   torque_scale: 0.932             # LOG      track torque / dyno curve at full throttle above 8000 rpm (2026 logs; build_car, IQR 0.78-0.98;
-                                  #          tools/fit_log_pulls.py with the endurance logs: 0.92-0.95 over 10 000-12 000 rpm). Was 1.0
+                                  #          tools/logs/fit_log_pulls.py with the endurance logs: 0.92-0.95 over 10 000-12 000 rpm). Was 1.0
                                   #          (dyno). Endurance tune 0.973 of the normal tune on the dyno (PT64: 77.35 vs 79.48 hp)
   rev_limit: 13000                # LOG      rpm (logged max 13 029, rev-limit flag seen)
   idle_rpm: 3000                  # ASSUMED  rpm

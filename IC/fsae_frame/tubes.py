@@ -1,6 +1,6 @@
 """Tube members of a spaceframe from its SolidWorks part.
 
-The tessellation SolidWorks stores in the file (tools/sw_read.py) keeps every CAD face apart, with
+The tessellation SolidWorks stores in the file (tools/cad/sw_read.py) keeps every CAD face apart, with
 vertex normals. A point on a tube's outer surface, moved inward along its normal by the tube
 radius, lands on the tube's centerline - for straight tubes and for bends alike. So
 
@@ -143,7 +143,7 @@ def _merge_collinear(segs, tol=1.5e-3):
 
 # ----------------------------------------------------------------------------- extraction
 def extract_tubes(mesh, min_od=0.3 * INCH, min_length=0.012):
-    """Tubes of a spaceframe ``Mesh`` (tools/sw_read.py: needs ``mesh.faces``)."""
+    """Tubes of a spaceframe ``Mesh`` (tools/cad/sw_read.py: needs ``mesh.faces``)."""
     cyl_out, cyl_in, rest = [], [], []
     for _tris, N, P in mesh.faces:
         if np.ptp(N, axis=0).max() < 2e-3:

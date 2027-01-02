@@ -12,7 +12,7 @@ materials), run through the lap simulation of fsae_vd / fsae_pt:
 
 SU.Panel(car).show() is the same thing with boxes and buttons (notebooks/suspension/0_quick_panel).
 
-Notebooks: notebooks/suspension/ (written by tools/make_suspension_notebooks.py).
+Notebooks: notebooks/suspension/ (written by tools/notebooks/make_suspension_notebooks.py).
 """
 from .design import (SuspensionDesign, AxleDesign, MATERIALS, POINTS, LINKS, MEMBERS, add_material, list_designs,
                      write_optimumk, DESIGNS)

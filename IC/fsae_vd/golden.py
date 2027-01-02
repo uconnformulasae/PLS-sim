@@ -4,9 +4,9 @@ A golden lap is a lap time the models gave on a fixed car and track, kept in ``t
 ``tests/test_golden_laps.py`` re-runs them; a change that moves one fails until the new value is accepted on
 purpose:
 
-    python tools/golden_laps.py              # compare (same as the test), print the table
-    python tools/golden_laps.py --update     # accept the current values (say why in the commit message)
-    python tools/golden_laps.py --slow       # also the slow ones (corner-model autocross optimizer)
+    python tools/checks/golden_laps.py              # compare (same as the test), print the table
+    python tools/checks/golden_laps.py --update     # accept the current values (say why in the commit message)
+    python tools/checks/golden_laps.py --slow       # also the slow ones (corner-model autocross optimizer)
 
 The car is the calibrated CT-17 built without logs (``fsae_pt.calibrate.build_car(use_logs=False)``: the AiM logs
 are not in git, so CI cannot use them): engine from the dyno curve, grip fitted to the 5.092 s skidpad, the IC 2026
@@ -73,7 +73,7 @@ def check(name, value: dict, golden: dict) -> str | None:
     """None if ``value`` matches the golden lap, else what moved."""
     g = golden.get(name)
     if g is None:
-        return f"{name}: no golden value (run tools/golden_laps.py --update)"
+        return f"{name}: no golden value (run tools/checks/golden_laps.py --update)"
     tol = TOL[g["kind"]]
     msgs = []
     if abs(value["time"] / g["time"] - 1) > tol:
@@ -82,7 +82,7 @@ def check(name, value: dict, golden: dict) -> str | None:
     if "grade" in g and value.get("grade") != g["grade"]:
         msgs.append(f"grade {value.get('grade')} vs golden {g['grade']}")
     if msgs:
-        return f"{name}: " + "; ".join(msgs) + " - if intended, run tools/golden_laps.py --update"
+        return f"{name}: " + "; ".join(msgs) + " - if intended, run tools/checks/golden_laps.py --update"
     return None
 
 

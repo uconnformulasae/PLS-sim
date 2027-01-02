@@ -1,4 +1,4 @@
-"""tools/fit_test_day.py gets back the drag, grade and torque shape a simulated test day was driven with."""
+"""tools/logs/fit_test_day.py gets back the drag, grade and torque shape a simulated test day was driven with."""
 import sys
 from pathlib import Path
 
@@ -8,7 +8,7 @@ import pytest
 
 pytest.importorskip("casadi")
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "tools" / "logs"))
 G0 = 9.80665
 
 

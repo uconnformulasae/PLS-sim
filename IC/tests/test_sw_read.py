@@ -1,4 +1,4 @@
-"""SolidWorks file reader (tools/sw_read.py) and the corner measurement (tools/brake_corner.py)."""
+"""SolidWorks file reader (tools/cad/sw_read.py) and the corner measurement (tools/cad/brake_corner.py)."""
 import math
 import struct
 import sys
@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "tools" / "cad"))
 
 import sw_read as SW          # noqa: E402
 

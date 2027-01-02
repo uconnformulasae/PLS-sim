@@ -7,7 +7,7 @@
     frame.mass_properties()            # mass, CG, inertia (car axes)
     frame.torsion_test()               # N*m/deg between the axles' suspension pickups
 
-See notebooks/frame.ipynb and tools/frame.py.
+See notebooks/frame.ipynb and tools/cad/frame.py.
 """
 from .tubes import Tube, extract_tubes, load_tubes, save_tubes, summary
 from .model import FrameModel, load_pickups, register, to_car, STEEL_4130

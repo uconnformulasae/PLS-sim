@@ -11,7 +11,7 @@ After the run:
     res = fb.estimate(data, cfg)                    # forward filter + iterated RTS smoother
     print(fb.summary(res)); fb.plots_batt.overview(res)
 
-Command line: python tools/battery.py post|live|validate  (see README, "Battery state estimation").
+Command line: python tools/studies/battery.py post|live|validate  (see README, "Battery state estimation").
 """
 from .config import BatteryConfig, CellParams, load_battery_config, save_battery_config
 from .chemistry import OCV, PRESETS, arrhenius

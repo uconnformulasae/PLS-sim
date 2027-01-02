@@ -629,7 +629,7 @@ _WHY_NOT = {
 
 
 def lap_effect() -> dict:
-    """{key: 'yes' | 'no' | 'error'} from fsae_compare/lap_effect.csv (tools/audit_lap_effect.py)."""
+    """{key: 'yes' | 'no' | 'error'} from fsae_compare/lap_effect.csv (tools/checks/audit_lap_effect.py)."""
     import csv
     p = Path(__file__).with_name("lap_effect.csv")
     if not p.exists():

@@ -2,7 +2,7 @@
 #  UConn FSAE CT-15 EV (design model; never raced: the CT-16 EV was UConn's first EV at competition)
 #  OVERLAY on the CT-17 EV (ct17ev_vehicle.yaml, itself on the CT-17 IC): every value NOT listed here is inherited, so the car runs on the CT-17's
 #  CG and weight split, springs/dampers/ARBs, aero loads, brakes and tire grip until those are known.
-#  Source: "A0-CT15EV Full Car Model.SLDASM" (793 parts placed), read with IC/tools/sw_read.py (2026-12-17).
+#  Source: "A0-CT15EV Full Car Model.SLDASM" (793 parts placed), read with IC/tools/cad/sw_read.py (2026-12-17).
 #  Tags: CAD15 = measured from the CAD below    TECH = weighed at tech    COMP = that competition's results
 #        ASSUMED = inferred, CHECK it.  Values listed here without a tag in `confirmed` count as placeholders.
 #  EMRAX motor (custom shaft) driving an 11T sprocket, chain to a differential; no driven sprocket in the model.

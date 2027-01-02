@@ -26,7 +26,7 @@ confirmed: []
 #         vs CT17 data/frame/ct17_spaceframe_tubes.csv (128 tubes, 33.2 m, 28.48 kg).
 #  Same overall envelope as CT17 (2.26 m long, 0.66 m wide, 1.1 m tall). Frame CG is unchanged to
 #  within 1 mm (0.517 m behind the front axle, 0.361 m up). Torsional stiffness (beam model,
-#  A-arm pickups, IC/tools/frame.py report): 1987 N*m/deg vs CT17 1627 N*m/deg (+22 %).
+#  A-arm pickups, IC/tools/cad/frame.py report): 1987 N*m/deg vs CT17 1627 N*m/deg (+22 %).
 #  The values below are fsae_frame.lapsim.swap_frame(CT17, CT17 frame, CT18 frame): the rest
 #  of the car keeps its CT17 mass and position (same thing the website's frame import does).
 mass:

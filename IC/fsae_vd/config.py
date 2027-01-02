@@ -269,7 +269,7 @@ class Brakes:
     rear_pressure_ratio: Optional[float] = F(None, "rear/front line pressure slope (balance bar)", "log fit", "-")
     rear_pressure_offset: float = F(0.0, "rear line pressure at zero front pressure", "log fit", "Pa")
     # corner hardware (brakes.py: pad pressure, rotor temperature). Front values measured from the
-    # corner CAD with tools/brake_corner.py.
+    # corner CAD with tools/cad/brake_corner.py.
     pad_area_front: Optional[float] = F(None, "friction area of ONE pad, front", "CAD", "m^2")
     pad_area_rear: Optional[float] = F(None, "friction area of ONE pad, rear", "MISSING", "m^2")
     rotor_outer_radius_front: Optional[float] = F(None, "rotor outer radius, front", "CAD", "m")

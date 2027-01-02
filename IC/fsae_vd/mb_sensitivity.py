@@ -114,7 +114,7 @@ def predict(lib, event, values) -> dict:
 
 def adjustable(study) -> dict:
     """{path: allowed values} from the car's ``adjustability``: what can be set at the track and has a slope here.
-    (Toe, ride height and pressure are left out until their ranges and steps are recorded: see MISSING_DATA.md.)"""
+    (Toe, ride height and pressure are left out until their ranges and steps are recorded: see docs/MISSING_DATA.md.)"""
     from .adjust import build_space
     feats, _ = build_space(study.vehicle().cfg)
     known = {p for _l, p, _u, _s in _setup()}

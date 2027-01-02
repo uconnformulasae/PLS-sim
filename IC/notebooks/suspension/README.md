@@ -37,7 +37,7 @@ r = SU.run(D, car)          # r.metrics, r.kin, r.peaks, r.checks
 ```
 
 ## Regenerating
-The notebooks are written by `tools/make_suspension_notebooks.py`. Change that file and run it rather than editing a
+The notebooks are written by `tools/notebooks/make_suspension_notebooks.py`. Change that file and run it rather than editing a
 notebook's fixed cells, or the edit is lost the next time they are regenerated. Tests: `tests/test_susp.py`.
 
 ## What is not modeled

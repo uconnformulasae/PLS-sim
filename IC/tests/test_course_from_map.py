@@ -1,4 +1,4 @@
-"""The 2026 endurance course is what tools/course_from_map.py makes of the organizers' map (IC/data/tracks/trackpdfs)."""
+"""The 2026 endurance course is what tools/tracks/course_from_map.py makes of the organizers' map (IC/data/tracks/trackpdfs)."""
 import sys
 from pathlib import Path
 
@@ -8,7 +8,7 @@ import pytest
 from scipy.spatial import cKDTree
 
 pytest.importorskip("PIL")
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "tracks"))
 import course_from_map as M  # noqa: E402
 
 needs_map = pytest.mark.skipif(not M.MAP.exists(), reason="the organizers' map is not in git")

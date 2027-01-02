@@ -44,7 +44,7 @@ python ../PLS/.github/build.py --serve          # the site at http://localhost:8
 
 Open the site from `localhost` and it uses the engine: the status line names it ("Local engine: Python ... on this
 machine"). Stop the engine, or add `?engine=browser` to the address, and the page runs the Python in the browser as
-the published site always does. In VS Code, open `pls.code-workspace` and run the task **Site + engine**, or press F5
+the published site always does. In VS Code, open `web/pls.code-workspace` and run the task **Site + engine**, or press F5
 (**Debug the engine**) to stop at breakpoints in the model during a run from the page.
 
 What it changes:
@@ -77,7 +77,7 @@ bridge's public functions.
   rows are joined in order: the text is the bridge's own, checked by a test. Measured with the machine busy with
   other work: 8 masses x 3 events, 41 s on 4 workers against 97 s for the bridge on one core. The optimizer and the
   sensitivity study still run on one core.
-* **Answers kept on disk** (`results/engine_cache/`, not versioned, 1 GB at most, oldest out first). A call asked
+* **Answers kept on disk** (`web/results/engine_cache/`, not versioned, 1 GB at most, oldest out first). A call asked
   before is answered at once (0.03 s) as long as nothing it could depend on has changed: its arguments, every `.py`,
   config, table and track file under `IC/`, `EV/` and `web/` (by size and time of last change) and the versions of
   Python, NumPy, SciPy and pandas. Each value of a sweep is kept on its own, so a sweep with two more values computes
@@ -85,7 +85,7 @@ bridge's public functions.
   nothing. Raw logs are not watched: the log functions get the log's text as an argument.
 * **Model changes need no restart.** A worker started before a `.py` file last changed is replaced before its next
   call. `--reload` is only for work on the engine itself.
-* The workers share grip envelopes through `results/engine_cache/ggv/<code stamp>/` (`LAPSIM_GGV_DIR`).
+* The workers share grip envelopes through `web/results/engine_cache/ggv/<code stamp>/` (`LAPSIM_GGV_DIR`).
 
 ### Multibody and CFD live, the engine chip and the Jobs drawer (since 2026-12-29)
 
@@ -106,7 +106,7 @@ On the site, with the engine running:
 * **Aero page**, 3-D flow replay: **Solve live (quick grid)** under the run selector.
 * **Chip** (bottom left of every page): "Local engine", idle or how many jobs are running. Click it for the **Jobs
   drawer**: every job from any page with what it is doing, how long it has run and a **Stop** button; how much the
-  engine keeps on disk, *Forget kept answers*, and *Use the browser's Python*. `assets/js/enginepanel.js`.
+  engine keeps on disk, *Forget kept answers*, and *Use the browser's Python*. `assets/js/runtime/enginepanel.js`.
 
 Without the engine none of this shows: the published site is unchanged. `cfd_live` needs the CAD files
 (`IC/data/cad`), which are not in the repository; its answers are not kept by the engine (the CFD keeps its own runs).

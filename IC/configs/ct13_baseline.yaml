@@ -1,7 +1,7 @@
 # =====================================================================
 #  UConn FSAE CT-13 (IC, FSAE Michigan 2022, car 104) - as built, for comparison with the CT-17
 #  Built from the full-car backup "A0 CT13.zip" (A0 CT13.SLDASM + its 205 parts, 2021 Master CAD),
-#  read with tools/sw_read.py (no SolidWorks), 2026-12-17.
+#  read with tools/cad/sw_read.py (no SolidWorks), 2026-12-17.
 #  Tags:  CAD13  = measured from that CAD     TECH22 = FSAE 2022 tech     COMP22 = FSAE 2022 results
 #         ASSUMED = inferred, CHECK it        MISSING = not in anything we have
 #  EVERY VALUE WITHOUT ONE OF THESE TAGS IS THE CT-17 BASELINE'S, kept so the sim runs: CG and weight split,
@@ -34,7 +34,7 @@ tires:
   tir_file: ../data/ttc/ct17_43075_LC0_rim8_mf61.tir   # lateral + Mz: TTC Round 8, 43075 LC0, 8 in rim (runs 15, 16), the car's rim.
                                     # Fitted with bounds PCY1 >= 1.4, PEY1 <= 0.3, |PEY3| <= 0.5 so Fy peaks (~11-13 deg) at the
                                     # edge of the TTC sweep (+-12 deg) instead of rising to 40 deg (rear slid to 32 deg in multibody).
-                                    # 7 in rim fit (runs 18, 19): ../data/ttc/ct17_43075_LC0_mf61.tir; compare: tools/compare_rim_width.py
+                                    # 7 in rim fit (runs 18, 19): ../data/ttc/ct17_43075_LC0_mf61.tir; compare: tools/studies/compare_rim_width.py
                                     # Fx + combined: PROXY (project 1654 drive/brake, other tires), mu_x = 1.03 x mu_y.
                                     # Refit: vehicle_dynamics notebook, identification.fit_mf61_full
   tire_radius: 8 in                  # same tire as the CT-17 (team, 2026-12-17): Hoosier 16.0 x 7.5-10
@@ -263,7 +263,7 @@ brakes:
   torque_per_bar_rear: 4.72 N*m/bar
   rear_pressure_ratio: 0.575        # CT-16 log 1719: rear = 0.575 x front + 0.84 bar - CHECK (CT-17 rear sensor is faulty)
   rear_pressure_offset: 0.84 bar
-  # Front corner hardware, measured from Rotor_Corner_Assembly.SLDASM (tools/brake_corner.py):
+  # Front corner hardware, measured from Rotor_Corner_Assembly.SLDASM (tools/cad/brake_corner.py):
   # 542-01-17IC rotor, 542-03-16IC pads, "Brake Calipers New", 6 floating buttons.
   rotor_radius_front: 82.2 mm       # CAD effective radius = caliper piston axis (pad area center is at 80.0 mm)
   rotor_outer_radius_front: 101.6 mm  # CAD13: 301-01 Brake Rotor, 203.2 mm (8 in) OD, same part at the rear

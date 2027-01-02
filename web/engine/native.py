@@ -114,7 +114,7 @@ def cfd_states():
 
 def cfd_live(state="base", resolution="quick"):
     """Run (or load, when it is already solved for this geometry) one CFD state and return it as the Aero page's 3-D
-    replay reads it, triangles included. Saved runs are shared with tools/cfd_lapsim.py (IC/results/cfd/runs).
+    replay reads it, triangles included. Saved runs are shared with tools/cfd/cfd_lapsim.py (IC/results/cfd/runs).
     quick: 0.68 M cells, 20 to 40 minutes on a laptop; about 10 s when the run is saved."""
     import export_cfd as XC
     from fsae_vd import aero_cfd as AC

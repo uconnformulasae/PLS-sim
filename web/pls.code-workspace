@@ -1,0 +1,102 @@
+{
+  // VS Code: File > Open Workspace from File... > this file. It opens the lap sim and the website side by side
+  // (the website checkout is expected next to PLS-sim, as ../PLS).
+  //   Terminal > Run Task...   "Site + engine"      serve the site and start the local engine
+  //   Run and Debug (F5)       "Debug the engine"   the same engine with breakpoints in the model
+  // Then open http://localhost:8000 (Command Palette > "Simple Browser: Show" for a tab inside VS Code).
+  "folders": [
+    { "name": "PLS-sim (lap sim)", "path": ".." },
+    { "name": "PLS (website)", "path": "../../PLS" }
+  ],
+  "settings": {
+    "python.testing.pytestEnabled": true,
+    "python.testing.unittestEnabled": false,
+    "python.testing.pytestArgs": ["IC/tests", "EV/tests", "web/tests"],
+    "python.analysis.extraPaths": ["IC", "EV", "EV/fsae_ev_bms", "web/bridge"],
+    "files.exclude": { "**/__pycache__": true, "**/.pytest_cache": true, "**/.ipynb_checkpoints": true },
+    "files.watcherExclude": { "**/results/**": true, "**/data/logs/**": true },
+    "search.exclude": { "**/results": true, "**/*.ipynb": true, "**/assets/data/**": true, "**/assets/py/lapsim.zip": true },
+    "editor.rulers": [120]
+  },
+  "extensions": {
+    "recommendations": ["ms-python.python", "ms-python.debugpy", "ms-toolsai.jupyter", "redhat.vscode-yaml"]
+  },
+  "tasks": {
+    "version": "2.0.0",
+    "tasks": [
+      {
+        "label": "Engine: start",
+        "detail": "The local engine at http://127.0.0.1:8765 (a model or config change needs no restart)",
+        "type": "shell",
+        "command": "${command:python.interpreterPath}",
+        "args": ["web/engine/server.py"],
+        "options": { "cwd": "${workspaceFolder:PLS-sim (lap sim)}" },
+        "isBackground": true,
+        "problemMatcher": [],
+        "presentation": { "group": "pls", "panel": "dedicated" }
+      },
+      {
+        "label": "Site: serve",
+        "detail": "The website as it is, at http://localhost:8000 (no rebuild)",
+        "type": "shell",
+        "command": "${command:python.interpreterPath}",
+        "args": [".github/build.py", "--serve"],
+        "options": { "cwd": "${workspaceFolder:PLS (website)}" },
+        "isBackground": true,
+        "problemMatcher": [],
+        "presentation": { "group": "pls", "panel": "dedicated" }
+      },
+      {
+        "label": "Site + engine",
+        "detail": "Serve the site and start the local engine",
+        "dependsOn": ["Engine: start", "Site: serve"],
+        "dependsOrder": "parallel",
+        "problemMatcher": [],
+        "group": { "kind": "build", "isDefault": true }
+      },
+      {
+        "label": "Site: rebuild bundle and baseline results",
+        "detail": "What the published site runs: assets/py/lapsim.zip and assets/data/ from this lap sim (takes minutes)",
+        "type": "shell",
+        "command": "${command:python.interpreterPath}",
+        "args": [".github/build.py", "--lapsim", "${workspaceFolder:PLS-sim (lap sim)}"],
+        "options": { "cwd": "${workspaceFolder:PLS (website)}" },
+        "problemMatcher": []
+      },
+      {
+        "label": "Tests: engine",
+        "detail": "The engine: same JSON as the bridge, jobs, stopping, split sweeps, kept answers (a few minutes)",
+        "type": "shell",
+        "command": "${command:python.interpreterPath}",
+        "args": ["-m", "pytest", "web/tests", "-q"],
+        "options": { "cwd": "${workspaceFolder:PLS-sim (lap sim)}" },
+        "problemMatcher": [],
+        "group": "test"
+      }
+    ]
+  },
+  "launch": {
+    "version": "0.2.0",
+    "configurations": [
+      {
+        "name": "Debug the engine",
+        "type": "debugpy",
+        "request": "launch",
+        "program": "${workspaceFolder:PLS-sim (lap sim)}/web/engine/server.py",
+        "cwd": "${workspaceFolder:PLS-sim (lap sim)}",
+        "console": "integratedTerminal",
+        "justMyCode": true
+      },
+      {
+        "name": "Debug one bridge call (edit the args)",
+        "type": "debugpy",
+        "request": "launch",
+        "program": "${workspaceFolder:PLS-sim (lap sim)}/web/engine/call.py",
+        "args": ["run", "[\"ic\", {}, [\"acceleration\", \"skidpad\", \"autocross\"], false]"],
+        "cwd": "${workspaceFolder:PLS-sim (lap sim)}",
+        "console": "integratedTerminal",
+        "justMyCode": true
+      }
+    ]
+  }
+}

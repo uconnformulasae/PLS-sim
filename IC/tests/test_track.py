@@ -98,7 +98,7 @@ def test_existing_track_files_still_load():
     d = Path(__file__).resolve().parents[1] / "data" / "tracks" / "ic_tracks2026"
     tr = from_csv(d / "autocross_2026.csv")
     assert tr.length > 600 and tr.x is not None
-    # the cone corridor (tools/track_from_logs.py): at least the car + margin everywhere, a few meters typically
+    # the cone corridor (tools/tracks/track_from_logs.py): at least the car + margin everywhere, a few meters typically
     # (narrow on the inside of the corners: the apex cone is at the drivers' line)
     w = np.asarray(tr.w_left) + np.asarray(tr.w_right)
     assert tr.has_boundaries and w.min() >= 2.0 and 2.3 < np.median(w) < 6.0

@@ -23,7 +23,7 @@ The lap sim never applies penalties: run_events / run_events_pt / run_events_ev 
 This module is only called on purpose (scoring a real competition result); the website uses it
 only for a car's final results in the Garage, never for a simulated run.
 
-The website's Garage uses the same table (assets/js/penalties.js in the
+The website's Garage uses the same table (assets/js/core/penalties.js in the
 site repo): change both together.
 """
 from __future__ import annotations

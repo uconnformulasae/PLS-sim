@@ -1,7 +1,7 @@
 """Brake system: hardware -> torque and balance, pedal force, rotor temperature.
 
 Everything reads ``cfg.brakes`` (see config.Brakes). The front corner hardware (rotor, pads,
-effective radius) is measured from the corner CAD by tools/brake_corner.py.
+effective radius) is measured from the corner CAD by tools/cad/brake_corner.py.
 
 Torque and balance
     torque per wheel = 2 * piston_area * pad_mu * effective_radius * line_pressure
@@ -19,7 +19,7 @@ Rotor temperature (one lumped mass per rotor; Biot number ~0.01 for a 5 mm steel
     wheel_brake_power(cfg, v, p_f, p_r, R)   friction power per front / rear wheel
     rotor_temperature(t, P, v, rotor)        integrate the model
     fit_rotor_cooling(t, P, v, T_meas, rotor)  h0, h1 from logged rotor IR temperatures
-    rotor_temps_from_log(df, veh)            run it on a tools/brake_analysis frame
+    rotor_temps_from_log(df, veh)            run it on a tools/logs/brake_analysis frame
     rotor_heat_check(df, veh)                logged rotor temperatures vs the model: how much of the
                                              modeled heat each axle's rotors really took -> the
                                              front / rear brake split seen by the rotors
@@ -189,7 +189,7 @@ def rotors(cfg):
     b = cfg.brakes
     if b.rotor_mass_front is None or b.rotor_area_front is None:
         raise MissingDataError("rotor temperature needs brakes.rotor_mass_front and brakes.rotor_area_front "
-                               "(tools/brake_corner.py measures them from the corner CAD)")
+                               "(tools/cad/brake_corner.py measures them from the corner CAD)")
     common = dict(cp=b.rotor_specific_heat, emissivity=b.rotor_emissivity, heat_fraction=b.rotor_heat_fraction,
                   h0=H0_DEFAULT if b.rotor_h0 is None else b.rotor_h0, h1=H1_DEFAULT if b.rotor_h1 is None else b.rotor_h1)
     front = Rotor(b.rotor_mass_front, b.rotor_area_front, **common)
@@ -256,7 +256,7 @@ def fit_rotor_cooling(t, power, v, T_meas, rotor: Rotor, T_air=25.0, fit_heat_fr
 
 
 def rotor_temps_from_log(df, veh, T_air=25.0, T0_front=None, T0_rear=None):
-    """Model rotor temperatures for a tools/brake_analysis frame (t, v_s or v [m/s], p_f, p_r [bar]).
+    """Model rotor temperatures for a tools/logs/brake_analysis frame (t, v_s or v [m/s], p_f, p_r [bar]).
     Returns a DataFrame: t, P_front_W, P_rear_W (per brake), T_front_C, T_rear_C."""
     import pandas as pd
     c = veh.cfg

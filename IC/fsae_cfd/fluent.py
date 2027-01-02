@@ -1,7 +1,7 @@
 """Compare a local run with the team's ANSYS Fluent (PyFluent, HPC) results.
 
 1. ``write_probe_points(res, path)`` writes sample points (planes through the car) as CSV.
-2. On the HPC, ``tools/cfd_pyfluent_export.py`` interpolates the Fluent solution at those points and
+2. On the HPC, ``tools/cfd/cfd_pyfluent_export.py`` interpolates the Fluent solution at those points and
    writes the drag / downforce per zone (adapt the zone names and the coordinate transform).
 3. ``compare_fields`` / ``compare_forces`` give the differences, ``plot_field_comparison`` the scatter.
 

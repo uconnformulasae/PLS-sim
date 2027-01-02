@@ -159,7 +159,7 @@ def case_json(run: Path, faces_ref=None, always_faces=False):
     gone = sorted(set(m.get("labels", [])) - {p.name for p in res.geom.parts} - {z["name"] for z in res.geom.porous})
     if gone:                                              # the car config has changed since this run was solved
         print(f"  SKIPPED {run.name}: it was solved with parts that are no longer in configs/ct17_cfd.yaml ({', '.join(gone[:4])}"
-              f"{' ...' if len(gone) > 4 else ''}). Re-solve it:  python tools/cfd_lapsim.py --stage cfd --resolution {m['resolution']}")
+              f"{' ...' if len(gone) > 4 else ''}). Re-solve it:  python tools/cfd/cfd_lapsim.py --stage cfd --resolution {m['resolution']}")
         return faces_ref, None
     verts, faces, cps, groups, n0, f0, plist = [], [], [], {}, 0, 0, []
     parts = sorted(post.surface_pressure(res), key=lambda pc: pc[0].group)          # one block of faces per group
@@ -199,7 +199,7 @@ def main():
     a = ap.parse_args()
     runs = [Path(r) for r in a.runs] if a.runs else sorted(p for p in (IC / "results" / "cfd" / "runs").glob(f"*_{a.resolution}_*") if p.is_dir())
     if not runs:
-        sys.exit("no runs found: fill IC/results/cfd/runs with  python tools/cfd_lapsim.py --stage cfd --resolution medium")
+        sys.exit("no runs found: fill IC/results/cfd/runs with  python tools/cfd/cfd_lapsim.py --stage cfd --resolution medium")
     runs.sort(key=lambda p: (not p.name.startswith("base"), p.name))
     faces, index = None, []
     print(f"exporting {len(runs)} run(s) -> {OUT}")

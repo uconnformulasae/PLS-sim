@@ -895,7 +895,7 @@ def fit_brake_torque(df, veh, p_min=3.0, v_min=5.0, max_lag=0.3, front_bias=None
     """Brake torque per unit line pressure from a logged run.
 
     ``df`` columns: t [s], v_s [m/s], ax_speed [g, negative braking], p_f [bar], and p_r [bar] if a
-    rear sensor exists (this is the frame tools/brake_analysis.build_frame makes). The front/rear
+    rear sensor exists (this is the frame tools/logs/brake_analysis.build_frame makes). The front/rear
     split cannot be separated from the deceleration alone (the two pressures move together), so
     it is fixed by brakes.front_bias (force fraction) at the median braking pressures.
     Fits  m*decel - drag = (2 kf p_f + 2 kr p_r)/R_loaded + c0  with the pressure delayed by the

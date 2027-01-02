@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "tools" / "cad"))
 
 import fsae_frame as FF                      # noqa: E402
 from fsae_frame import lapsim as FL          # noqa: E402

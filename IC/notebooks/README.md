@@ -56,10 +56,10 @@ so and is skipped, or the notebook stops there with a `MISSING DATA` message (`p
 
 ## Changing a notebook
 
-The notebooks are written by `tools/make_*_notebook.py` (shared cells: `tools/nb_common.py`). Change the generator and
+The notebooks are written by `tools/notebooks/make_*_notebook.py` (shared cells: `tools/notebooks/nb_common.py`). Change the generator and
 run it rather than editing a notebook, so the change survives the next regeneration:
 
 ```bash
 cd IC
-python tools/make_multibody_notebooks.py
+python tools/notebooks/make_multibody_notebooks.py
 ```

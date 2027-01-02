@@ -51,13 +51,13 @@ configs/ct17_baseline.yaml    the car (edit this)
 notebooks/vehicle_dynamics.ipynb
 notebooks/compare/00_all_subsystems ... 14_events_tracks_scoring   change any subsystem in several distinct ways at
                               once: one panel column per variant, ranked against the car as built (fsae_compare/;
-                              tools/make_compare_notebooks.py writes them; notebooks/compare/README.md explains)
+                              tools/notebooks/make_compare_notebooks.py writes them; notebooks/compare/README.md explains)
 notebooks/README.md                              which notebook for what, and how every notebook is laid out
 notebooks/multibody/0_multibody_panel.ipynb      multibody lap simulation: event + level (quick / standard / predictive) + Run,
                               all events with points; setup, checks, sweeps and comparisons folded under "All settings"
 notebooks/multibody/1_multibody_scripted.ipynb   the same in code, plus points, the endurance with heat and fuel, setup slopes,
-                              the figure-eight skidpad, a logged run replayed (tools/make_multibody_notebooks.py writes both)
-tools/validate_multibody.py   multibody vs quasi-steady vs the 2026 Michigan logs
+                              the figure-eight skidpad, a logged run replayed (tools/notebooks/make_multibody_notebooks.py writes both)
+tools/checks/validate_multibody.py   multibody vs quasi-steady vs the 2026 Michigan logs
 tests/                        unit tests (real data only; no synthetic data in the project)
 data/{hardpoints,dyno,frame,tracks,ttc,logs,cad}   in git: hardpoints, dyno, frame tubes, tracks, fitted .tir; local only: raw TTC, logs, CAD
 ```
@@ -73,7 +73,7 @@ python -m pytest -q tests                               # all tests should pass
 jupyter notebook notebooks/vehicle_dynamics.ipynb
 ```
 Run the notebook top to bottom. It uses only measured data (logs, TTC, dyno, hard points); what is not
-measured yet is listed in `MISSING_DATA.md`.
+measured yet is listed in `../docs/MISSING_DATA.md`.
 On the UConn HPC, `optimize(..., workers=-1)` uses all cores.
 
 ## Changing the car
@@ -152,7 +152,7 @@ Parameter fits use robust losses (soft-L1/Huber) or upper-quantile envelopes, an
 uncertainty (bootstrap or Jacobian).
 
 The cleaning pipeline has no measured ground truth to be scored against yet (MISSING: a run logged with a
-reference system, e.g. a second GPS/IMU or a surveyed course, see `MISSING_DATA.md`).
+reference system, e.g. a second GPS/IMU or a surveyed course, see `../docs/MISSING_DATA.md`).
 
 ## Model summary and limitations
 
@@ -288,9 +288,9 @@ re-calibration of `lambda_mu` to new logs carries over. Re-fit the ratios when t
 Fit quality on the real TTC Round 8 data (43075 LC0, 8 in rim, the car's): lateral R^2 0.994, aligning moment R^2 0.87.
 The lateral shape is bounded (PCY1 >= 1.4, PEY1 <= 0.3, |PEY3| <= 0.5) so Fy peaks at the edge of the +-12 deg sweep
 instead of rising to 40 deg. `ct17_43075_LC0_rim7_mf61.tir` is the 7 in rim fit with the same bounds
-(`tools/compare_rim_width.py`); `ct17_43075_LC0_mf61.tir` is the original unbounded 7 in rim fit.
+(`tools/studies/compare_rim_width.py`); `ct17_43075_LC0_mf61.tir` is the original unbounded 7 in rim fit.
 Braking/drive and combined slip use proxy drive/brake data from other tires (TTC project 1654), see
-`MISSING_DATA.md`.
+`../docs/MISSING_DATA.md`.
 
 ---
 
@@ -322,7 +322,7 @@ fsae_pt/
   calibrate.py    build_car(): the whole identification chain in one call
   plots_pt.py     all powertrain figures
 notebooks/powertrain.ipynb      run top to bottom (~2 min); figures also in results/powertrain/
-tools/make_powertrain_notebook.py   regenerates the notebook
+tools/notebooks/make_powertrain_notebook.py   regenerates the notebook
 tests/test_powertrain.py
 ```
 
@@ -334,7 +334,7 @@ res = fp.run_events_pt(cfg, ptc)                         # acceleration, skidpad
 res.laps["autocross"].frame()                            # suspension + powertrain channels side by side
 ```
 
-## Car pictures from a full-car assembly (`tools/sw_read.py --profile`)
+## Car pictures from a full-car assembly (`tools/cad/sw_read.py --profile`)
 
 A full-car `.SLDASM` saved with its display meshes holds every part's shape (`FaceTessellations`, often
 spread over dozens of streams). `sw_read.py` places every part instance through its sub-assemblies
@@ -343,8 +343,8 @@ z-buffer of the triangles (numba makes a 17 M-triangle car take a few minutes). 
 Garage's picture style: one color on a clear background, 1100 px wide, the same line weight as the others.
 
 ```
-python tools/sw_read.py "A0-17EV Full Car Model.SLDASM" --profile ct17-ev.png --color "#2dd4bf"   # EV teal
-python tools/sw_read.py "A0-15IC Full Car Model.SLDASM" --profile ct15-ic.png                     # IC orange
+python tools/cad/sw_read.py "A0-17EV Full Car Model.SLDASM" --profile ct17-ev.png --color "#2dd4bf"   # EV teal
+python tools/cad/sw_read.py "A0-15IC Full Car Model.SLDASM" --profile ct15-ic.png                     # IC orange
 ```
 
 The view looks across the car with the length axis left to right (UConn assemblies: z, nose at -z, so the
@@ -355,12 +355,12 @@ to the site's `assets/data/catalog/img/` and point the car's `image.src` at it.
 ## Brakes: corner CAD, balance and rotor temperature (`fsae_vd/brakes.py`)
 
 The front corner hardware comes from the team's SolidWorks assembly, read directly (no SolidWorks
-needed, `tools/sw_read.py`):
+needed, `tools/cad/sw_read.py`):
 
 ```
-python tools/sw_read.py data/cad/Rotor_Corner_Assembly.SLDASM              # parts, placements, sizes, volumes
-python tools/brake_corner.py data/cad/Rotor_Corner_Assembly.SLDASM --piston-diameter "1.12 in" --config configs/ct17_baseline.yaml
-python tools/brake_analysis.py "data/logs/other/CT-16IC_Autocross_Generic testing_a_1719.xrk" --config configs/ct17_baseline.yaml
+python tools/cad/sw_read.py data/cad/Rotor_Corner_Assembly.SLDASM              # parts, placements, sizes, volumes
+python tools/cad/brake_corner.py data/cad/Rotor_Corner_Assembly.SLDASM --piston-diameter "1.12 in" --config configs/ct17_baseline.yaml
+python tools/logs/brake_analysis.py "data/logs/other/CT-16IC_Autocross_Generic testing_a_1719.xrk" --config configs/ct17_baseline.yaml
 ```
 
 | from `Rotor_Corner_Assembly.SLDASM` | value | config (`brakes.`) |
@@ -406,10 +406,10 @@ The frame on its own: tubes read from `A13-17IC Spaceframe.SLDPRT`, mass and tor
 from a beam model, and what both do to the four events.
 
 ```
-python tools/frame.py tubes "data/cad/A13-17IC Spaceframe.SLDPRT"    # CAD -> data/frame/ct17_spaceframe_tubes.csv
-python tools/frame.py register                               # suspension hard points against the frame
-python tools/frame.py report                                 # mass, CG, torsional stiffness, hardest-working tubes
-python tools/make_frame_notebook.py                          # (re)writes notebooks/frame.ipynb
+python tools/cad/frame.py tubes "data/cad/A13-17IC Spaceframe.SLDPRT"    # CAD -> data/frame/ct17_spaceframe_tubes.csv
+python tools/cad/frame.py register                               # suspension hard points against the frame
+python tools/cad/frame.py report                                 # mass, CG, torsional stiffness, hardest-working tubes
+python tools/notebooks/make_frame_notebook.py                          # (re)writes notebooks/frame.ipynb
 ```
 
 * **Tubes** (`tubes.py`): a point on a tube's outer surface moved inward along its normal by the tube
@@ -463,8 +463,10 @@ against solving each variant: +5 kg +0.0265 s priced, +0.0269 s solved; torque +
 refused and has to be solved. On the autocross (seven variants solved in full): rear spring 250 to 300 lbf/in +0.0433 s priced,
 +0.0430 s solved; front lower arm pickups down 10 mm +0.0420 / +0.0407 s; +5 kg +0.1163 / +0.1161 s; grip -5 % +0.675 /
 +0.708 s; wings off +0.675 / +0.972 s; the four changes `adjust` picked together -0.224 / -0.084 s; sprocket 32 to 30 -0.036 / +0.096 s (refused). A price is a straight line, so one beyond
-0.35 % of the lap (0.13 s of autocross) is marked "rough": solve it before choosing by it. No endurance price has been checked
-against a solved lap. The solved laps it starts from are in `data/mb/laps` (about 10 MB) and are used only while they
+0.35 % of the lap (0.13 s of autocross) is marked "rough": solve it before choosing by it. On the endurance lap
+(123.934 s, four variants solved in full): +5 kg +0.3340 / +0.3314 s; rear spring 250 to 300 lbf/in +0.0902 / +0.0811 s; front
+lower arm pickups down 10 mm +0.0947 / +0.0805 s; grip -1 % +0.4438 / +0.4477 s. So endurance prices are good to about 0.015 s
+a lap: solve cars that are closer together than that. The solved laps it starts from are in `data/mb/laps` (about 10 MB) and are used only while they
 are still the best lap of the car as the code has it. Points in both tools are given at the pace the car was driven at, since
 the solved laps beat the events' best times and would all score the maximum. `Study.baseline(..., model="quasi-steady")`
 still runs the archived comparison.
@@ -492,7 +494,7 @@ cannot run in a browser), the setup optimizer and aero studies, and the quasi-st
 | sprockets | 11T / MJ Corse 32T | binder p.55 (the p.45 force table uses 30T; the logs rule 11/30 out) |
 | logged `S8_gear` | real gear + 2 | ratio steps match the R6 box (0.7 % rms) |
 | effective rolling radius | 0.202 m (99.3 % of 8 in) with 11/32 | logged rpm / GPS speed read at zero tire force (`identify.rolling_radius_factor`; the median over a run holds drive slip and read 0.199 m) |
-| engine torque on track | 0.932 of the dyno-fitted model above 9000 rpm | full-throttle pulls in the logs (`tools/fit_log_pulls.py`); below 9000 rpm the logs do not settle it: `docs/third_gear_pulls.md` |
+| engine torque on track | 0.932 of the dyno-fitted model above 9000 rpm | full-throttle pulls in the logs (`tools/logs/fit_log_pulls.py`); below 9000 rpm the logs do not settle it: `../docs/third_gear_pulls.md` |
 | motor dyno | 40.16 ft-lb @ 9800, 79.2 hp @ 11 000 (normal tune) | binder p.61, digitized to `data/dyno/` - model fit rms 0.7 N m |
 | hub dyno | 73.2 hp -> crank-to-hub efficiency 92.5 % | binder p.63 - every stage loss scaled x0.78 |
 | spec sheet | 85 hp at the crank | CT-17 IC spec; `engine.spec_power`, met at the dyno correction air (101.325 kPa, 25 °C) by fitting `eta_indicated` = 0.4142 (`calibrate.fit_spec_power`) |
@@ -512,7 +514,7 @@ measured axle torques (273 ft-lb launch, 632 ft-lb stall), endurance fuel (binde
 
 1. Coast-down run (CdA, Crr): drag uses the binder's 41.2 lb (speed assumed 35 mph); the 8 % track torque
    factor cannot be split between drag, inertia and real engine output without it. Third-gear pulls on the same day give the torque below 10 000 rpm:
-   `docs/third_gear_pulls.md`, fitted by `tools/fit_test_day.py`.
+   `../docs/third_gear_pulls.md`, fitted by `tools/logs/fit_test_day.py`.
 2. Rear wheel speeds on the logger (wheel slip, launch, TC) and a tire OD measurement.
 3. IMU yaw-rate scale: on the 2026 skidpad the yaw-rate channel reads ~14 % below the GPS rotation rate. Grip is
    calibrated to the best run (5.092 s) on the GPS driven radius (8.77 m, `events.skidpad_driven_radius`).
@@ -543,7 +545,7 @@ fsae_vd/
                   quasi-steady laps and runs crosswind cases
   plots_aero.py   all aero figures
 notebooks/aerodynamics.ipynb    run top to bottom (~3 min); figures and tables in results/aero/
-tools/make_aero_notebook.py     regenerates the notebook
+tools/notebooks/make_aero_notebook.py     regenerates the notebook
 tests/test_aero.py
 ```
 
@@ -607,8 +609,8 @@ fsae_cfd/                    the CFD package: motion, case, forces, post, aero m
 fsae_vd/aero_cfd.py          CFD states -> fit of the lap sim's aero components -> lap comparison
 configs/ct17_cfd.yaml        CFD geometry (tags CAD / MEASURED / PHOTO / ASSUMED) and domain
 data/cad/Aerodynamic Elements/   wing CAD (STL)
-tools/cfd_run_case.py        one CFD run          tools/cfd_lapsim.py   CFD -> lap sim report
-tools/make_cfd_notebooks.py, tools/make_cfd_lapsim_notebook.py, tools/cfd_pyfluent_export.py
+tools/cfd/cfd_run_case.py        one CFD run          tools/cfd/cfd_lapsim.py   CFD -> lap sim report
+tools/notebooks/make_cfd_notebooks.py, tools/notebooks/make_cfd_lapsim_notebook.py, tools/cfd/cfd_pyfluent_export.py
 notebooks/cfd_full_car.ipynb, cfd_verification.ipynb, cfd_lapsim.ipynb
 tests/test_cfd_*.py, tests/test_aero_cfd.py     (pytest -m slow runs the minutes-long validation cases)
 results/cfd/runs/            cached CFD runs      results/cfd/   single runs, verification table, logs
@@ -616,8 +618,8 @@ results/cfd_lapsim/<date_time>/   lap sim reports (latest -> newest)
 ```
 
 ```bash
-python tools/cfd_lapsim.py --stage cfd --resolution medium     # the four fit states, about 1 h each, cached
-python tools/cfd_lapsim.py --stage report --resolution medium  # fit, lap sim, tables in results/cfd_lapsim/
+python tools/cfd/cfd_lapsim.py --stage cfd --resolution medium     # the four fit states, about 1 h each, cached
+python tools/cfd/cfd_lapsim.py --stage report --resolution medium  # fit, lap sim, tables in results/cfd_lapsim/
 ```
 
 **How the lap sim uses it** (`MODE` in `notebooks/cfd_lapsim.ipynb`): `sensitivities` (default) keeps the
@@ -653,14 +655,14 @@ fsae_batt/
   live.py         replay / UDP / CAN sources, recorder, matplotlib dashboard, console
   identify.py     OCV from a C/20 test, ECM fit (HPPC or drive data), R0 from current steps
   plots_batt.py   overview, per-cell, filter diagnostics, OCV
-tools/battery.py  command line: post / live
+tools/studies/battery.py  command line: post / live
 tests/test_battery.py
 ```
 
 ```bash
-python tools/battery.py post data/logs/2026_MIS_Endurance_Finn_2567.xrk     # -> results/battery/<log>/
-python tools/battery.py live --udp 5005 --record data/logs/live.csv          # dashboard during the run
-python tools/battery.py live --replay data/logs/run.xrk --speed 5            # try the dashboard on a log
+python tools/studies/battery.py post data/logs/2026_MIS_Endurance_Finn_2567.xrk     # -> results/battery/<log>/
+python tools/studies/battery.py live --udp 5005 --record data/logs/live.csv          # dashboard during the run
+python tools/studies/battery.py live --replay data/logs/run.xrk --speed 5            # try the dashboard on a log
 ```
 
 ```python
@@ -699,7 +701,7 @@ fb.plots_batt.overview(res); fb.plots_batt.cells(res); fb.plots_batt.diagnostics
 ## Accuracy
 
 Not verified against measured data yet (MISSING: a battery log with a measured current and a reference SOC,
-see `MISSING_DATA.md`).
+see `../docs/MISSING_DATA.md`).
 
 ## Limitations and what to do about them
 

@@ -2,7 +2,7 @@
 #  UConn FSAE CT-15 IC (FSAE Michigan 2024, car 127) - as built, for comparison
 #  OVERLAY on the CT-17 (ct17_baseline.yaml): every value NOT listed here is inherited, so the car runs on the CT-17's
 #  CG and weight split, springs/dampers/ARBs, aero loads, brakes and tire grip until those are known.
-#  Source: "A0-15IC Full Car Model.SLDASM" (1594 parts placed) and the CT-15 IC 3-view drawing, read with IC/tools/sw_read.py (2026-12-17).
+#  Source: "A0-15IC Full Car Model.SLDASM" (1594 parts placed) and the CT-15 IC 3-view drawing, read with IC/tools/cad/sw_read.py (2026-12-17).
 #  Tags: CAD15 = measured from the CAD below    TECH = weighed at tech    COMP = that competition's results
 #        ASSUMED = inferred, CHECK it.  Values listed here without a tag in `confirmed` count as placeholders.
 #  The upper front ball joint is hidden in this model: the CT-15 EV model has the same corner (same 214-03-15IC

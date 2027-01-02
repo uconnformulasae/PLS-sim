@@ -19,8 +19,9 @@ always worth solving (a skidpad about 4 s, an acceleration under a minute).
 It is also a straight line. On the autocross, changes up to 0.12 s priced within 0.0015 s of their solved laps; 5 % less grip
 priced 5 % low (+0.675 against +0.708 s) and the car without wings 31 % low (+0.675 against +0.972 s);
 four setup changes together priced at -0.224 s and solved at -0.084 s. A course price beyond
-``MAX_COURSE_CHANGE`` of the lap is therefore marked ``rough``: the direction, not the size. No endurance price has been checked
-against a solved lap.
+``MAX_COURSE_CHANGE`` of the lap is therefore marked ``rough``: the direction, not the size. On the
+endurance lap (123.934 s) four changes priced within 0.015 s of their solved laps: +5 kg, a rear spring, a front pickup and 1 %
+less grip (+0.444 against +0.448 s, 0.36 % of the lap). Two cars priced closer together than that are not ranked by it.
 
 Stored laps carry their variables and multipliers. ``stored`` uses one only if it is still THE optimal lap of the car it is
 asked for: feasible and stationary under the code as it is now. A car with more torque keeps the old lap feasible, so the

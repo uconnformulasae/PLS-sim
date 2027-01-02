@@ -10,9 +10,9 @@ states (cornering, yaw, crosswind, ride height) between HPC runs, and it is chec
 pip install -r requirements.txt
 python -m pytest tests -k cfd         # unit + code-verification tests (~2 min)
 python -m pytest tests -m slow        # validation cases (~15-30 min)
-python tools/cfd_run_case.py --speed 15 --resolution coarse --out results/cfd/straight_15
-python tools/cfd_run_case.py --speed 12 --radius 9.125 --out results/cfd/skidpad_left      # cornering
-python tools/make_cfd_notebooks.py         # regenerate the notebooks
+python tools/cfd/cfd_run_case.py --speed 15 --resolution coarse --out results/cfd/straight_15
+python tools/cfd/cfd_run_case.py --speed 12 --radius 9.125 --out results/cfd/skidpad_left      # cornering
+python tools/notebooks/make_cfd_notebooks.py         # regenerate the notebooks
 ```
 
 **Notebooks**
@@ -127,17 +127,17 @@ assemblies saved as STL (one file per part) in `../data/cad/Aerodynamic Elements
 | rear wing height | PHOTO endplate top (rule max 1.2 m) — measure | 1.19 m |
 | rear wing fore-aft | ASSUMED trailing edge 23 mm inside the rule limit; this puts the swan-neck tabs at the main hoop and the stay's foot at the rear bulkhead of the model, to within a few cm | x = 1.98 m |
 
-| nose and frame position | CAD: both are drawn in the car's own datum (front axle center on the ground). Checked with the suspension hard points: all 36 chassis pickups lie 6–48 mm from a frame tube with no shift (`python tools/frame.py register`) | nose tip x = −0.997 m, lower edge 0.099 m; front bulkhead x = −0.583 m |
+| nose and frame position | CAD: both are drawn in the car's own datum (front axle center on the ground). Checked with the suspension hard points: all 36 chassis pickups lie 6–48 mm from a frame tube with no shift (`python tools/cad/frame.py register`) | nose tip x = −0.997 m, lower edge 0.099 m; front bulkhead x = −0.583 m |
 
 **Nose ("nood", `633-01-17IC Nood.SLDPRT`)**: the nose cone ahead of the front bulkhead plus the cover
 running back to the front hoop, 1.156 m long, 0.482 m wide. Its tessellation is read straight from
-the SolidWorks part (`python tools/sw_read.py "data/cad/633-01-17IC Nood.SLDPRT" --stl "data/cad/Aerodynamic Elements"`).
+the SolidWorks part (`python tools/cad/sw_read.py "data/cad/633-01-17IC Nood.SLDPRT" --stl "data/cad/Aerodynamic Elements"`).
 It is an open skin, so `kind: shell` closes it: at 48 stations along the car the cut through the
 skin is closed across its open side (convex outline) and the rings are lofted (`cad.solid_from_shell`).
 
 **Spaceframe (`A13-17IC Spaceframe.SLDPRT`, `frame:` block)**: every tube of the frame is in the model
 as a closed cylinder (round tubes at their OD, square tubes at their side), 124 parts in the group
-`frame`, from the tube list `data/frame/ct17_spaceframe_tubes.csv` (`python tools/frame.py tubes
+`frame`, from the tube list `data/frame/ct17_spaceframe_tubes.csv` (`python tools/cad/frame.py tubes
 "A13-17IC Spaceframe.SLDPRT"`; see `fsae_frame/`). The CAD roll hoops and braces replace the
 parametric hoop. The 1 in tubes are thinner than a `quick` or `coarse` cell (60 / 45 mm), so there
 they act through the solid volume fraction of the cells they cross, as the suspension links already
@@ -154,7 +154,7 @@ between x = −0.70 and −0.58) overlaps the front-wing main plane as currently
 fore-aft position ASSUMED). The solver takes the union, so it runs, but one of the two is not where
 the car has it: measure the front wing's fore-aft position and height under the nose.
 
-**After a geometry change**: `python tools/cfd_lapsim.py --stage preflight --resolution quick` builds
+**After a geometry change**: `python tools/cfd/cfd_lapsim.py --stage preflight --resolution quick` builds
 the case without running it: every part closed on the grid, frontal area, which CFD states are
 cached for the geometry as it is now (the cache key covers the config, every CAD STL and the tube
 list), and how long the runs took last time.
@@ -175,10 +175,10 @@ nose is blunt and wide and sits on the front-wing main plane.
 The lap sim's component aero model (front wing, rear wing, body; ride height, pitch, roll, yaw) is
 fitted from CFD runs at straight running plus one change of each attitude, checked against CFD at
 operating points taken from the lap itself (skidpad, fastest corner, hardest braking), and used for
-the events. See `notebooks/cfd_lapsim.ipynb`, `tools/cfd_lapsim.py` and
+the events. See `notebooks/cfd_lapsim.ipynb`, `tools/cfd/cfd_lapsim.py` and
 `results/cfd_lapsim/`.
 
-## Comparing with Fluent (`fsae_cfd/fluent.py`, `tools/cfd_pyfluent_export.py`)
+## Comparing with Fluent (`fsae_cfd/fluent.py`, `tools/cfd/cfd_pyfluent_export.py`)
 
 Write probe points from a local run, interpolate the Fluent solution there on the HPC with the
 PyFluent template (adapt zone names and the axis transform), load the CSV/JSON back, and get
@@ -236,10 +236,10 @@ fsae_cfd/                    the CFD package (this folder)
 fsae_vd/aero_cfd.py          coupling to the lap simulation (states, fit, trust, lap comparison)
 configs/ct17_cfd.yaml        car geometry and domain for the CFD
 Aerodynamic Elements/        wing CAD (STL) the config reads
-tools/cfd_run_case.py        one CFD run from the command line
-tools/cfd_lapsim.py          CFD states -> fit -> lap sim report
-tools/cfd_pyfluent_export.py Fluent export (HPC side) for the comparison
-tools/make_cfd_notebooks.py, tools/make_cfd_lapsim_notebook.py
+tools/cfd/cfd_run_case.py        one CFD run from the command line
+tools/cfd/cfd_lapsim.py          CFD states -> fit -> lap sim report
+tools/cfd/cfd_pyfluent_export.py Fluent export (HPC side) for the comparison
+tools/notebooks/make_cfd_notebooks.py, tools/notebooks/make_cfd_lapsim_notebook.py
 notebooks/cfd_full_car.ipynb, cfd_verification.ipynb, cfd_lapsim.ipynb
 tests/test_cfd_*.py, tests/test_aero_cfd.py
 results/cfd/runs/            cached CFD runs (one folder per state and grid; reused by every report)

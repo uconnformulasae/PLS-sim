@@ -1,6 +1,6 @@
 """The local engine: the website's bridge (web/bridge/lapsim_web.py) served by native Python on this machine.
 
-The site sends the same message it sends its in-browser Python (assets/js/worker.js): a bridge function name and
+The site sends the same message it sends its in-browser Python (assets/js/runtime/worker.js): a bridge function name and
 its arguments, and gets back the same JSON text. A page opened from localhost uses this engine when it is running
 and the browser's Python when it is not, so nothing changes for the public site.
 

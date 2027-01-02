@@ -4,8 +4,8 @@ An answer is reused only when nothing it could depend on has changed: the functi
 the model (code, configs, tables, tracks, the bridge) and the versions of Python, NumPy, SciPy and pandas. A file
 counts by its path, size and time of last change, so an edit to a config or to the model is seen on the next call.
 
-    PLS-sim/results/engine_cache/answers/   one gzip file per answer (results/ is not versioned)
-    PLS-sim/results/engine_cache/ggv/<code stamp>/   grip envelopes shared by the workers (fsae_vd.vehicle)
+    PLS-sim/web/results/engine_cache/answers/   one gzip file per answer (results/ is not versioned)
+    PLS-sim/web/results/engine_cache/ggv/<code stamp>/   grip envelopes shared by the workers (fsae_vd.vehicle)
 
     PLS_ENGINE_CACHE=0        keep nothing on disk
     PLS_ENGINE_CACHE_MB=1000  the most the answers may take; the oldest go first
@@ -24,7 +24,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-HOME = Path(os.environ.get("PLS_ENGINE_CACHE_DIR") or ROOT / "results" / "engine_cache")
+HOME = Path(os.environ.get("PLS_ENGINE_CACHE_DIR") or ROOT / "web" / "results" / "engine_cache")
 CODE = (".py",)
 DATA = (".yaml", ".yml", ".csv", ".tir", ".json", ".txt", ".dat")
 SKIP_DIRS = {"__pycache__", "results", "logs", "notebooks", "tests", ".work", ".ipynb_checkpoints", "legacy", "engine"}

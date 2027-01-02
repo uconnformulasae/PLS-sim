@@ -242,7 +242,7 @@ def run_states(states, resolution="quick", config=CFD_CONFIG, cache=CACHE, car_l
             out[s.name] = C.CarResult.load(folder)
             continue
         if only_cached:
-            log(f"[{k + 1}/{len(states)}] MISSING  {s.describe()}  (run tools/cfd_lapsim.py --stage cfd)")
+            log(f"[{k + 1}/{len(states)}] MISSING  {s.describe()}  (run tools/cfd/cfd_lapsim.py --stage cfd)")
             continue
         log(f"[{k + 1}/{len(states)}] running  {s.describe()}")
         t0 = time.perf_counter()

@@ -43,13 +43,13 @@ Results of each run go to `results/compare_*/<date_time>/`.
 * `FC.find("camber")` lists every key that matches.
 
 ## Which values move the lap
-`fsae_compare/lap_effect.csv` (made by `python tools/audit_lap_effect.py`, ~40 min) records, for every value of both
+`fsae_compare/lap_effect.csv` (made by `python tools/checks/audit_lap_effect.py`, ~40 min) records, for every value of both
 configs, whether a 10 % nudge on the car as built changed any event time or score. The panels mark the ones that did not
 with ⚠: dampers, brake hardware, tire temperature and carcass values, steering hardware, values the hard-point files
 override (the rocker, motion ratio, roll center and anti values in the config), and cooling (until the coolant passes the
 derate temperature). Re-run the audit when the model changes.
 
 ## Regenerating
-`python tools/make_compare_notebooks.py` writes these notebooks and this README. Code: `fsae_compare/`
+`python tools/notebooks/make_compare_notebooks.py` writes these notebooks and this README. Code: `fsae_compare/`
 (`catalog.py` what can be changed, `study.py` runs and comparisons, `panel.py` widgets, `details.py` per-subsystem
 outputs, `plots.py`). Tests: `tests/test_compare.py`.

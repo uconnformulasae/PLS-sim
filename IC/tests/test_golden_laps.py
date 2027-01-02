@@ -1,7 +1,7 @@
 """Golden laps (roadmap F05): a change that moves a reference lap time fails here (and in CI).
 
 The values are in tests/golden/golden_laps.json (see fsae_vd/golden.py). If the change is intended - a model
-fix, a car change - accept the new values with ``python tools/golden_laps.py --update`` and say in the commit
+fix, a car change - accept the new values with ``python tools/checks/golden_laps.py --update`` and say in the commit
 message which laps moved and why."""
 import pytest
 
@@ -19,7 +19,7 @@ def study():
 def gold():
     g = G.load()
     if not g:
-        pytest.fail(f"no golden laps in {G.GOLDEN_FILE} - run tools/golden_laps.py --update")
+        pytest.fail(f"no golden laps in {G.GOLDEN_FILE} - run tools/checks/golden_laps.py --update")
     return g
 
 
